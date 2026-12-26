@@ -4,6 +4,8 @@ extends ChunkyPanel
 # The paper from the mailbox, opened out. What's on it is all from Paper: this only lays it out, on newsprint instead of dusk.
 
 signal closed
+# To what's waiting for me from Christmas.
+signal presents
 
 const NEWSPRINT := Color("ecdcb4")
 const INK := Color("3a2638")
@@ -79,7 +81,16 @@ func _section(title: String, lines: Array) -> Control:
 	return out
 
 
+# With a present to open, a button for it: with no tree up, the mailbox is where it waits.
 func _done() -> Control:
+	if Christmas.has_one(Session.state, Session.me):
+		var both := Chunky.row([ChunkyButton.new([{"icon": "present"}, {"words": "Open your present"}], func() -> void: presents.emit()), _close()])
+		both.size_flags_horizontal = Control.SIZE_SHRINK_END
+		return both
+	return _close()
+
+
+func _close() -> Control:
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func() -> void: closed.emit())
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	return done

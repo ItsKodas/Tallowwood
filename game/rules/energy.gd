@@ -98,7 +98,7 @@ static func of(state: Dictionary, name: String) -> Dictionary:
 
 # What it is, "meal" or "snack", or "" for what can't be eaten.
 static func kind_of(item: String) -> String:
-	return "meal" if Dishes.is_dish(item) or Pastries.is_baked(item) else "snack" if item in SNACKS else ""
+	return "meal" if Dishes.is_dish(item) or Pastries.is_a_bake(item) else "snack" if item in SNACKS else ""
 
 
 # How groggy they are, from 0 to 1.

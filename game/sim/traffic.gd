@@ -1412,7 +1412,7 @@ func _pastry_want() -> String:
 
 # Every kind of pastry for sale now.
 func _pastries_sold() -> Array:
-	return Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_a_bake)
 
 
 # Any thunder egg for sale now, now and then, or "".
@@ -3212,7 +3212,7 @@ func _find_goods(shopper: Dictionary, wants: Array, in_zone := 0) -> void:
 			if way != null:
 				var others := wants.filter(func(want): return want != item)
 				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
-				if item == came_for and Pastries.is_baked(item) and not shopper.has("lunch"):
+				if item == came_for and Pastries.is_a_bake(item) and not shopper.has("lunch"):
 					var drawn: int = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
 					shopper.many = Promotion.pastries_for_sign(drawn, _home().more_hands())
 				return

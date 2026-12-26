@@ -166,7 +166,7 @@ static func sells(state: Dictionary, id: int) -> Array:
 	elif every_pastry_applies(state, build, list):
 		for storage in shop_storage(state, zone):
 			for slot in state.builds[storage].slots:
-				if slot != null and slot.count > 0 and Pastries.is_baked(slot.item) and not slot.item in added:
+				if slot != null and slot.count > 0 and Pastries.is_a_bake(slot.item) and not slot.item in added:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
 		added.append_array(dishes_now(state, zone))

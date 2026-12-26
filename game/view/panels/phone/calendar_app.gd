@@ -24,12 +24,17 @@ const ANY_MINUTE := "any minute now"
 const FIRST_THING := "first thing"
 const ABOUT := "about %s"
 const OTHERS := "%d more"
+# For a Christmas on another day, when somebody missed it.
+const CALL := "Late Christmas here"
+const MOVE := "Move it here"
+const CALL_OFF := "Call it off"
+const CALL_TIP := "For anyone who was away: the tree, the lights and the fireworks again, for a night"
 # How many kinds of goods a delivery's line names.
 const MOST_KINDS := 3
 # How far ahead the arrows go: the same season next year.
 const AHEAD := Seasons.YEAR
 # What can change it, apart from the day turning. The second lot only matters to someone who's told what'll be ripe.
-const HEARS := ["order", "unlock", "tiers", "perks"]
+const HEARS := ["order", "unlock", "tiers", "perks", "late_christmas"]
 const HEARS_OF_CROPS := ["soil", "garden", "build", "piece"]
 const WORDS := Brush.WORDS - 1
 
@@ -46,7 +51,8 @@ var _day := Chunky.label("", Brush.WORDS + 1)
 var _when := Chunky.label("", WORDS, Chunky.FAINT)
 var _lines := Chunky.stack([], 2)
 var _crops := Chunky.stack([], 12)
-var _side_scroll := ChunkyScroll.new(Chunky.stack([Chunky.stack([_day, _when, _lines], 2), _crops], 14))
+var late_button := ChunkyButton.new([{"icon": "wreath"}, {"words": CALL}], _call_late)
+var _side_scroll := ChunkyScroll.new(Chunky.stack([Chunky.stack([_day, _when, _lines], 2), late_button, _crops], 14))
 var _is_stale := true
 # The day it last showed, and when a delivery's line next reads differently, as Pages.now counts.
 var _today := 0
@@ -64,6 +70,8 @@ func _init() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.picked.connect(pick)
+	late_button.tooltip_text = CALL_TIP
+	late_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# As tall as the panel, whatever's in it: the wheel moves the rest.
 	_side_scroll.at_most = 0.0
 	_side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -157,6 +165,7 @@ func refresh() -> void:
 	_day.text = Seasons.words(picked())
 	_when.text = when(_today, picked())
 	_show_lines(what.get(picked(), []))
+	_show_late(state)
 	_show_side(crops(state, season), season)
 
 
@@ -180,6 +189,17 @@ static func when(today: int, day: int) -> String:
 	return IN_DAYS % (day - today) if day > today else DAYS_AGO % (today - day)
 
 
+# The button for a late Christmas, on days it can be.
+func _show_late(state: Dictionary) -> void:
+	var is_it := Christmas.is_late(state, picked())
+	late_button.visible = Christmas.why_not_late(state, 0 if is_it else picked()) == ""
+	late_button.parts = [{"icon": "wreath"}, {"words": CALL_OFF if is_it else MOVE if state.christmas.late != 0 else CALL}]
+
+
+func _call_late() -> void:
+	Session.ask("late_christmas", {"day": 0 if Christmas.is_late(Session.state, picked()) else picked()})
+
+
 # Whether they're told tomorrow's weather and what'll be ripe.
 static func does_rounds(state: Dictionary, me: String) -> bool:
 	return Perks.has(state, me, Trades.GROWER, Perks.ROUNDS)
@@ -191,6 +211,9 @@ static func happening(state: Dictionary, me: String, from: int) -> Dictionary:
 	for day in range(from, from + Seasons.LONG):
 		for one: Dictionary in Happenings.on(day):
 			out.get_or_add(day, []).append({"icon": one.icon, "words": one.words})
+	var late: int = Christmas.of(state).get("late", 0)
+	if late >= from and late < from + Seasons.LONG:
+		out.get_or_add(late, []).append({"icon": "wreath", "words": Christmas.LATE_WORDS})
 	var orders: Array = state.get("orders", {}).values()
 	orders.sort_custom(func(a, b): return a.due < b.due)
 	for order: Dictionary in orders:

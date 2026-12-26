@@ -842,6 +842,31 @@ def ore_cart():
     return outside(mix((peak(rolls), 0, .5), (peak(sings), 0, .12), (peak(mix(*joints)), 0, .8)), 1.4)
 
 
+# New Year's Eve, heard from the stop with the town a way off.
+
+@sound(3, -34, fade=.3, top=6000)
+def rocket():
+    """One going up: a thin hiss climbing away, with a bit of a whistle in it."""
+    t = R(.8, 1.)
+    s = np.arange(samples(t)) / SR
+    f = np.linspace(R(900, 1100), R(1900, 2400), len(s))
+    whistle = np.sin(2 * np.pi * np.cumsum(f * drift(t, 9, .02)) / SR) * drift(t, 30, .3)
+    hiss = band(noise(t), 1200, 5200, 1) * drift(t, 24, .4)
+    shape = curve(t, [(0, 0), (.06, 1), (t * .6, .5), (t, 0)], 1.4)
+    return outside((peak(hiss) + peak(whistle) * .3) * shape, 1.6, .4)
+
+
+@sound(5, -25, fade=.8, top=7000)
+def firework():
+    """A burst: a soft boom rolling off the hills, then the crackle of sparks going out."""
+    t = R(1.8, 2.4)
+    boom = thump(R(52, 74), R(.35, .5), .5, .9)
+    push = low(noise(.5), 420, 2) * np.exp(-np.arange(samples(.5)) / SR * 11)
+    roll = low(noise(t), 170, 2) * curve(t, [(0, 0), (.1, 1), (t * .4, .35), (t, 0)], 1.5) * np.clip(drift(t, 4, .5), 0, 2)
+    crackle = many(t, curve(t, [(0, 0), (.25, 70), (t * .5, 40), (t, 0)]), lambda: chip((1500, 4200), .012, .1), power=2.4)
+    return outside(mix((peak(boom), 0, 1), (peak(push), 0, .55), (peak(roll), .03, .4), (peak(crackle), .22, .16)), 1.8, .35)
+
+
 # Saving them.
 
 def loudness(x, rate):

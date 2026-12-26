@@ -138,8 +138,36 @@ func step(_seconds: float, lamps: float, dark: float) -> void:
 	_lit = lamps if lamps > 0.1 else 0.0
 	for one in _drawn.values():
 		one.glows.visible = _lit > 0.0
+	light_glows(_lit, dark)
+
+
+static func light_glows(lit: float, dark: float) -> void:
 	for twinkles in [false, true]:
-		_glow(twinkles).set_shader_parameter("bright", _lit * lerpf(HALO_DUSK, 1.0, dark))
+		_glow(twinkles).set_shader_parameter("bright", lit * lerpf(HALO_DUSK, 1.0, dark))
+
+
+# Coloured bulbs at these places, twinkling, for the main street at Christmas. Its child Glows is only for the dark.
+static func row(at: PackedVector3Array, seed: float) -> Node3D:
+	var lamps := Blocks.new()
+	var glows := MultiMesh.new()
+	glows.transform_format = MultiMesh.TRANSFORM_3D
+	glows.use_colors = true
+	glows.mesh = _glow_shape()
+	glows.instance_count = at.size()
+	for i in at.size():
+		var color: Color = XMAS[i % XMAS.size()]
+		lamps.lump(at[i], Vector3.ONE * BULB * 1.35, Color(color, phase_of(seed, i)), 5)
+		glows.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
+		glows.set_instance_color(i, Color(color.srgb_to_linear() * XMAS_GLOW, phase_of(seed, i)))
+	var out := lamps.node(Blocks.bulbs())
+	var glowing := MultiMeshInstance3D.new()
+	glowing.name = "Glows"
+	glowing.multimesh = glows
+	glowing.material_override = _glow(true)
+	glowing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glowing.visible = false
+	out.add_child(glowing)
+	return out
 
 
 # Every string that's lit, for StringList: {a, b, sag, bulbs, kind, seed, lit}.

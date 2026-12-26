@@ -175,6 +175,20 @@ func shape(name: String, id: int, kind: String, fillings: Array, dough_kind: Str
 	return ""
 
 
+# A tray of raw mince pies: a jar of fruit mince and a ball of either dough.
+func mince(name: String, id: int, dough_kind: String) -> String:
+	var table := _table(name, id)
+	if table.is_empty() or not Pastries.DOUGHS.has(dough_kind):
+		return Homestead.NONSENSE
+	var off := _home().why_not_reach(name, table)
+	if off != "":
+		return off
+	if Pockets.new(_home(), name, 0, Plot.middle_of(table), Kitchen.cooks_from(_home().state, table)).count(Pastries.FRUIT) == 0:
+		return Pastries.NO_FRUIT
+	return _make(name, table, {dough_kind: 1, Pastries.FRUIT: 1}, {Pastries.RAW_MINCE: Pastries.MINCE_TRAY},
+		{"do": "shaped", "id": id, "by": name, "item": Pastries.RAW_MINCE, "many": Pastries.MINCE_TRAY})
+
+
 func _table(name: String, id: int) -> Dictionary:
 	var table: Variant = _home().state.builds.get(id)
 	if not table is Dictionary or table.what != "prep_table" or table.get("left", 0) > 0 or not _home().state.people.has(name):

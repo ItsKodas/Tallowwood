@@ -504,6 +504,11 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	var is_morning := hour >= BIRDS_FROM and hour < BIRDS_TO
 	var is_night := hour >= FROGS_FROM or hour < FROGS_TO
 	for one in _drawn.values():
+		if one.has("under"):
+			var many: int = mini(Christmas.of(shown.call()).get("presents", {}).size(), ChristmasLook.MOST_UNDER) if one.build.left <= 0 else 0
+			if one.many_under != many:
+				one.many_under = many
+				one.under.mesh = null if many == 0 else ChristmasLook.heap(many)
 		if one.has("frog"):
 			one.frog.visible = is_night and one.build.left <= 0
 		if one.has("birds"):
@@ -853,6 +858,11 @@ func _make(build: Dictionary) -> Dictionary:
 		out.frog.position = Vector3(-0.3, 0.08, -0.2)
 		out.frog.visible = false
 		node.add_child(out.frog)
+	if build.what == Christmas.TREE:
+		# Whatever's still waiting for anybody, however many trees are up.
+		out.under = MeshInstance3D.new()
+		out.many_under = 0
+		node.add_child(out.under)
 	if RadioDial.is_radio(build.what):
 		out.dial = MeshInstance3D.new()
 		out.dial.mesh = BuildLook.dial_light(BuildLook.dial_at(build.what))

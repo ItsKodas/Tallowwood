@@ -21,6 +21,7 @@ const MOST_TRIED := 12
 # Off the back of it.
 const BEHIND := 2.0
 
+const OUT_OF_SEASON := "They haven't got that in now."
 const TOO_DEAR := "That's more than you have."
 const TOO_MUCH := "That's %d stacks. A pallet holds %d."
 const TOO_MANY := "Only %d orders can be on their way at once. Wait for one, or cancel one."
@@ -73,6 +74,8 @@ func order(name: String, from: String, goods: Dictionary, way: String, is_staff 
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
 		return Homestead.NONSENSE
+	if not goods.keys().all(func(item): return Pages.has_in(land.state, item)):
+		return OUT_OF_SEASON
 	if not goods.keys().all(func(item): return Unlocks.is_item_open(land.state, item)):
 		return Unlocks.NOT_YET
 	if Pages.stacks(goods) > Pages.STACKS:

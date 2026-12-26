@@ -19,7 +19,7 @@ const PASTRY_WIDE := 150.0
 # (UiSize.LEAST_ROOM) and the strip's no higher than five rows.
 const LIST_PAD := Vector2(4.0, 1.0)
 # The pastry rows, after the dishes: the doughs, then the shapes.
-const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll"]
+const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll", Pastries.MINCE]
 # The icon on each shape's row.
 const SHAPE_ICONS := {"pie": ["pumpkins", "wings"], "pasty": ["potatoes", "wings"], "roll": ["wings"]}
 const BOARD_SIZE := Vector2(420.0, 112.0)
@@ -100,6 +100,10 @@ func _init(build_id: int, play := Callable()) -> void:
 		(with_lids if PrepBoard.has_lid(dish) else others).add_child(button)
 	var pastries := Chunky.stack([], 4)
 	for row in PASTRY_ROWS:
+		if row == Pastries.MINCE:
+			_pastry_buttons[row] = _mince_button()
+			pastries.add_child(_pastry_buttons[row])
+			continue
 		var is_dough: bool = Pastries.DOUGHS.has(row)
 		var parts: Array = [{"icon": row}, {"words": Things.ITEMS[row].name, "size": Brush.WORDS - 2}] if is_dough \
 			else [{"icon": Pastries.id_of(row, SHAPE_ICONS[row])}, {"words": PastryPart.SHAPE_WORDS[row], "size": Brush.WORDS - 2}]
@@ -220,6 +224,14 @@ func pick_pastry(row: String) -> void:
 	_show()
 
 
+func _mince_button() -> ChunkyButton:
+	var out := ChunkyButton.new([{"icon": Pastries.MINCE}, {"words": Things.ITEMS[Pastries.MINCE].name, "size": Brush.WORDS - 2}], pick_pastry.bind(Pastries.MINCE))
+	out.tooltip_text = PastryPart.MINCE_TRAY % Pastries.MINCE_TRAY
+	out.size_flags_horizontal = Control.SIZE_FILL
+	out.pad = LIST_PAD
+	return out
+
+
 func _show_board() -> void:
 	picked_pastry = ""
 	_board_side.visible = true
@@ -325,6 +337,8 @@ func _show() -> void:
 		var button: ChunkyButton = _pastry_buttons[row]
 		button.disabled = steps != null
 		button.is_main = row == picked_pastry
+		# Only while there's mince to be had, or some about.
+		button.visible = row != Pastries.MINCE or row == picked_pastry or pastry.has_mince()
 		button.modulate.a = 1.0 if steps == null and (row == picked_pastry or pastry.can_make(row)) else 0.45
 
 

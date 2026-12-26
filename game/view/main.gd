@@ -233,6 +233,9 @@ var ride_view := RideView.new()
 var found_view := FoundView.new()
 var _finder_look := FinderLook.new()
 var _wal := WalScene.new()
+var _fireworks := Fireworks.new()
+# Whether I've been told this lot has started.
+var _fireworks_told := false
 # Our talk's instance id, while it's on, or 0. A talk that's gone counts as null, so it can't be kept itself.
 var _wal_talk := 0
 var town_hands := TownHands.new(folks)
@@ -345,8 +348,10 @@ func _ready() -> void:
 	_builds.stands_changed.connect(_houses.stands_changed)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
+	_fireworks.went_up.connect(func() -> void: _sounds.play("rocket", 0.55 * _fireworks_heard()))
+	_fireworks.burst.connect(func(big: float) -> void: _sounds.play("firework", big * _fireworks_heard(), lerpf(1.12, 0.92, big - 0.4)))
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
@@ -683,6 +688,7 @@ func _process(delta: float) -> void:
 		if is_first_person:
 			_shut = 1.0 if _houses.is_under_roof(folks.spot) else 0.0
 		_show_weather()
+		_step_fireworks(delta)
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		_hiding.thin_over(_thin_spots() if is_here and not is_first_person and not map.visible and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
@@ -1551,6 +1557,7 @@ func show_place(where: String) -> void:
 		_land_sounds.clear()
 	if where == Town.IN_TOWN:
 		_town.show_street(Town.street())
+		_town.dress_up(Christmas.is_on(Session.state))
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
@@ -1596,6 +1603,7 @@ func _shown_turn() -> int:
 # In town, once a frame: the neon, the verandahs over me, the town's people about their day and the keepers saying hello, and
 # boots on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
 func _step_town(delta: float, may_make: bool) -> void:
+	_town.dress_up(Christmas.is_on(Session.state))
 	_town.step(folks.spot, _sky.lamps(), map.lifts_roofs())
 	for hello in _town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make):
 		_overlay.say_over(hello[0], hello[1])
@@ -2103,6 +2111,16 @@ func _on_changed(change: Dictionary) -> void:
 				var line := zone_line(change, Session.me)
 				if line != "":
 					around.news.say(line, 4.0)
+			"present":
+				var line := present_line(change, Session.me)
+				if line != "":
+					around.news.say(line, 5.0)
+				if change.did == "open" and change.who == Session.me and is_at_stop():
+					_overlay.float_up(change.item, "+%d" % change.many, folks.spot)
+				if is_at_stop():
+					folks.reach_for(change.who)
+			"late_christmas":
+				around.news.say((Christmas.CALLED % [change.by, Seasons.words(change.day)]) if change.day > 0 else Christmas.CALLED_OFF % change.by, 6.0)
 			"seed_orders":
 				if change.by != Session.me:
 					around.news.say(("%s let staff order seeds" if change.is_on else "%s stopped staff ordering seeds") % change.by, 4.0)
@@ -2314,10 +2332,23 @@ func _on_changed(change: Dictionary) -> void:
 			_mark_piles(panel)
 	elif panel is BusinessPanel:
 		panel.refresh_for(change)
-	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
+	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine" or panel is PresentsPanel and change.do == "present":
 		panel.refresh()
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
+
+
+# What's said of a present, or "". What's in one is only said once it's opened.
+static func present_line(change: Dictionary, me: String) -> String:
+	match change.did:
+		"wrap":
+			var to: String = change.present.to
+			return "" if change.who == me else Christmas.FOR_YOU % change.who if to == me else Christmas.SENT % [change.who, to]
+		"open":
+			var what := Things.some(change.item, change.many)
+			var from: String = Christmas.THE_TOWN if change.by == "" else "you" if change.by == me else change.by
+			return (Christmas.OPENED_MINE % [what, from]) if change.who == me else Christmas.OPENED % [change.who, what, from]
+	return ""
 
 
 # The carter's been. What the tank had no room for went back.
@@ -2328,6 +2359,9 @@ func _heard_water(change: Dictionary) -> void:
 	around.news.say(came + (". $%d came back for what didn't fit" % change.back if change.back > 0 else ""), 6.0)
 
 
+const TREE_HINT := "Presents"
+const FIREWORKS_ON := "The fireworks have started, over the town."
+const PRESENT_HINT := "There's a present here for you"
 const FARMER_HERE := "%s from the farm up the road is here with something for you."
 const PASSERBY_HERE := "%s has pulled in and wants a word."
 const FARMER_GAVE := "%s gave %s %s."
@@ -2491,6 +2525,10 @@ func _bin_held(id: int, slot: int, many: int) -> void:
 		Session.ask("bin_put", {"id": id, "list": "bar", "slot": slot, "many": many, "item": stack.item})
 
 
+func _open_presents(id: int) -> void:
+	_open(PresentsPanel.new(id, func() -> int: return hands.slot))
+
+
 # many is how much of a pile to pick up.
 func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
@@ -2510,7 +2548,11 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
 	elif build.what == Mailbox.WHAT:
-		_open(PaperPanel.new(id))
+		var paper := PaperPanel.new(id)
+		paper.presents.connect(_open_presents.bind(id))
+		_open(paper)
+	elif build.what == Christmas.TREE:
+		_open_presents(id)
 	elif build.what == Sharpening.ANVIL and Sharpening.next_for(Session.state.people[Session.me], _held_item()) != "":
 		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -3886,6 +3928,8 @@ func _what_now() -> Array:
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		if build.what == Mailbox.WHAT:
 			return [Keys.part("use_facing"), {"words": "Read the paper"}]
+		if build.what == Christmas.TREE:
+			return [Keys.part("use_facing"), {"words": PRESENT_HINT if Christmas.has_one(state, Session.me) else TREE_HINT}]
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if customer != 0:
 		return order_hint(state, Session.me, customer)
@@ -5045,6 +5089,20 @@ func _put_season(look: Dictionary) -> void:
 
 
 # The rain and the lightning. There's none on the map.
+# New Year's Eve's, or a late Christmas's, over the town. They're out of sight from under a roof or down the mine, where only the bangs come through.
+func _step_fireworks(delta: float) -> void:
+	var gone := Christmas.fireworks(Session.state) if not Homestead.is_fast_forward(Session.state) else -1.0
+	if gone >= 0.0 and not _fireworks_told:
+		around.news.say(FIREWORKS_ON, 6.0)
+	_fireworks_told = gone >= 0.0
+	_fireworks.visible = not map.shows_world() and not build_mode.is_on and _shut < 0.5 and _mine_look.underground < 0.5 and not folks.is_riding()
+	_fireworks.step(delta, gone, _middle(), screen.camera_facing(), screen.half_seen())
+
+
+func _fireworks_heard() -> float:
+	return WeatherView.thunder_heard(1.0, _shut) * (1.0 - _mine_look.underground)
+
+
 func _show_weather() -> void:
 	var shown_here := 0.0 if map.shows_world() else 1.0 - _mine_look.underground
 	screen.rain(WeatherView.rain_shown(_weather.wet) * shown_here, WeatherView.rain_density(_weather.heavy))
@@ -5163,7 +5221,7 @@ func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
 	_lamps = _builds.lights() + _town.lights()
-	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights()
+	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights() + _fireworks.lights()
 	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share

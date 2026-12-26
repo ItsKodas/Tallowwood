@@ -877,7 +877,7 @@ static func can_use(build: Dictionary, held := "") -> bool:
 	# What's not joined to the tank is joined by a click, and a tap that is fills a can.
 	if build.what in Pipes.TAKERS:
 		return build.left <= 0 and (build.what == Pipes.TAP and held in Things.CANS or not Pipes.has_water(Session.state, build))
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT, Christmas.TREE] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:

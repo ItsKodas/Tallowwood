@@ -716,6 +716,19 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		Things.COPPER_CAN:
 			watering_can(blocks, at + Vector3.DOWN * size.y / 2.0, minf(size.y / CAN_SIZE.y, size.x / CAN_SIZE.x), Basis.IDENTITY, COPPER)
 			return
+		Pastries.FRUIT:
+			# A jar, dark with fruit, under a checked cloth lid.
+			blocks.tube(at + Vector3.DOWN * size.y * 0.45, size.y * 0.7, size.x * 0.36, size.x * 0.38, Color("5a2f2a").lightened(0.06 * (number % 2)), 8)
+			blocks.tube(at + Vector3.UP * size.y * 0.25, size.y * 0.2, size.x * 0.42, size.x * 0.34, ChristmasLook.RED if number % 2 == 0 else Paint.CHINA, 8)
+			return
+		Pastries.MINCE, Pastries.RAW_MINCE:
+			# A little round pie with a star on it, pale till it's baked.
+			var crust := Color("d9a45b") if item == Pastries.MINCE else Color("f2dfb4")
+			blocks.tube(at + Vector3.DOWN * size.y * 0.35, size.y * 0.45, size.x * 0.3, size.x * 0.44, crust, 9)
+			blocks.tube(at + Vector3.UP * size.y * 0.08, size.y * 0.05, size.x * 0.38, size.x * 0.38, Color("5a2f2a"), 9)
+			for turn in 3:
+				blocks.box(at + Vector3.UP * size.y * 0.15, size * Vector3(0.62, 0.08, 0.16), crust.lightened(0.12), Basis(Vector3.UP, PI * turn / 3.0))
+			return
 		"wraps":
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
 			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))

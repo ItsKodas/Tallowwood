@@ -106,7 +106,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out", "nadines_page",
+	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out", "nadines_page", "late_christmas",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -174,6 +174,7 @@ var anvils: Anvils
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
+var gifts: Gifts
 var phone: Phone
 var taxi: Taxi
 var town_trade: TownTrade
@@ -238,7 +239,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "pipes": {},
-		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1,
+		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1, "christmas": Christmas.fresh(),
 	}
 	if shack:
 		Shack.put_up(fresh)
@@ -298,6 +299,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
+	Christmas.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
 	Ingredients.drop_bad(state)
@@ -455,6 +457,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
+	gifts = Gifts.new(self)
 	phone = Phone.new(self)
 	taxi = Taxi.new(self)
 	town_trade = TownTrade.new(self)
@@ -593,6 +596,7 @@ static func _blank_day() -> Dictionary:
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
 static func apply(to: Dictionary, change: Dictionary) -> void:
 	changes += 1
+	Christmas.note(to, change)
 	match change.do:
 		"wild":
 			to.dents.erase(change.cell)
@@ -959,6 +963,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Paddocks.apply(to, change)
 		"leave_out":
 			RunningLow.leave(to, change.dishes)
+		"present", "late_christmas":
+			Christmas.apply(to, change)
 		# Naming a zone keeps it, as painting it does.
 		"zone_name":
 			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
@@ -1023,9 +1029,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.forced_weather = change.forced
 		"morning":
 			Books.close(to, change.report)
+			Christmas.close(to)
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
+			Christmas.morning(to)
 			to.report = change.report
 			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
@@ -1443,6 +1451,14 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
 		"nearly_out":
 			return _nearly_out(name, args.dishes, args.do) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING}) else NONSENSE
+		"mince":
+			return ovens.mince(name, args.id, args.dough) if _are(args, {"id": TYPE_INT, "dough": TYPE_STRING}) else NONSENSE
+		"wrap":
+			return gifts.wrap(name, args.at, args.slot, args.item, args.to) if _are(args, {"at": TYPE_INT, "slot": TYPE_INT, "item": TYPE_STRING, "to": TYPE_STRING}) else NONSENSE
+		"open_present":
+			return gifts.open(name, args.at, args.id) if _are(args, {"at": TYPE_INT, "id": TYPE_INT}) else NONSENSE
+		"late_christmas":
+			return gifts.call_late(name, args.day) if _are(args, {"day": TYPE_INT}) else NONSENSE
 		"bigger_tank":
 			return watering.bigger_tank(name)
 		"cancel_order":

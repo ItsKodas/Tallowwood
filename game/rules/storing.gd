@@ -29,7 +29,7 @@ static func items_for(what: String) -> Array:
 	if what == "fridge":
 		# Baked pastries keep five days in a fridge (Pastries.LIFE). Built here as BUILDS is a constant.
 		if _fridge.is_empty():
-			_fridge = Things.BUILDS.fridge.only + Pastries.baked_ids()
+			_fridge = Things.BUILDS.fridge.only + Pastries.baked_ids() + [Pastries.MINCE]
 		return _fridge
 	return Things.BUILDS[what].get("only", Things.STORABLE)
 

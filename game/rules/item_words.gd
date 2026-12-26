@@ -116,6 +116,8 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 		# Food, so only the phone says these.
 		"butter":
 			return ["For butter dough, at a prep table."] if has.call("prep_table") else []
+		Pastries.FRUIT:
+			return ["A jar and a ball of dough make %d mince pies, at a prep table." % Pastries.MINCE_TRAY] if has.call("oven") else []
 		"wraps":
 			return ["For pumpkin and tomato wraps."] if has.call("prep_table") else []
 	# What's set down says what it does there.

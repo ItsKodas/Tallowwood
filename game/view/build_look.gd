@@ -34,7 +34,7 @@ const HANGING_LAMP_AT := Vector3(0.0, 1.4, 0.0)
 const WALL_LAMP_AT := Vector3(0.0, 1.3, -0.27)
 const CANDLE_AT := Vector3(0.0, 0.26, 0.0)
 # What each lamp that hangs is fixed by. The ceiling's is as high as the walls, so it isn't cut away with the roof.
-const HUNG_BY := {"hanging_lamp": Vector3(0.0, 1.92, 0.0), "wall_lamp": Vector3(0.0, 1.38, -0.42)}
+const HUNG_BY := {"hanging_lamp": Vector3(0.0, 1.92, 0.0), "wall_lamp": Vector3(0.0, 1.38, -0.42), "wreath": Vector3(0.0, 1.36, -0.42), "tinsel": Vector3(0.0, 1.5, -0.42)}
 
 
 # Pulled up over whoever's asleep in it, from the foot. Its z is 0 at the foot and goes back towards the pillow.
@@ -108,7 +108,7 @@ static func mesh_of(build: Dictionary) -> Mesh:
 # joins is what it meets on each side, for what's in JOINED, which size it is for a tank, and what a road sign promotes.
 static func mesh(what: String, joins := 0) -> Mesh:
 	if TownStock.is_town_build(what):
-		return TownThingsLook.mesh(what)
+		return TownThingsLook.hung_mesh(what) if Hung.is_hung(what) else TownThingsLook.mesh(what)
 	return Blocks.keep("build %s %d" % [what, joins], func():
 		var out := _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte())
 		if what == "hotbox":

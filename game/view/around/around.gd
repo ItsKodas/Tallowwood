@@ -381,6 +381,8 @@ func _make(wanted: String) -> Control:
 			if not more.is_empty():
 				report = report.merged({"rounds": more})
 			var season := MorningCard.season_note(Session.state)
+			if season.is_empty():
+				season = Christmas.morning_note(Session.state, Session.me)
 			if not season.is_empty():
 				report = report.merged({"season": season})
 			var ring := MorningCard.water_to_ring(Session.state, report)

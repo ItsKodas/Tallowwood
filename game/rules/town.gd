@@ -63,6 +63,9 @@ const SIGN_ALONG := Vector2(0.70710678, 0.70710678)
 const SIGN_LONG := 4.6
 const SIGN_POST := Vector2(0.1, 0.1)
 const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
+# A round bed of flowers on the grass across from Bert's, edged in stone. At Christmas the town's tree stands in it.
+const BED := Vector2(29.5, 28.4)
+const BED_SIZE := Vector2(1.7, 1.7)
 const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
 # Things out on the street for looks only: one of Col's camp chairs, across the road from his shop, facing it. Nothing here's
 # for sale, and F never picks it.
@@ -214,6 +217,7 @@ static func blocked() -> Obstacles:
 		var poles := bunting_poles()
 		for i in poles.size():
 			_blocked.add_box(-1 - posts.size() - sign_posts.size() - i, Box.of(poles[i], BUNTING_POLE))
+		_blocked.add_box(-1 - posts.size() - sign_posts.size() - poles.size(), Box.of(BED, BED_SIZE))
 	return _blocked
 
 
@@ -312,6 +316,9 @@ static func _make() -> Dictionary:
 	for one: Array in [["town_shelf", Vector2i(59, 14), 3, "beetroot_seeds"], ["town_table", Vector2i(52, 13), 2, "corn_seeds"],
 			["town_table", Vector2i(56, 10), 2, "watermelon_seeds"], ["town_shelf", Vector2i(50, 12), 1, "sweet_potato_slips"]]:
 		_add(out, next, one[0], one[1], one[2], {"shop": "dots", "shows": one[3]})
+	# What Bert has in for Christmas, in the corner by his front window. Last, for the same reason.
+	for one: Array in [["town_floor", Vector2i(30, 14), 2, "christmas_tree"], ["town_table", Vector2i(30, 12), 2, "wreath"], ["town_shelf", Vector2i(28, 14), 1, "tinsel"]]:
+		_add(out, next, one[0], one[1], one[2], {"shop": "berts", "shows": one[3]})
 	return out
 
 
