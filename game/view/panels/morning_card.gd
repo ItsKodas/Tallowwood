@@ -170,7 +170,7 @@ func _rows(gone: Array, sold: int) -> Array:
 		if not _is_short:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
-		if not _is_shortest and not report.season.fields.is_empty():
+		if not _is_shortest and not report.season.get("fields", []).is_empty():
 			rows.append_array(_field_rows(report.season.fields))
 		if not _is_short:
 			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
