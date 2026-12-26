@@ -175,6 +175,11 @@ func rain_dims() -> float:
 	return 1.0 - RAIN_LIFTS * rain_lifts * smoothstep(DAY_COMES.x, DAY_COMES.y, _shown) * (1.0 - smoothstep(LIFT_GOES.x, LIFT_GOES.y, _shown))
 
 
+# How low and red the sun is, from 0 to 1.
+static func low_sun(hour: float) -> float:
+	return 1.0 - _by_day(fposmod(hour, 24.0))
+
+
 # From 0, early and from late in the afternoon on, to 1 in the middle of the day.
 static func _by_day(hour: float) -> float:
 	return smoothstep(DAY_COMES.x, DAY_COMES.y, hour) * (1.0 - smoothstep(DAY_GOES.x, DAY_GOES.y, hour))

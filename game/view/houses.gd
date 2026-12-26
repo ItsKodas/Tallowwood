@@ -455,7 +455,7 @@ func _cover() -> void:
 		var one := MeshInstance3D.new()
 		one.mesh = part[0]
 		one.transform = part[1]
-		one.material_override = Blocks.hole()
+		one.material_override = Blocks.hole(Blocks.tall_of(part[0].surface_get_material(0)))
 		seen_through.add_child(one)
 		_covered.append(one)
 

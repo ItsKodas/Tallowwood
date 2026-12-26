@@ -487,6 +487,15 @@ func spots() -> Array:
 	return _shoppers.values().map(func(one): return Vector2(one.person.position.x, one.person.position.z))
 
 
+# {id: where they are} for whoever's shopping.
+func walkers() -> Dictionary:
+	var out := {}
+	for id in _shoppers:
+		var person: Person = _shoppers[id].person
+		out[id] = Vector2(person.position.x, person.position.z)
+	return out
+
+
 # {id: {at, steps}} for whoever's shopping.
 func steps() -> Dictionary:
 	var out := {}

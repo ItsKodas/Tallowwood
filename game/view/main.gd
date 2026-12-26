@@ -144,6 +144,8 @@ var talk: Talk
 # Who I'm choosing a counter or prep table for, from the staff screen.
 var _picking_post := ""
 var _wheel: MoodWheel
+# Goods on the ground have come or gone. See _keep_goods_clear.
+var _goods_are_old := false
 var _signs_are_old := false
 # How big a unit was on the screen as the signs were painted, each way round.
 var _signs_seen_by := []
@@ -200,6 +202,8 @@ var steam: SteamApp = null
 var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
+var _breeze := Breeze.new()
+var _turf := Turf.new()
 var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
@@ -366,7 +370,7 @@ func _ready() -> void:
 	_fireworks.went_up.connect(func() -> void: _sounds.play("rocket", 0.55 * _fireworks_heard()))
 	_fireworks.burst.connect(func(big: float) -> void: _sounds.play("firework", big * _fireworks_heard(), lerpf(1.12, 0.92, big - 0.4)))
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _breeze, _turf, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
@@ -451,6 +455,7 @@ func _ready() -> void:
 	deeds_card.is_put_away = not ViewSettings.load_deeds(settings_path)
 	deeds_card.changed = func() -> void: ViewSettings.save_deeds(not deeds_card.is_put_away, settings_path)
 	Console.is_on = ViewSettings.load_console(settings_path)
+	Breeze.choice = ViewSettings.load_breeze(settings_path)
 	Session.locks = true
 	if uses_steam:
 		steam = SteamApp.new()
@@ -468,6 +473,11 @@ func _ready() -> void:
 	_sounds.on_screen = screen.heard_at
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
+	_wild.grown_at = func(cell: Vector2i) -> float: return Growing.share(Session.state, cell)
+	_turf.is_clear = func(cell: Vector2i) -> bool:
+		var state := Session.state
+		return not state.wild.has(cell) and not state.floors.has(cell) and not state.soil.has(cell) and not _builds.is_covered(cell)
+	_turf.is_clear_around = func(cell: Vector2i) -> bool: return (cell.y >= 0 or cell.y < -WildLand.THINGS_OFF_THE_ROAD) and WildLand.grows_at(cell) and not _wild.has_around(cell)
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, deeds_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
@@ -662,7 +672,10 @@ func _process(delta: float) -> void:
 		var made := PersonLook.made
 		folks.step(delta)
 		if is_here:
+			if _goods_are_old:
+				_keep_goods_clear()
 			_wild.step(delta)
+			_turf.step()
 			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
@@ -743,6 +756,8 @@ func _process(delta: float) -> void:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
+	if not is_held():
+		_step_breeze(delta)
 	_show_cab(moves)
 	_show_finding(moves)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
@@ -837,6 +852,39 @@ func _hold_still(delta: float) -> void:
 	if not is_held():
 		land_clock = fposmod(land_clock + delta, LAND_CLOCK_ROUND)
 		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
+
+
+# The wind goes on behind a panel, as the rain does.
+func _step_breeze(delta: float) -> void:
+	var is_here := folks.place == Town.STOP
+	var in_mine := folks.place == Mine.IN_MINE
+	var walkers := folks.walkers()
+	if is_here:
+		walkers.merge(_highway.walkers())
+	elif not in_mine:
+		walkers.merge(_town_folk.walkers())
+	_breeze.is_outside = not in_mine or _mine_look.underground < 0.5
+	_breeze.step(delta, Session.state, folks.place, _middle(), walkers, _wild.trees_near if is_here else _mine_look.trees_near if in_mine else _town.trees_near)
+	_land_sounds.breeze = _breeze.force
+	_land_sounds.gust = _breeze.gust_at(folks.spot)
+
+
+# Long grass right beside goods on the ground would hide them.
+func _keep_goods_clear() -> void:
+	_goods_are_old = false
+	var beside := {}
+	for build: Dictionary in Session.state.builds.values():
+		if build.what == "pile":
+			for cell in Plot.cells(Plot.area(build).grow(1)):
+				beside[cell] = true
+	_wild.keep_short(beside)
+
+
+# Grass and wind has just been chosen, which shows at once, even with the game held behind the menu.
+func show_breeze() -> void:
+	_breeze.show_choice()
+	if is_at_stop():
+		_turf.step()
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
@@ -998,6 +1046,7 @@ func _exit_tree() -> void:
 	Session.guides = false
 	Session.locks = false
 	Blocks.kept.clear()
+	Blades.forget()
 	Icons.kept.clear()
 	BuildShot.kept.clear()
 	Brush.kept_font = null
@@ -1075,7 +1124,7 @@ func load_land(words: String, last: Callable) -> void:
 	_is_drawing_land = true
 	# Drawn with the rest of it, with none of it there yet, so the first misty morning doesn't stop for it. empty() puts it away.
 	_mist.visible = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn, _breeze.leaves, _turf), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
@@ -1150,6 +1199,8 @@ func empty() -> void:
 	_overlay.clear()
 	_sky.clear()
 	_weather.clear()
+	_breeze.clear()
+	_turf.clear()
 	_darkness = 0.0
 	_out = 0.0
 	_season_of = Vector3i.ZERO
@@ -1546,6 +1597,8 @@ func _draw_stop() -> void:
 	_walls_are_old = false
 	_land_sounds.clear()
 	_houses.show_all(state)
+	_turf.show_all()
+	_keep_goods_clear()
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	_move_looks.show_all(state)
@@ -1571,7 +1624,7 @@ func _draw_whole_place() -> void:
 
 # What's only at the stop, hidden while I'm in town or the mine.
 func _stop_parts() -> Array:
-	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking]
+	return [_land, _turf, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking]
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
@@ -2047,15 +2100,18 @@ func _on_changed(change: Dictionary) -> void:
 		match change.do:
 			"wild":
 				_wild.change(change.cell)
+				_turf.changed([change.cell])
 				folks.ground_changed()
 			"soil":
 				_fields.change(change.cell)
+				_turf.changed([change.cell])
 				_houses.ground_changed()
 				_soil_tiles = Session.state.soil.size()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
 					_fields.change(cell)
+				_turf.changed(soils.keys())
 				# Watering and picking leave the same tiles dug.
 				if _soil_tiles != Session.state.soil.size():
 					_houses.ground_changed()
@@ -2146,7 +2202,13 @@ func _on_changed(change: Dictionary) -> void:
 				if change.build != null:
 					for cell in Plot.cells_of(change.build):
 						_fields.change(cell)
+				var under := _builds.cells_under(change.id)
+				var was_pile := _builds.is_pile(change.id)
 				_builds.change(change.id)
+				# Not every time something's put on a shelf.
+				if _builds.cells_under(change.id) != under:
+					_turf.changed(under + _builds.cells_under(change.id))
+					_goods_are_old = _goods_are_old or was_pile or _builds.is_pile(change.id)
 				_strings.post_changed(change.id)
 				_signs_are_old = true
 				folks.build_changed(change.id, change.build)
@@ -2164,6 +2226,7 @@ func _on_changed(change: Dictionary) -> void:
 					_strings.walls_changed()
 				if Edges.is_cell(change.at):
 					_fields.change(Edges.cell_of(change.at))
+					_turf.changed([Edges.cell_of(change.at)])
 				hands.pieces_changed()
 				# A floor's in nobody's way.
 				if Edges.is_edge(change.at):
@@ -2391,6 +2454,8 @@ func _on_changed(change: Dictionary) -> void:
 				_weather.clear()
 				_darkness = 1.0
 				_trip_from.clear()
+	if is_here and change.do == "morning":
+		_wild.grew()
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
 	# Whose crop the road sign says it is can change with these.
@@ -2986,6 +3051,7 @@ func _take_stop_picture(dots: int) -> void:
 	var thin := Blocks.thin
 	Blocks.go_thin([])
 	_land.soak(0.0)
+	Blocks.blades().set_shader_parameter("low_sun", 0.0)
 	_no_night()
 	var shows: Array[Node3D] = [_land, _wild, _fields, _strings, _wishes, _move_looks, _no_parking, _builds, _houses, _sky]
 	var was := {}
@@ -3001,6 +3067,7 @@ func _take_stop_picture(dots: int) -> void:
 	_sky.put_back(light)
 	# After the sky, as how much the rain dims goes by its hour.
 	_land.soak(0.0 if map.shows_world() else _weather.ground * _sky.rain_dims())
+	Blocks.blades().set_shader_parameter("low_sun", 0.0 if map.shows_world() else SkyLight.low_sun(Session.state.hour))
 
 
 # Everyone here and every staff walker, for the Storage and Farming maps' dots.
@@ -5224,6 +5291,8 @@ func _light_world(seconds: float) -> void:
 	screen.wash(_sky.wash())
 	for ground in [_land, _town, _mine_look]:
 		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
+	Blocks.blades().set_shader_parameter("low_sun", 0.0 if is_map else SkyLight.low_sun(Session.state.hour))
+	Turf.paint().set_shader_parameter("soaked", 0.0 if is_map else _weather.ground * _sky.rain_dims())
 
 
 # How far down the place its road's two edges are, in tiles.

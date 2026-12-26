@@ -87,7 +87,8 @@ func test_the_order_is_pinned(t):
 
 # The clock's songs keep their order all day, whatever the rain is doing. A weather mood's order goes with its spell.
 func test_the_order_follows_the_spell_only_in_weather(t):
-	var state := {"number": 7, "day": 3}
+	# Not a day the wind blows hard, which has a song of its own first.
+	var state := {"number": 7, "day": 4}
 	for mood_name in Music.MOODS:
 		if mood_name in Music.WEATHER_MOODS:
 			continue
@@ -95,10 +96,10 @@ func test_the_order_follows_the_spell_only_in_weather(t):
 		for spell in [-1, 0, 1, 2, 3]:
 			orders.append(Music.order_for(state, {"spell": spell}, mood_name))
 		for one in orders:
-			t.eq(one, Music.order(7, 3, mood_name, -1), mood_name)
+			t.eq(one, Music.order(7, 4, mood_name, -1), mood_name)
 	for mood_name in Music.WEATHER_MOODS:
 		for spell in [-1, 0, 1, 2, 3]:
-			t.eq(Music.order_for(state, {"spell": spell}, mood_name), Music.order(7, 3, mood_name, spell), "%s in spell %d" % [mood_name, spell])
+			t.eq(Music.order_for(state, {"spell": spell}, mood_name), Music.order(7, 4, mood_name, spell), "%s in spell %d" % [mood_name, spell])
 	# And it does change: some day, a later spell of rain starts on the other song.
 	var differs := false
 	for day in range(1, 30):

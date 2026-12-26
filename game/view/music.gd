@@ -69,7 +69,7 @@ const MOODS := {
 	MINE: ["crystal-caverns", "deep-sonar"],
 }
 # The big one is for the land at its wildest: it opens about two storms in three, and plays to its end even if the sky's clearing by
-# then. It opens an ordinary day now and then too, about one in this many, and starts only once that day.
+# then. It opens an ordinary day now and then too, about one in this many, and every day that blows hard, and starts only once that day.
 const JOURNEY := "outback-journey"
 const JOURNEY_ONE_IN := 6
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
@@ -100,7 +100,7 @@ var _songs: Array[String] = []
 var _song_for := 0.0
 # Whether a song has come to its end since this mood started.
 var _ended := false
-# The save and its day, and the one the big song last opened.
+# The save and its day, and the one the big song last played on.
 var _today := []
 var _had_it_on := [0]
 
@@ -136,7 +136,11 @@ static func mood_for(state: Dictionary, weather: Dictionary) -> String:
 # rest, so the clock's songs don't depend on the rain.
 # The order for a mood now: by the spell of rain for a weather mood, and the same all day for the clock's.
 static func order_for(state: Dictionary, weather: Dictionary, mood_name: String) -> Array[String]:
-	return order(state.number, state.day, mood_name, weather.spell if mood_name in WEATHER_MOODS else -1)
+	var songs := order(state.number, state.day, mood_name, weather.spell if mood_name in WEATHER_MOODS else -1)
+	# A day that blows hard always opens with it.
+	if mood_name == "day" and songs[0] != JOURNEY and Wind.blows_hard(state, state.day):
+		songs.push_front(JOURNEY)
+	return songs
 
 
 static func order(number: int, day: int, mood_name: String, spell: int) -> Array[String]:
@@ -256,9 +260,9 @@ func _consider() -> void:
 	_begin(_not_heard()[0] if going.is_empty() else going[0])
 
 
-# The mood's songs, but for the big one on an ordinary day that's had it.
+# The mood's songs, but for the big one once it's been heard that day.
 func _not_heard() -> Array:
-	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if mood == "day" and _had_it_on == _today else _songs
+	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if _had_it_on == _today else _songs
 
 
 # After a long time on one song, the next one in the order (never the same one again).
@@ -278,7 +282,7 @@ func _begin(song: String) -> void:
 	if song == track:
 		return
 	track = song
-	if song == JOURNEY and mood == "day":
+	if song == JOURNEY:
 		_had_it_on = _today
 	# One that's between plays has nothing to fade back in, so it starts again.
 	for voice in _voices.duplicate():

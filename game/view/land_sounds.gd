@@ -45,6 +45,9 @@ const CALLS := [
 const CALLS_FROM := Vector2(9.0, 18.0)
 # How loud rain and wind are, and how much of it comes through a roof.
 const WEATHER_LOUD := 0.5
+# The leaves on a still day, and how far the wind in a storm goes up and down with the gusts.
+const LEAVES_LEAST := 0.4
+const STORM_GUSTS := 0.35
 const UNDER_A_ROOF := 0.4
 # Down the mine, how many seconds between drips, how far off they are, and how loud.
 const DRIPS_EVERY := Vector2(3.5, 12.0)
@@ -101,6 +104,9 @@ var _splash := {}
 var downpipes: Array[Vector2] = []
 # How loud the cicadas are at this time of year. Main sets it, from SeasonLook.
 var cicadas := 1.0
+# How hard the wind's blowing where I am and how much of a gust there is, both from 0 to 1. Main sets them, from Breeze.
+var breeze := 0.0
+var gust := 0.0
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
 var _cooked := 0.0
 
@@ -333,7 +339,7 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	_hear_prep(seconds)
 	_hear_road()
 	_hear_bush(seconds, fposmod(hour, 24.0), weather.wet)
-	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut, gust)
 	for name in heard:
 		_sounds.keep(name, name, heard[name])
 	var fire: Variant = null
@@ -473,7 +479,7 @@ func _hear_water(seconds: float, hour: float, wet: float) -> void:
 func step_in_town(seconds: float, weather: WeatherView, shut: float) -> void:
 	_now += seconds
 	_hear_boots({}, town_underfoot)
-	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut, gust)
 	for name in heard:
 		_sounds.keep(name, name, heard[name])
 
@@ -484,7 +490,7 @@ func step_in_mine(seconds: float, hour: float, weather: WeatherView, underground
 	_now += seconds
 	_hear_boots({}, mine_underfoot)
 	var open := 1.0 - underground
-	var heard := weather_at(weather.wet, weather.heavy, weather.storm, 0.0)
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, 0.0, gust)
 	for name in heard:
 		_sounds.keep(name, name, heard[name] * open)
 	if underground < 0.5:
@@ -657,6 +663,7 @@ func _hear_doors(one: Dictionary) -> void:
 # Wind in the gums all day, cicadas in the heat and crickets after dark. Frogs and birds now and then, off in the trees.
 func _hear_bush(seconds: float, hour: float, wet: float) -> void:
 	var bush := bush_at(hour, wet, cicadas)
+	bush.leaves = leaves_at(breeze, gust)
 	for name in bush:
 		_sounds.keep(name, name, bush[name])
 	for call in CALLS:
@@ -668,16 +675,21 @@ func _hear_bush(seconds: float, hour: float, wet: float) -> void:
 			_sounds.play_at(call.name, _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(CALLS_FROM.x, CALLS_FROM.y), 2.0)
 
 
+# The leaves are hardly there on a still day, and louder as a gust goes over.
+static func leaves_at(hard: float, gusting: float) -> float:
+	return LEAVES_LEAST + hard * 0.5 + gusting * 1.4
+
+
 # Cicadas go quiet in the rain. many is how loud they are for the time of year.
 static func bush_at(hour: float, wet := 0.0, many := 1.0) -> Dictionary:
 	var evening := smoothstep(17.5, 19.5, hour) if hour > 12.0 else 1.0 - smoothstep(4.5, 6.0, hour)
 	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0 * (1.0 - wet) * many}
 
 
-# Rain, light or heavy, and wind in a storm. Indoors it's on the roof, so quieter.
-static func weather_at(wet: float, heavy: float, storm: float, shut: float) -> Dictionary:
+# Rain, light or heavy, and wind in a storm, which comes and goes with the gusts. Indoors it's on the roof, so quieter.
+static func weather_at(wet: float, heavy: float, storm: float, shut: float, gusting := 0.5) -> Dictionary:
 	var loud := WEATHER_LOUD * lerpf(1.0, UNDER_A_ROOF, shut)
-	return {"rain_light": wet * (1.0 - heavy) * loud, "rain_heavy": wet * heavy * loud, "wind": storm * loud}
+	return {"rain_light": wet * (1.0 - heavy) * loud, "rain_heavy": wet * heavy * loud, "wind": storm * loud * lerpf(1.0 - STORM_GUSTS, 1.0 + STORM_GUSTS, gusting)}
 
 
 # Also from before midnight to after it.

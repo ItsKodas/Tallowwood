@@ -270,6 +270,19 @@ static func hill_at(cell: Vector2i) -> float:
 	return HILL + HILL_STEP * clampf(floorf(back / HILL_STEPS_EVERY), 0.0, HILL_STEPS)
 
 
+# The trees that drop leaves, on the hill and round the yard, for BlownLeaves. There are none underground.
+func trees_near(middle: Vector2, reach: Vector2) -> Array:
+	if underground > 0.0:
+		return []
+	var out := []
+	for one: Array in _plants:
+		if one[2] in WildLook.SHEDS:
+			for plant: Array in one[1]:
+				var stands := _standing(plant)
+				out.append([Vector2(stands.origin.x, stands.origin.z), one[2], stands.origin.y])
+	return WildLand.only_near(out, middle, reach)
+
+
 # What grows on the hill, moved up or down as it's cut. From inside there's nothing to see, so it waits till I'm out.
 func _move_plants() -> void:
 	if _is_planted or not _growing.visible:
@@ -473,7 +486,7 @@ func _plant() -> void:
 			roll -= GROWS[what]
 			if roll < 0.0:
 				if not WildLook.THINS.has(what) or _is_clear_of_floor(cell):
-					var stands := WildLook.standing(cell, what)
+					var stands := WildLook.drawn(cell, what)
 					alike.get_or_add([what, stands.variant], []).append([cell, stands.transform])
 				break
 	for key: Array in alike:
@@ -481,7 +494,7 @@ func _plant() -> void:
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = WildLook.mesh(key[0], key[1])
 		many.instance_count = alike[key].size()
-		_plants.append([many, alike[key]])
+		_plants.append([many, alike[key], key[0]])
 		if WildLook.THINS.has(key[0]):
 			for plant: Array in alike[key]:
 				var stands: Transform3D = plant[1]

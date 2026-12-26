@@ -75,11 +75,12 @@ static func mesh(look: String) -> Mesh:
 				var wide := luck.randf_range(0.13, 0.22)
 				on.lump(Vector3(luck.randf_range(-0.4, 0.4), wide * 0.25, luck.randf_range(0.18, 0.28)), Vector3(wide, wide * 0.7, wide), Paint.STONES[i % 3], 6)
 			return on.mesh(Blocks.matte())
+		var blades := Blades.new()
 		for i in luck.randi_range(1, 3):
 			var along := luck.randf_range(-0.42, 0.42)
 			for blade in luck.randi_range(3, 5):
-				var foot := Vector3(along + luck.randf_range(-0.09, 0.09), 0.0, luck.randf_range(0.13, 0.24))
+				var foot := Vector2(along + luck.randf_range(-0.09, 0.09), luck.randf_range(0.13, 0.24))
 				# Out from the wall and to either side, never back into it.
-				var lean := Basis(Vector3(1.0, 0.0, luck.randf_range(-1.0, 1.0)).normalized(), luck.randf_range(0.05, 0.35))
-				on.tube(foot, luck.randf_range(0.14, 0.32), 0.045, 0.012, WildLook.GRASS_BLADES[luck.randi() % 3], 3, lean)
-		return on.mesh(Blocks.wild_fine()))
+				var lean := Vector2(luck.randf_range(-1.0, 1.0), 1.0).normalized() * luck.randf_range(0.01, 0.1)
+				blades.blade(foot, luck.randf_range(0.16, 0.34), lean, 0.065, WildLook.ROOT, WildLook.GRASS_BLADES[luck.randi() % 3], 2)
+		return blades.mesh())

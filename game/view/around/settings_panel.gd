@@ -18,6 +18,7 @@ const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
 const UNDERGROUND_TIP := "Whether the black down the mine is a little lighter, for anyone who can't see in it"
+const BREEZE_TIP := "How much the grass and trees move. Less has thinner grass and is easier on your PC. Still stops them moving"
 const CONSOLE_TIP := "Commands for testing, on the title screen and while you host: give yourself things, or open a stop part way through the game"
 const GUIDE_TIP := "Whether a new game starts with the first-days guide: one small goal at a time, up to your first salad sold"
 
@@ -184,6 +185,11 @@ func _game_rows() -> Array:
 		_row("Brighter underground", _switch("On", "Off", func() -> bool: return _parts.night.is_brighter_underground, func() -> void:
 			_parts.night.set_brighter_underground(not _parts.night.is_brighter_underground)
 			_parts.night.save_settings()), UNDERGROUND_TIP),
+		_row("Grass and wind", _choice({Breeze.FULL: "Full", Breeze.LESS: "Less", Breeze.STILL: "Still"}, func() -> String: return Breeze.choice, func(to: String) -> void:
+			Breeze.choice = to
+			ViewSettings.save_breeze(to, _settings_path)
+			if _parts.has("breeze"):
+				_parts.breeze.call()), BREEZE_TIP),
 	]
 	var full_screen: FullScreen = _parts.get("full_screen")
 	_full_switch = _switch("On", "Off", func() -> bool: return full_screen != null and full_screen.is_full(), func() -> void:
@@ -253,6 +259,23 @@ func _switch(words_on: String, words_off: String, is_on: Callable, flip: Callabl
 		flip.call()
 		button.parts = [{"words": words_on if is_on.call() else words_off}])
 	return button
+
+
+# A button for each of a few words, with the one that's picked held down. words is {what it's called: what it says}.
+func _choice(words: Dictionary, now: Callable, pick: Callable) -> Control:
+	var out := Chunky.row([], 8)
+	for one: String in words:
+		var button := ChunkyButton.new([{"words": words[one]}])
+		button.toggle_mode = true
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.set_pressed_no_signal(one == now.call())
+		button.set_meta("choice", one)
+		button.pressed.connect(func() -> void:
+			pick.call(one)
+			for other: ChunkyButton in out.get_children():
+				other.set_pressed_no_signal(other.get_meta("choice") == now.call()))
+		out.add_child(button)
+	return out
 
 
 # F11 and Alt + Enter flip it while this is open.

@@ -144,7 +144,7 @@ func test_a_tree_in_front_of_part_of_a_cab_goes_thin(t):
 	var before := _at(front + NEARER * 4.0)
 	var hiding := Hiding.new([func(_spot): return [[gum, before]]] as Array[Callable])
 	t.ok(hiding.is_hidden(cab, false, true), "the cab, with a gum in front of its front end")
-	t.ok(not hiding.is_hidden(Hiding.spots_on(HERE), false), "a person there isn't")
+	t.ok(not hiding.is_hidden(Hiding.spots_on(HERE - Vector2(Taxi.SIZE.x * 0.4, 0.0)), false), "a person at its other end isn't")
 	hiding.step(0.1, {}, {" cab": cab})
 	t.ok(hiding._people[" cab"].share > 0.0, "and it goes thin")
 	var behind := Hiding.new([func(_spot): return [[gum, _at(front - NEARER * 4.0)]]] as Array[Callable])

@@ -23,7 +23,7 @@ static func grow(state: Dictionary, places := {}) -> void:
 	var old := _size_of(state)
 	var by := moves_by(state)
 	var by_half := by * 2
-	for field in ["wild", "dents", "floors", "roofs", "soil"]:
+	for field in ["wild", "sprouted", "dents", "floors", "roofs", "soil"]:
 		if state.get(field) is Dictionary:
 			state[field] = _moved_keys(state[field], by)
 	for field in ["walls", "plans"]:

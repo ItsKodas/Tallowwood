@@ -276,7 +276,7 @@ func open_settings() -> void:
 	console.close()
 	_settings = SettingsPanel.new({
 		"music": _music, "sounds": _sounds, "radio": _radio, "all": _main.all_volume, "night": _night, "ui": _main.ui,
-		"full_screen": _main.full_screen, "discord": _main.discord, "steam": _main.steam,
+		"breeze": _main.show_breeze, "full_screen": _main.full_screen, "discord": _main.discord, "steam": _main.steam,
 		"settings_path": _main.settings_path, "folder": Session.folder,
 	})
 	_settings.closed.connect(close_settings)

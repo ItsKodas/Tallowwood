@@ -195,6 +195,14 @@ func drawn_at(who: int) -> Variant:
 	return _drawn[who].pose.at if _drawn.has(who) else null
 
 
+# {who: where they are}, for the grass they walk on.
+func walkers() -> Dictionary:
+	var out := {}
+	for who in _drawn:
+		out[who] = _drawn[who].pose.at
+	return out
+
+
 # Where all of those drawn now are. Doors open for them.
 func spots() -> Array:
 	return _drawn.values().map(func(one): return one.pose.at)

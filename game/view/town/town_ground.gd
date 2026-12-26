@@ -118,6 +118,8 @@ var _fronts := {}
 var _strings := {}
 # [[mesh, transform, points, front]] of what could cover someone: the fronts and the trees. front is a front's node, or null.
 var _covers := []
+# The trees that drop leaves. See WildLand.only_near().
+var _trees_about := []
 var _glow: MeshInstance3D
 # The lit parts of the neon on closed fronts.
 var _lit: Array[Node3D] = []
@@ -140,6 +142,7 @@ func show_street(street: Dictionary) -> void:
 	_fronts.clear()
 	_strings.clear()
 	_covers.clear()
+	_trees_about.clear()
 	_glow = null
 	_lit.clear()
 	_christmas.clear()
@@ -531,6 +534,11 @@ static func paint(blocks: Blocks, rows: Array, colors: Dictionary, top_left: Vec
 			x += run
 
 
+# For BlownLeaves.
+func trees_near(middle: Vector2, reach: Vector2) -> Array:
+	return WildLand.only_near(_trees_about, middle, reach)
+
+
 # The trees along the south footpath, two of them gums and two jacarandas, and the bush all round the town, the same every time. A few of
 # the trees nearest the town are jacarandas somebody planted. They're all where they were when they were gums and wattles.
 func _trees(street: Dictionary) -> void:
@@ -553,7 +561,7 @@ func _trees(street: Dictionary) -> void:
 			standing[cell] = "grass" if roll < 0.34 else "weeds"
 	var alike := {}
 	for cell: Vector2i in standing:
-		var stands := WildLook.standing(cell, standing[cell])
+		var stands := WildLook.drawn(cell, standing[cell])
 		alike.get_or_add([standing[cell], stands.variant], []).append([cell, stands.transform])
 	for key in alike:
 		var many := MultiMesh.new()
@@ -563,6 +571,8 @@ func _trees(street: Dictionary) -> void:
 		for i in alike[key].size():
 			var stands: Transform3D = alike[key][i][1]
 			many.set_instance_transform(i, stands)
+			if key[0] in WildLook.SHEDS:
+				_trees_about.append([Vector2(stands.origin.x, stands.origin.z), key[0], 0.0])
 			if WildLook.THINS.has(key[0]):
 				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)], null])
 		var node := MultiMeshInstance3D.new()

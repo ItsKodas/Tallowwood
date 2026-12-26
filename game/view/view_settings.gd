@@ -3,6 +3,7 @@ extends RefCounted
 
 # What's kept about how this PC looks at the world. It's the same on every game, so it's not in a save.
 
+const BREEZES := ["full", "less", "still"]
 const SETTINGS_FILE := "user://view.cfg"
 const PART := "view"
 
@@ -117,6 +118,21 @@ static func load_console(path := SETTINGS_FILE) -> bool:
 
 static func save_console(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("console", on, path)
+
+
+# How much the grass and trees move, one of BREEZES, which Breeze explains. Until it's been chosen it's all of it, or Less on a PC with no
+# graphics card of its own.
+static func load_breeze(path := SETTINGS_FILE) -> String:
+	var file := ConfigFile.new()
+	file.load(path)
+	var kept: Variant = file.get_value(PART, "breeze", "")
+	if kept is String and kept in BREEZES:
+		return kept
+	return BREEZES[1] if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else BREEZES[0]
+
+
+static func save_breeze(choice: String, path := SETTINGS_FILE) -> void:
+	_keep("breeze", choice, path)
 
 
 # Whether this PC's been told, the first time down the mine, that Settings has Brighter underground.

@@ -2512,6 +2512,8 @@ func _show_mark() -> void:
 		_edge.visible = true
 		_edge.mesh = drawn.mesh
 		_edge.transform = drawn.stands
+		var paint: Material = drawn.mesh.surface_get_material(0)
+		_edge.material_override.set_shader_parameter("tall", Blocks.tall_of(paint))
 		_show_edge_of(WildLook.THINS.get(Session.state.wild.get(target.cell, ""), NOT_A_TREE))
 		return
 	var rect := Plot.area(Session.state.builds[target.id]) if target.has("id") and Session.state.builds.has(target.id) else Rect2i(target.get("cell", Vector2i.ZERO), Vector2i.ONE)
@@ -2526,6 +2528,7 @@ func _mark_piece(at: Vector2i, color: Color) -> void:
 	_edge.visible = true
 	_edge.mesh = _houses.mesh_at(at)
 	_edge.transform = PieceLook.standing(at)
+	_edge.material_override.set_shader_parameter("tall", 0.0)
 	_show_edge_of(NOT_A_TREE)
 
 

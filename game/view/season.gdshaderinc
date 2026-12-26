@@ -12,7 +12,7 @@ global uniform mat4 season_next;
 global uniform vec4 season_dry;
 // What the green of long grass goes to, and how far.
 global uniform vec4 season_blades;
-// How much of a wattle is yellow, from -1 to 1 with 0 for as it's made, and how purple jacarandas are.
+// How many wattles are out, from -1, with none, to 0, with all of them, and how purple jacarandas are.
 global uniform vec2 season_blooms;
 
 // Squares there's room for a flower in, along a tile, how much of them have one where they're thickest, and how wide one is, in tiles.
