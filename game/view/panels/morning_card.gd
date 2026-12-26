@@ -17,8 +17,8 @@ const TIGHT_GAP := 4
 # Notes that always stay, however full the card is: what gets no water, who's left, what wages came to, and the town's news.
 const KEEPS := ["not_joined", "staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
-const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "rounds", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
-	"closed", "passed_out", "news", "stored_for", "ran_dry"]
+const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
+	"closed", "passed_out", "news", "stored_for", "ran_dry", "rounds"]
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
 const RAN_DRY := "The tank ran dry, so the sprinklers missed %d %s. Join more roof to it, or ring for water."
@@ -190,9 +190,9 @@ static func notes(report: Dictionary) -> Array:
 
 
 # What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.
-static func rounds(state: Dictionary) -> Array:
+static func rounds(state: Dictionary, report: Dictionary) -> Array:
 	var day := int(state.day)
-	var dry := Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.get("watered", 0) < day - 1)
+	var dry: Dictionary = report.get("went_dry", {})
 	var ripe := Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.ready == day + 1)
 	var out := []
 	if not dry.is_empty():

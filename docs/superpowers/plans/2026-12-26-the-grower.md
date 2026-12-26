@@ -16,7 +16,7 @@
 - 0.2 off for a night it stood dry if the planter was playing that day. 0.05 off for each day it stood ripe, up to 0.2. Never over 0.8 if staff picked it and no player ever watered it.
 - A crop that comes back starts again with full marks after each picking.
 - What staff plant is nobody's, and Plain. A friend can water or pick yours and it's still yours.
-- Tips are the same share as for meals, and at most $3 a customer for crops, inside the $10 (see As built).
+- Tips are the same share as for meals, and at most $2 a customer for crops, inside the $10 (see As built).
 - No perk earns money or makes anything better.
 - Old saves open. What's planted keeps its planter's name and loses no marks for nights before the update. Somebody joining midway needs nothing extra.
 - Host only changes state through `Homestead.change`. Plain Australian English, no em dashes.
@@ -71,7 +71,7 @@
 |---|---|
 | **Paddock rounds** | My morning card also says what'll be ripe tomorrow if it's watered, what went dry last night, and tomorrow's weather (`Weather.day_of`) |
 | **Hands off** | At 5 pm, one line naming what I planted that hasn't had water today |
-| **Armful** | One click picks every ripe tile of that crop joined to the one I clicked, that I can reach (`Water.ROW_REACH`) and carry, 25 at most |
+| **Armful** | Shift and click picks every ripe tile of that crop joined to the one I clicked, that I can reach (`Water.ROW_REACH`) and carry, 25 at most |
 | **Long rows** | Shift and drag with the hoe or seeds, up to 10 tiles, as the can does |
 | **Remembered** | As the others have |
 | **Your signature** | A crop. The road sign says "Jo's tomatoes" while they're up there. No menu board shows a crop |
@@ -96,22 +96,41 @@
 
 What differs from the design, and why:
 
-- **Tips on crops stop at $3 a customer**, as on bakes, not $10 or the $5 it had to fall back on. They go off the shelf a few at a time, and with Armful and sprinklers a Ripper costs little work.
+- **Tips on crops stop at $2 a customer**, not $10 or the $5 it had to fall back on. The design meant about $50 a day from 100 tiles, and $2 is what comes
+  near that ($64). At $10 it was $132 to $141.
 - **The signature is on the road sign**, not a menu board, as no board shows crops.
 - **"Round the paddocks" is called "Paddock rounds"**, so it fits in the smallest window.
 - **Long rows leave alone what a friend dug today.** One tile at a time still can be planted.
-- What staff grow counts as Plain for who comes back.
+- **Armful is Shift and click**, so a plain click still picks one. A picked lettuce keeps six days, and one on the plant waits.
+- **A ripe crop says how good it'd be** if it's picked today, once that's better than Plain.
+- What staff grow counts as Plain for who comes back. Wheat carries no name or grade, so it teaches nothing till step 2.
 
 Measured, three days each, with everything Ripper. Crops a day is what's picked: 28 is about 40 tiles and 63 about 100.
 
-| Stop | Players | Crops a day | Crop buyers | Meals | Grower learns, each | Cook learns, each (all Good) | Tips at $3, $5 and $10 |
+| Stop | Players | Crops a day | Crop buyers | Meals | Grower learns, each | Cook learns, each (all Good) | Tips on crops at $2, and at $10 |
 |---|---|---|---|---|---|---|---|
-| Diner, stall only | 1 | 28 | 15 | | 60 | | $43, $58, $65 |
-| Diner, stall only | 1 | 63 | 31 | | 124 | | $87, $122, $132 |
-| Diner, stall only | 4 | 63 | 21 | | 66 | | $62, $93, $132 |
+| Diner, stall only | 1 | 28 | 16 | | 64 | | $30, $64 |
+| Diner, stall only | 1 | 63 | 33 | | 132 | | $64, $141 |
+| Diner, stall only | 4 | 63 | 20 | | 68 | | $41, $132 |
 | Diner with a kitchen | 1 | 28 | 14 | 9 | 55 | 26 | |
 | Diner with a kitchen | 1 | 63 | 32 | 8 | 128 | 23 | |
 | Diner with a kitchen | 4 | 63 | 20 | 14 | 58 | 16 | |
-| Truck stop with a kitchen | 4 | 140 | 32 | 23 | 94 | 24 | $108, $132, $190 |
+| Truck stop with a kitchen | 4 | 140 | 32 | 23 | 94 | 24 | |
 
-All Good teaches three quarters of that. So `EACH[GROWER]` is 250 against the Cook's 100: alone with 40 tiles a Grower takes a bit longer than a Cook for each level, and with 100 tiles a bit less.
+Nobody makes a Ripper before level 4, and all Good teaches three quarters of that. So with `EACH[GROWER]` at 250 against the Cook's 100, and a kitchen
+as well, getting to level 5 takes about this many days:
+
+| | Cook | Grower |
+|---|---|---|
+| Alone, 40 tiles | 38 | 61 |
+| Alone, 100 tiles | 43 | 26 |
+| Four of us, 100 tiles | 62 | 57 |
+
+A big garden is quicker for somebody alone. If that feels wrong in play, the thing to try is half a lesson after the first 20 buyers a day.
+
+**Reviews.** The plan had one reviewer, and the build had two: one for the code and one as a player. Nothing critical in the build. Fixed: the morning card
+said crops missed water after rain, wheat floated a grade, nobody was told why a crop was only Plain, Armful couldn't pick just one, tips were
+over what was approved, the sign wasn't painted again when a signature changed, a row's hint counted tiles it'd skip, and a quick hoe drag could be lost.
+
+**Left as it is:** a grower whose crops all go into meals learns nothing till step 2, so the two should come out together. The sign can say "Jo's tomatoes"
+when it's Sam's in the crate, as a menu board can with a dish. Whoever waters a friend's crop isn't thanked for it.

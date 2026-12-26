@@ -63,7 +63,7 @@ const OF := {
 		HANDS_OFF: {"name": "Hands off", "icon": "water", "branch": 0, "after": ROUNDS,
 			"words": "At 5 pm you're told if anything you planted hasn't had water today."},
 		ARMFUL: {"name": "Armful", "icon": "lettuces", "branch": 1,
-			"words": "Click a ripe crop and you pick the whole patch, as far as you can reach and carry."},
+			"words": "Hold Shift and click a ripe crop to pick the whole patch, as far as you can reach and carry."},
 		LONG_ROWS: {"name": "Long rows", "icon": "hoe", "branch": 1, "after": ARMFUL,
 			"words": "Hold Shift and drag to hoe or plant a whole row, like you can with the watering can."},
 		REMEMBERED: {"name": "Remembered", "icon": "contacts", "branch": 2,

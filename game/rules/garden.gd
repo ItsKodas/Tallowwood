@@ -152,8 +152,10 @@ static func care(soil: Dictionary, day: int, is_by_staff := false) -> float:
 	return minf(out, UNTENDED) if is_by_staff and not soil.get("tended", false) else out
 
 
-# The stamp for it as it's picked: it's whoever planted it's, whoever picks it.
+# The stamp for it as it's picked: it's whoever planted it's, whoever picks it. Wheat carries none.
 static func mark(state: Dictionary, soil: Dictionary, is_by_staff := false) -> Dictionary:
+	if Trades.of_item(soil.what) != Trades.GROWER:
+		return {}
 	return Trades.mark(state, soil.get("by", ""), Trades.GROWER, care(soil, state.day, is_by_staff))
 
 
@@ -171,11 +173,14 @@ static func is_soil(one: Variant) -> bool:
 	return one.what == "" or Things.CROPS.has(one.what) and ["planted", "from", "ready", "left"].all(func(field): return one.get(field) is int)
 
 
-# What a crop's tiles are called in a line: {what: how many tiles}, most first, as "tomatoes on 3 tiles, lettuces on 1 tile".
-static func on_tiles(many: Dictionary) -> String:
+# What a crop's tiles are called in a line: {what: how many tiles}, most first, as "tomatoes on 3 tiles, lettuces on 1 tile". Past so many
+# kinds the rest are only counted, if most isn't 0.
+static func on_tiles(many: Dictionary, most := 0) -> String:
 	var kinds := many.keys()
 	kinds.sort_custom(func(a, b): return many[a] > many[b] or many[a] == many[b] and a < b)
-	return ", ".join(kinds.map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), many[what], "tile" if many[what] == 1 else "tiles"]))
+	var said := kinds.slice(0, most) if most > 0 else kinds
+	var out := ", ".join(said.map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), many[what], "tile" if many[what] == 1 else "tiles"]))
+	return out if said.size() == kinds.size() else "%s and %d more %s" % [out, kinds.size() - said.size(), "crop" if kinds.size() - said.size() == 1 else "crops"]
 
 
 # {what: how many tiles} of every one that is_so (a Callable given the tile and its soil).

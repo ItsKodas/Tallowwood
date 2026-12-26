@@ -373,7 +373,7 @@ func _make(wanted: String) -> Control:
 		"morning":
 			var report: Dictionary = Session.state.report
 			if Perks.has(Session.state, Whose.id_of(Session.state, Session.me), Trades.GROWER, Perks.ROUNDS):
-				report = report.merged({"rounds": MorningCard.rounds(Session.state)})
+				report = report.merged({"rounds": MorningCard.rounds(Session.state, report)})
 			var card := MorningCard.new(report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			return card

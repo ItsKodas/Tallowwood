@@ -86,7 +86,7 @@ func step(delta: float, is_here: bool, fryers: Array, ovens: Array) -> Array:
 		_told_dry = int(state.day)
 		var dry := Garden.count(state, func(cell, soil): return Whose.now(state, Whose.id_of(state, soil.get("by", ""))) == me and Water.needs_water(state, cell))
 		if not dry.is_empty():
-			out.append(DRY % Garden.on_tiles(dry))
+			out.append(DRY % Garden.on_tiles(dry, MOST_KINDS))
 	if not Perks.has(state, me, Trades.COOK, Perks.LOW):
 		_plates = {}
 	elif is_here:

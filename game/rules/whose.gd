@@ -22,15 +22,15 @@ const LINES := {
 	"warm": ["Tell {by} it smells unreal."],
 	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
 	"warm_self": ["That smells unreal, {by}."],
-	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one plate, and "these are" for more or for chips.
+	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one, and "these are" for more or for chips.
 	"signature": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
 	"signature_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
 	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
 	"lots": ["{by} grew this lot? Looks a treat."],
 	"fresh": ["Straight out of {by}'s garden, eh?"],
 	# And to a crop on the road sign.
-	"signature_grew": ["So these are {by}'s famous {dish}?", "Saw {by}'s name on the sign. Good call."],
-	"signature_grew_self": ["So these are the famous {dish}, {by}?", "Saw your name on the sign, {by}. Good call."],
+	"signature_grew": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the sign. Good call."],
+	"signature_grew_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the sign, {by}. Good call."],
 	"ripper_grew": ["{by} grew this? That's a ripper.", "Haven't seen any this good in years. Tell {by} from me."],
 	"ripper_grew_self": ["You grew this, {by}? That's a ripper.", "Haven't seen any this good in years, {by}."],
 	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],

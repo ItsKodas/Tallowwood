@@ -129,6 +129,8 @@ var talk: Talk
 var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
+# How many tiles were dug when I last looked at the foot of the walls.
+var _soil_tiles := -1
 # A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
 var _walls_are_old := false
 var _sounds := Sounds.new()
@@ -1842,11 +1844,15 @@ func _on_changed(change: Dictionary) -> void:
 			"soil":
 				_fields.change(change.cell)
 				_houses.ground_changed()
+				_soil_tiles = Session.state.soil.size()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
 					_fields.change(cell)
-				_houses.ground_changed()
+				# Watering and picking leave the same tiles dug.
+				if _soil_tiles != Session.state.soil.size():
+					_houses.ground_changed()
+				_soil_tiles = Session.state.soil.size()
 				# Rain or a sprinkler changed how full they are.
 				var tanks: Dictionary = change.tanks
 				for id: int in tanks:
@@ -2147,6 +2153,9 @@ func _on_changed(change: Dictionary) -> void:
 				_trip_from.clear()
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
+	# Whose crop the road sign says it is can change with these.
+	if change.do in ["perks", "renamed", "morning"]:
+		_signs_are_old = true
 	if panel is StoragePanel and panel.is_other_pile():
 		open_build(panel.id)
 	elif panel is StockpilePanel and change.do in ["build", "wanted", "person"]:

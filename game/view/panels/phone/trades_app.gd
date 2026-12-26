@@ -9,7 +9,7 @@ const NOT_YET := "Nothing to learn here yet. Trades turn up as the stop grows."
 const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
 	Trades.BAKER: "You learn when people buy what you've baked, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
-	Trades.GROWER: "You learn when people buy crops you've planted, and more the better they are. Keep them watered and pick them the day they're ripe. Anyone can water or pick yours, and they're still yours.",
+	Trades.GROWER: "You learn when people buy crops you've planted, and more the better they are. Keep them watered and pick them the day they're ripe. Anyone can water or pick yours, and they're still yours. If staff pick one that nobody's watered by hand, the best it can be is Good. Wheat doesn't count. Friends who grow too learn from each other's.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",

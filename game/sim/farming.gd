@@ -14,6 +14,7 @@ const TOO_ROUGH := "The soil's gone rough. Use the hoe on it first."
 const DIGS := ["till", "untill"]
 const TOO_LATE := "Somebody got to that first."
 const NOTHING_TO_DO := "Nothing there wants that."
+const FRIENDS := "%s dug that today.\nPlant it one tile at a time."
 # How many tiles go in one armful, and in one long row (Perks).
 const MOST_PICKED := 25
 const ROW := 10
@@ -70,6 +71,13 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 # Whether it's bare soil that has to be hoed again before anything's planted.
 static func is_too_rough(state: Dictionary, cell: Vector2i) -> bool:
 	return state.soil.has(cell) and not Garden.is_planted(state.soil[cell]) and not Garden.can_plant(state.soil[cell])
+
+
+# Which friend dug this bare soil today, or "". A row leaves it for them.
+static func dug_by_friend(state: Dictionary, cell: Vector2i, name: String) -> String:
+	var soil: Dictionary = state.soil.get(cell, {})
+	var by: String = soil.get("by", "")
+	return by if by != name and not Garden.is_planted(soil) and Garden.is_claimed(soil, state.day) else ""
 
 
 # slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
@@ -198,7 +206,7 @@ func row(name: String, slot: int, cells: Array) -> String:
 		if soils.has(cell) or bar[slot] == null or job(state, cell, item) != does or not Watering.reaches(spot, cell, around) or does == "plant" and Shifts.is_held_cell(holds, cell):
 			continue
 		# What a friend's just dug is theirs to plant. One tile at a time still can be, if they've asked for a hand.
-		if does == "plant" and Garden.is_claimed(state.soil[cell], state.day) and state.soil[cell].get("by", name) != name:
+		if does == "plant" and dug_by_friend(state, cell, name) != "":
 			continue
 		if does == "till":
 			soils[cell] = Garden.dug(name, state.day)

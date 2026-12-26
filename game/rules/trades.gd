@@ -38,10 +38,10 @@ const RIPPER_FROM := 4
 # When a friend finishes yours in time it's at least this careful, and Good even for somebody new, so helping can't hurt.
 const HELPED_WELL := 0.7
 # What a tip is of the price, and the most one customer leaves, and leaves for bakes or for crops. Those go off the shelf, a few at a time, so
-# without that they'd bring in more than meals do.
+# without that they'd bring in more than meals do, crops most of all.
 const SHARES := {GOOD: 0.1, RIPPER: 0.25}
 const MOST_TIP := 10
-const MOST_SHELF_TIPS := {"worth_baked": 3.0, "worth_grown": 3.0}
+const MOST_SHELF_TIPS := {"worth_baked": 3.0, "worth_grown": 2.0}
 
 
 # The trade something's the work of, or "".
