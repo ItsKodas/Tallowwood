@@ -1,6 +1,6 @@
 # The Steam page
 
-*Written 25 December 2026, for Tallowwood's early access page (app 5902640), and brought up to date for 0.18.0 on 27 December. The trailer that opens on the highway went up on 26 December.*
+*Written 25 December 2026, for Tallowwood's early access page (app 5902640), and brought up to date for 0.18.0 on 27 December. **These words and the eleven screenshots were put on the store page that day, with the owner's yes.** The page was still waiting for Valve's review, so nobody could see it yet, and they go public with it. The trailer that opens on the highway went up on 26 December.*
 
 Everything under "About this game" and "What is the current state" has to be true of the version people can play on Steam. This is true of 0.18.0.
 
