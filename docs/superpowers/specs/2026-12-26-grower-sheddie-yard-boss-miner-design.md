@@ -1,44 +1,43 @@
-# Grower, Sheddie, Yard Boss and Miner
+# Grower, Miner, Sheddie and Yard Boss
 
-26 December 2026. **Not approved yet, and nothing here is built.** It finishes the trades of the first chapter, The Stall. It builds on
-[trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December, and keeps all its rules:
-ten levels, six perks each, a dearer second trade, and nobody ever needing a friend to go on.
+26 December 2026. **Not approved yet, and nothing here is built.** These are the trades left in the first chapter, The Stall. It builds on
+[trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December, and keeps its rules: ten
+levels, six perks each, a dearer second trade, and nobody ever needing a friend to go on.
 
-Marked *(owner)* where the owner said it. Everything else is my suggestion.
+Marked *(owner)* where the owner said it. Everything else is my suggestion. Three critics read the first draft, and this is the second.
+
+## In short
+
+| Trade | What I'd do |
+|---|---|
+| **Grower** | Build it next |
+| **Miner** | Build it after that |
+| **Sheddie** | **Wait.** A bench is built once and sat on for ever, so it levels while you do nothing. It needs work that keeps coming, and there's an idea for that below |
+| **Yard Boss** | **Wait** for deals with drivers. Today it's a few clicks a day on the phone |
+
+*(owner: "lets do the rest for this chapter")* I set out to design all four, and the critics talked me out of two of them. Holding two back is the
+owner's call.
 
 ## Why
 
-*(owner: "lets do the rest for this chapter")* The Cook's in, and the Baker's being built. So far only friends who make food have a trade.
-Whoever grew the tomatoes, built the tables, got the butter in or brought up the copper has nothing, on the same nights.
+So far only friends who make food have a trade. Whoever grew the tomatoes or brought up the copper has nothing, on the same nights.
 
 **It works if** a friend who never cooks can say what they're good at, and hears about it from somebody else.
 
 **It fails if:**
 
-- You level by clicking the same thing over and over, or by rebuilding the same bench.
-- One friend builds everything on the first night, and has the Sheddie for good.
+- You level by clicking the same thing over and over, or by doing nothing.
 - A friend feels they mustn't touch something because it's "Jo's job".
+- Someone who plays on Sundays can never make anything good.
 - A stop that wants nothing to do with one of these feels behind.
 
-## What stays the same for all four
+## One new rule for every trade
 
-- **You learn when someone uses what you did.** 2 for Plain, 3 for Good, 4 for Ripper, shared among friends in the same trade as the Cook's is.
-- **Each has its own number,** set by measuring, so a level takes about the same evenings in every trade.
-- **A trade shows once its work's open:** Grower from the start, Sheddie from the workbench, Yard Boss from the first order, Miner once
-  somebody's been down the mine.
-- **Six perks** at levels 2, 3, 4, 5, 7 and 9. They notice more, do more at once, or put your name to something. None pays money.
-- **Anybody can still do all of it** with no levels at all. Staff's work is Plain and nobody's.
+**A customer teaches you one lesson, however many of your trades they've had something from.** If you grew the tomatoes, baked the bread and made the
+sandwich, one third goes to each. If three friends did those, each gets a whole lesson.
 
-## What changes, in one table
-
-| Trade | Who's pleased | What careful means | What a better level gets you |
-|---|---|---|---|
-| **Grower** | Whoever buys your crop, or a dish that's mostly yours | Watered every day, picked soon after it's ripe | Good and Ripper crops, and tips for them |
-| **Miner** | Whoever builds or makes something from your metal | How evenly you split the rock. The game already works it out | Ripper splits, and things that say whose metal they are |
-| **Sheddie** | Drivers who sit on, sleep in or use what you built, and friends who work at it | What's around the seat: a light, a fire, shade | Drivers likelier to come back for your spot |
-| **Yard Boss** | Whoever uses what you ordered in, or parks where you laid | It came before you ran out | Regulars who know your yard |
-
-**Only the Grower's work is sold, so only the Grower earns tips.** For the other three, levels bring perks, names and regulars.
+Without it, someone who does everything alone gets every trade to level 10 in the time one should take, and the owner said it shouldn't be easy to do
+them all. It's kinder to a group, too.
 
 ---
 
@@ -46,106 +45,116 @@ Whoever grew the tomatoes, built the tables, got the butter in or brought up the
 
 **The feeling:** a driver holds up a tomato and says "Jo's again. Beauty."
 
-**Learning.** Each customer who buys a raw crop you planted. Also each customer who has a prep table dish or hot chips with your crop in it: the
-lesson goes to whoever grew **most** of what's in it, one name, so plates don't split into a dozen kinds. A Baker gets the same when their
-loaf's in a sandwich. Pies and bread still can't say who grew what's in them.
+### Who teaches you
 
-**Careful.** A planting starts at full marks.
+- **Someone who buys a crop you planted.**
+- **Someone who has a prep table dish or hot chips with your crop in it.** Each plate names one grower. If a few of you grew what's in it, it's whoever's
+  been named least that day, so six lettuces count beside somebody's thirty tiles. A Baker gets the same when their loaf's in a sandwich.
+- **Wheat, when it's milled.** A pie can't say who grew the flour in it, so without this a bakery's Grower would get next to nothing.
 
-- Each night it stood dry takes off 0.15. Anyone's watering counts, and so do sprinklers and rain.
-- Each day it stands ripe takes off 0.05, down to 0.2 at most. So a friend who only plays Sundays can still get a Good.
-- It's worked out as it's picked, by whoever picks it. Picking a friend's crop leaves their name on it.
+### How careful
 
-One dry night is still Good. Two isn't. A Ripper needs the level for it, and no more than one day late.
+You start with full marks for each planting, and lose a bit for:
 
-**A better tomato doesn't make a better salad.** The Cook's care and level settle the dish, or nobody could cook well without a Ripper Grower on.
+| What happened | Marks |
+|---|---|
+| A night it stood dry, if the planter was playing that day | 0.2 off |
+| A day it stood ripe | 0.05 off, up to 0.2 in all |
+| No player touched it between planting and picking, because sprinklers, rain or staff did the lot | Never over 0.8 |
+
+Food's marks don't suit crops, so the Grower has its own: Good needs 0.75 at every level. Ripper needs 0.95 at levels 4 and 5, 0.9 from level 6 and 0.85 at level 10.
+
+| So a crop that was... | Comes out |
+|---|---|
+| Watered and picked on the day | Ripper from level 4 |
+| Watered, picked two days late | Good, and Ripper from level 6 |
+| Watered, picked a week late | Good, never Ripper |
+| Left dry one night | Good, never Ripper |
+| Left dry two nights | Plain |
+| Left to sprinklers and a farmhand | Good, never Ripper |
+
+- **A friend can water or pick it for you,** and it's still yours, with your name on it.
+- **A friend who only plays Sundays** always gets at least Good if the others keep it watered, and isn't marked down for dry nights they weren't there for.
+- **A better tomato doesn't make a better salad.** Only the Cook's level and care settle the dish, so nobody cooks worse for want of a Grower.
+- What staff plant is nobody's and Plain.
+
+**Tips** on Good and Ripper crops are the same share as for meals. That's about $50 a day from 100 tiles, against about $30 for a solo Cook's 15 meals. If crops
+feel too rich when we play it, I'd halve the most one buyer can leave, from $10 to $5.
+
+### Perks
 
 | | First | Then |
 |---|---|---|
-| Paddock | **Round the paddocks:** each morning, what's ripe today and tomorrow, and which tiles nobody and nothing watered | **Weather eye:** from 4 pm, tomorrow's weather |
-| Hands | **Long rows:** drag to hoe or plant a row, as you already can with the watering can | **Armful:** pick a whole patch of one ripe crop with one click |
-| Name | **Remembered:** who comes back for what you grow | **Your signature:** one crop has your name on it wherever it's for sale |
+| Paddock | **Round the paddocks:** each morning, what's ripe tomorrow as well as today, which tiles got no water, and tomorrow's weather | **Hands off:** a nudge when something of yours is about to spend a night dry |
+| Hands | **Armful:** pick a whole patch of one ripe crop with one click | **Long rows:** drag out a row to hoe or plant, as the watering can already does |
+| Name | **Remembered:** who comes back for what you grow | **Your signature:** one crop says it's yours wherever its price is shown |
 
-**Beside machines:** sprinklers only water. Choosing what to plant, and picking it in time, is still yours. Staff who plant leave no name, so
-what a farmhand plants is Plain for ever.
+---
 
 ## Miner
 
-**The feeling:** Sam's new lamp says "Made with Kit's copper".
+**The feeling:** the new lamp by the gate says "Kit's copper".
 
-**Learning.** When metal you brought up is **used**: a build, a tool, a pour that becomes one. It doesn't matter who uses it. Lumps lying in a
-crate teach nothing. Selling a thunderegg or stone you split counts too.
+It's the only one of the four that's all hands. No staff or machine digs, and the game already scores how well you split a rock.
 
-**How it knows.** Lumps can't carry a name without splitting every stack, so the stop keeps a quiet tally instead: who brought how much of each
-ore and how good the split was, used up oldest first. Smelting moves it from ore to bars. Nobody ever sees the tally, and it doesn't need to be
-exact: it needs to be fair over a week.
+### What teaches you
 
-**Careful.** How evenly the wedges went in, from 0 to 1. That's in the game now and already settles how many lumps you get. Everyone who set a
-wedge shares the lesson by wedges set. Today everybody who helped gets the full lumps, and that stays.
+**Each bar poured from ore you brought up.** One lesson a bar, whoever does the pouring. Ore in a crate teaches nothing.
 
-**The daily limit does the pacing:** 12 of each ore a player a day. A bigger crew needs no other rule.
+- The daily limit paces it: 12 of each ore a player, so about 4 bars of each, however big the crew.
+- The stop keeps count of how much ore each of you has brought up that hasn't been poured yet. A pot uses everyone's in proportion, so a new
+  miner's first copper isn't stuck behind somebody's 200 lumps.
+- Thunder eggs teach when one sells, counted the same way.
+- Building and taking down a lamp over and over does nothing, as it's only the pouring that counts.
 
-| | First | Then |
-|---|---|---|
-| Rock | **Reads the rock:** see how big a deposit is, and what it could give, as soon as you find it | **Sounds hollow:** a spot that won't hold a wedge sounds and looks different to you |
-| Haul | **Even hand:** after a split, see how even each wedge was | **Send it up:** from any landing, send what you're carrying to the top once a day |
-| Name | **Where it went:** see what your metal became, and where it is | **Your mark:** one thing made with your metal says so to everyone who looks at it |
+**Why not when it's built into something?** That's a better story, and it was my first idea. But copper has about 200 lumps' worth of uses at a whole stop, which four
+miners dig in under a week, and then nobody would learn anything.
 
-None of them shows ore in rock nobody's opened. The map holds that back on purpose.
+### How careful
 
-**Smelting and the anvil belong to nobody yet.** The Blacksmith comes in the next chapter. Doing them well stays faster, as now.
+How evenly the wedges went in, as the game scores it now, averaged over the ore you've got waiting. One bent wedge is Good. A clean split is Ripper from level 4.
+Everyone who helps still gets full lumps, and each learns from their own.
 
-## Sheddie
-
-**The feeling:** a truckie gets up from the fire and says "Whoever put this seat here knew what they were doing".
-
-This is the hardest to make fair, because **a bench is built once and sat on for ever.** Two rules handle that:
-
-1. **Seats and beds always teach,** because each driver judges the spot fresh: Plain, Good or Ripper by what's around it. Only one or two drivers
-   rest at a time, so it can't run away.
-2. **Anything else teaches 20 times a kind, and then it's just part of the place.** A kind is "an oven" or "a counter", not one oven. It
-   teaches once a day at most, the first time someone who isn't you uses yours. Rebuilding does nothing. Building something the stop hasn't had does.
-
-So a Sheddie levels by building **widely** and by making spots better, and never by building the same thing again.
-
-**Careful** is the comfort the game already adds up for each seat: a fire and a light after dark, flowers, water and shade by day. A seat on its
-own is Plain. A good spot is Good. A Ripper is about half as good again.
-
-**Who built it** changes from whoever swung first to **whoever swung most**. Now, one hit on a friend's plan takes the credit.
-
-**It's a friend's job too.** Anyone can plan something and leave it. A plan somebody else drew, once you've built it and they've used it, teaches
-double the first time. That's the bit I like most: "Jo wants a fryer over there" becomes your night.
+### Perks
 
 | | First | Then |
 |---|---|---|
-| Eye | **What it wants:** look at a seat and it says what the spot's missing, in words: "Could do with a light" | **Shopping list:** what everyone's plans need against what's in storage, and a nudge when there's enough for one |
-| Bench | **From anywhere:** queue jobs at your workbench from your phone | **Two at once:** your workbench does two jobs side by side |
-| Name | **Remembered:** who comes back to sit at yours | **Maker's mark:** one thing you built says your name, and drivers ask after it |
+| Rock | **What's short:** each morning, which metal everyone's plans need more of than there is | **Count the blows:** each wedge says how many more hits it wants |
+| Haul | **Whole load:** take a whole load of scrap apart in one go | **Send it up:** once a day, from any landing, send what you're carrying to the top |
+| Name | **Your tally:** all you've ever brought up, and your best split | **Your mark:** one metal thing at the stop says it's your copper, or your iron |
 
-**Paths, roads, bays and fences aren't the Sheddie's.** They're the Yard Boss's.
+None of them shows ore in rock nobody's opened, as the map holds that back on purpose. "What's short" never names a metal the stop hasn't found.
 
-## Yard Boss
+**Smelting and the anvil belong to nobody yet.** The Blacksmith comes in the next chapter.
 
-**The feeling:** "How'd you get butter in on a Sunday?"
+---
 
-**Learning.** The first time each day that someone uses or sells a **kind** of thing you ordered in: butter, flour, glass, seeds. Ten boxes of
-butter teach once that day. So does one. It uses the same quiet tally as the Miner. Also:
+## Sheddie: why it should wait
 
-- A driver you rang, when they buy something.
-- The yard you laid (roads, bays, car spaces) teaches 20 times a kind, as the Sheddie's builds do.
+The first draft had it learn from drivers sitting on what you built, and friends working at it. The critics' sums:
 
-**Careful** is whether it turned up before you ran out. Some left when the truck came: full marks. None left: half, which is Plain.
+- With four on, about 53 people sit down each day, counting diners. One good patio would teach about 160 a day for ever, against a Cook's 45, with nobody lifting a
+  hammer.
+- Capping it doesn't fix it. It only makes doing nothing slower.
+- The second friend to like building finds the oven, counters and tables already there.
 
-**Everybody can still order.** The six orders at once are shared, and that stays.
+**What would make it work: things made to order.** A driver asks for something from the shed, such as a crate, a stool or a camp chair, and takes it away with them. Then
+there's always something to make, a person who's pleased with it, and a care score to come from making it by hand. It'd be the bench's version of taking a meal order. It's a
+new feature with a design of its own, so I haven't squeezed it in here.
 
-| | First | Then |
-|---|---|---|
-| Ear | **On the radio:** as a car comes up the road, see what it's after | **Rush hours:** the Parking page shows when the road's busiest, and what you turned away today |
-| Hands | **Off the truck:** send a whole pallet to storage with one click | **Standing order:** one order of yours comes again each morning until you stop it |
-| Name | **Remembered:** who comes back to your yard | **Saved you a spot:** one bay's kept for a regular of yours, and they say so when they pull in |
+**Two small things could come sooner,** for everybody and with no trade: a plan you drew and a friend built says so ("Jo's idea, built by Sam"), and a driver who loves a spot can
+thank whoever added the fire and the lights, not only whoever built the seat.
 
-**This is the weakest of the four.** Ordering is a few clicks. A stop that grows and digs everything itself hardly needs one, which is fine by
-the rules, but then nobody will pick it. If one of these gets cut or waits for deals with drivers, it should be this.
+## Yard Boss: why it should wait
+
+The first draft had it learn from people using what you ordered in.
+
+- The best way to play it was one box of everything, always early: a daily checklist, paid for with everyone's money.
+- A Baker ordering their own butter would be taking the Yard Boss's credit. Somebody would say "don't order, that's mine".
+- A stop that grows and digs its own gets nothing from it.
+
+**What would make it work: deals with drivers.** "Bring me peaches next trip and there's a feed in it." That's in [the first ideas for it](../../trades.md#yard-boss), and
+it's the part only a person can do. Nadine and the other written regulars come first, as deals need somebody to make them with.
 
 ---
 
@@ -153,62 +162,70 @@ the rules, but then nobody will pick it. If one of these gets cut or waits for d
 
 | Who's on | How it works |
 |---|---|
-| **Solo** | All four work alone: drivers and staff use what you did. You'd take one or two far, and dabble in the rest |
+| **Solo** | Both work alone. Doing several at once shares each customer's lesson between them |
 | **Two in one trade** | Each learns about as fast as one would alone, as with two Cooks |
-| **Six to ten** | More trades than before, so fewer friends doubling up. Orders and the daily ore limit are as now |
-| **Someone who joins late** | Starts at level 1 with everything open. Learns double beside a friend two levels ahead |
-| **Someone who's away** | What they grew, built, dug and ordered keeps teaching, and they hear about it when they're back |
-
-**With six trades,** the fifth and the sixth both cost triple.
+| **Six to ten** | More trades means fewer friends doubling up. The ore limit is each player's own |
+| **Someone who joins late** | Starts at level 1 with everything open, and learns double beside a friend two levels ahead |
+| **Someone who's away** | What they planted and dug keeps teaching, and they hear about it when they're back |
 
 ## Old saves
 
-- Everyone starts all four at level 1. Nothing's worked out backwards.
-- What's planted and built already keeps the name it has. Crops without a name are nobody's and Plain, as food is.
-- The tally starts empty. Ore and goods from before are used first, and teach nobody.
-- An older game that joins a newer one is turned away by version, as now.
+- Everyone starts both at level 1. Nothing's worked out backwards.
+- What's planted keeps its planter's name, and loses no marks for nights before the update.
+- Ore from before is nobody's. It gets used in proportion like anyone's, and that share teaches no one.
 
 ## How it fits the code
 
-- **Crops** get `grade` beside `by`, settled in `Farming` and `Farmhands` when picked. The soil already knows when it was planted and when it's ready, so nights
-  missed can be worked out.
-- **Dishes** get one more mark for whoever grew most of it, and one for whoever baked what's in it. `Kitchen._finish` has both to hand.
-- **The tally** is new: `state.brought`, `{item: [[player, how many, how good]]}`, oldest first, joined up where neighbours match. It's written where things come in (a
-  collected split, a pallet) and used where they go out. **I need to check how many places that is before building it.** It's the riskiest piece here.
-- **The 20 a kind** is a small count per player.
-- **Seats** already remember who built them as a driver gets up.
-- `Trades`, `Learning`, `Perks` and the Trades app take new trades as they are.
-- **What an approaching car's after** is only known to the host today, and would have to be sent.
+- **Crops** get `grade` beside `by` when they're picked. That takes no extra room in storage. Dry nights are kept on the soil, as working them out afterwards would count nights the planter was away.
+- **Dishes** get a mark for one grower and one baker. A stack only holds so many different makers. When it's full, the grower's name goes and **the Cook's
+  never does**. It has to be tried with six growers and six cooks.
+- **Ore and wheat** are a small count for each player of what's not used yet, with how good it was. They're written when a split's collected or wheat's picked, and used when a pot's poured or wheat's milled. A full record of
+  who brought in what would have needed about 35 places in the code, and it broke every time something was taken down.
+- **`Learning`** teaches one trade for each thing sold today. It has to work out all the trades a customer's had from one player, and share the lesson.
+- **`Perks`** opens a trade by what's been researched. The Miner opens once somebody's been down the mine.
 
 ## Building it in steps
 
-Each step is planned, reviewed, played and merged before the next.
+Each is planned, reviewed and merged before the next.
 
 | Step | What | Size |
 |---|---|---|
-| 1 | **Grower,** with crops and bread named in dishes | Large |
-| 2 | **Miner,** with the tally | Medium |
-| 3 | **Sheddie,** with whoever swung most | Medium |
-| 4 | **Yard Boss** | Medium |
+| 1 | **Grower:** crops with grades, learning from who buys them, wheat, perks | Medium |
+| 2 | **Names in dishes:** the grower and the baker on a plate, and the one-lesson rule | Medium |
+| 3 | **Miner** | Medium |
 
-Grower's first because every kitchen needs one, and it's the closest to what's proven. Miner's next because it's the only one where the game
-already scores how careful you were, and no machine or staff can do it.
+**Measure before setting each number:** crop buyers a day with only a stall, and with a kitchen as well; and bars poured a day, solo and with four.
 
-**Measure before setting each number:** crop buyers, lumps used, sitters, and kinds ordered in, a day, solo and with four.
+**Play the Cook and the Baker first.** Nobody's played a trade level yet. If those feel wrong, these two would be wrong the same way.
 
 ## Games it's close to
 
 From memory. Nobody looked them up for this.
 
-- **Stardew Valley:** farming and mining skills with perks, and crops in grades. There you level by doing: each crop picked, each rock hit. Here
-  nothing counts until someone uses it, and the name on it matters more than the price.
-- **Eco:** the nearest for the Miner and the Yard Boss, where a crew lives off each other's work. There a specialist holds the key. Here nobody does.
-- **Valheim:** comfort around a seat. We already have that, and this only says who made it.
+- **Stardew Valley:** farming and mining skills with perks, and crops in grades. There you level by doing: each crop picked, each rock hit. Here nothing counts until someone uses it,
+  and the name on it matters more than the price. Words for grades, never stars.
+- **Eco:** the nearest for the Miner, where a crew lives off each other's work. There a specialist holds the key. Here nobody does.
 
 ## Approaches I considered
 
-1. **Learn from use, with each trade's own idea of "used"** *(this one)*. Fits the approved rule. The cost is the tally.
-2. **Learn from doing:** a point a swing, a crop, a lump. Simple, but it's the grind the approved design rules out.
-3. **Only Grower and Miner for this chapter,** and leave the other two for when there are deals with drivers and more to build. Smaller and safer. It's what
-   I'd fall back to if the Sheddie or Yard Boss play flat.
+1. **Two now, two when they've something to do** *(this one)*.
+2. **All four now.** The first draft. The Sheddie would reward idling and the Yard Boss would be a checklist.
+3. **Learn from doing:** a point a swing, a crop, a lump. Simple, but it's the grind the approved design rules out.
 4. **One "Handy" trade** for building, ordering and digging. Fair to level, but nobody would brag about it.
+
+## What the critics found
+
+Three fresh critics read the first draft: one as a group of friends, one against the code, one on numbers and scope.
+
+- **All three:** the Sheddie levelled while idle, the Yard Boss was weak, and metal runs out of things to be used for. *Two held back, the Miner changed.*
+- **Two of three:** marks for crops didn't do what the text said. At level 8 a crop picked any number of days late was still Ripper. *New numbers.*
+- **Two of three:** three of the Miner's perks were things everyone can see now. *Replaced.*
+- **Friends:** a bakery's Grower got nothing, and the small grower was never named. *Wheat counts when it's milled, and names take turns.*
+- **Code:** a grower's name on a plate could have pushed the Cook's off. *The Cook's stays.*
+- **Numbers:** one customer could teach one player five trades at once. *The one-lesson rule.*
+
+**Where they disagreed:** the friends critic would rework the Sheddie and build it now, and the numbers critic would leave it until after launch. The code critic would teach the Miner when
+something's built, and the numbers critic when it's poured. I went with pouring, because it never runs dry.
+
+**The numbers critic also said** the friends' evenings are what's short before launch on 1 February, not the building, and would do Nadine and the first big night before the Miner.
+That's the owner's to decide.
