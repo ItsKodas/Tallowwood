@@ -358,8 +358,8 @@ func refresh() -> void:
 	if app == HOME:
 		var whose := Whose.id_of(Session.state, Session.me)
 		app_tile(TRADES).number = Perks.to_pick_in_all(Session.state, whose) + Perks.asks(Session.state, whose).size()
-		for one: String in alerts.numbers if alerts != null else {}:
-			app_tile(one).number = alerts.numbers[one]
+		for one: String in [FARMING, TREE] if alerts != null else []:
+			app_tile(one).number = alerts.numbers.get(one, 0)
 	_even_ends()
 
 

@@ -122,6 +122,7 @@ func paint(name: String, id: int, from: Vector2i, to: Vector2i, is_on: bool) -> 
 func order_seeds(name: String, is_on: bool) -> String:
 	if _home().state.orders_seeds != is_on:
 		_home().change({"do": "seed_orders", "by": name, "is_on": is_on})
+		_home().staff.seed_orders.look_soon()
 	return ""
 
 

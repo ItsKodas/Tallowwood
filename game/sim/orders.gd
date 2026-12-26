@@ -92,6 +92,8 @@ func order(name: String, from: String, goods: Dictionary, way: String, is_staff 
 		order.staff = true
 	land.change({"do": "order", "id": land.state.next_id, "order": order})
 	land.change({"do": "ordered", "by": name, "from": from, "paid": paid, "staff": is_staff})
+	if from == "seeds":
+		land.staff.seed_orders.look_soon()
 	return ""
 
 
@@ -131,6 +133,8 @@ func cancel(name: String, id: int) -> String:
 	if SeedOrders.is_theirs(order):
 		land.today.no_seed_orders = true
 	land.change({"do": "order", "id": id, "order": null})
+	if order.from == "seeds":
+		land.staff.seed_orders.called_off(order.goods)
 	land.change({"do": "called_off", "by": name, "from": order.from, "paid": order.paid})
 	return ""
 
