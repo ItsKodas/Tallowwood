@@ -68,7 +68,8 @@ const MOODS := {
 	"night": ["night", "2am-truck-stop"],
 	MINE: ["crystal-caverns", "deep-sonar"],
 }
-# The big one is for the land at its wildest, so it's a storm's. It opens an ordinary day now and then too, about one in this many.
+# The big one is for the land at its wildest: it opens about two storms in three, and plays to its end even if the sky's clearing by
+# then. It opens an ordinary day now and then too, about one in this many, and starts only once that day.
 const JOURNEY := "outback-journey"
 const JOURNEY_ONE_IN := 6
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
@@ -99,6 +100,9 @@ var _songs: Array[String] = []
 var _song_for := 0.0
 # Whether a song has come to its end since this mood started.
 var _ended := false
+# The save and its day, and the one the big song last opened.
+var _today := []
+var _had_it_on := [0]
 
 # One entry for each player still making sound: {"name", "player", "fade", "target", "last"}.
 var _voices: Array[Dictionary] = []
@@ -146,6 +150,10 @@ static func order(number: int, day: int, mood_name: String, spell: int) -> Array
 		songs[i] = songs[j]
 		songs[j] = swap
 	if mood_name == "day" and rng.randi_range(1, JOURNEY_ONE_IN) == 1:
+		songs.push_front(JOURNEY)
+	# It's first in a third of them as they come.
+	elif mood_name == "storm" and rng.randi_range(1, 2) == 1:
+		songs.erase(JOURNEY)
 		songs.push_front(JOURNEY)
 	return songs
 
@@ -233,6 +241,8 @@ func _consider() -> void:
 			return
 		if mood in WEATHER_MOODS and not _wanted in WEATHER_MOODS and not _ended:
 			return
+		if track == JOURNEY and mood == "storm" and not _ended:
+			return
 	mood = _wanted
 	_songs = _wanted_songs
 	_wanted = ""
@@ -242,17 +252,23 @@ func _consider() -> void:
 	if track in _songs:
 		return
 	# One that's still fading out carries on, for whoever only put their head in the mine.
-	var going := _songs.filter(func(song: String) -> bool: return song in sounding())
-	_begin(_songs[0] if going.is_empty() else going[0])
+	var going := _songs.filter(func(song: String) -> bool: return _voices.any(func(voice: Dictionary) -> bool: return voice.name == song and voice.player.playing))
+	_begin(_not_heard()[0] if going.is_empty() else going[0])
+
+
+# The mood's songs, but for the big one on an ordinary day that's had it.
+func _not_heard() -> Array:
+	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if mood == "day" and _had_it_on == _today else _songs
 
 
 # After a long time on one song, the next one in the order (never the same one again).
 func _next_song() -> void:
 	_song_for = 0.0
 	var at := _songs.find(track)
+	var left := _not_heard()
 	for i in range(1, _songs.size()):
 		var song := _songs[(at + i) % _songs.size()]
-		if song != track:
+		if song != track and song in left:
 			_begin(song)
 			return
 
@@ -262,6 +278,13 @@ func _begin(song: String) -> void:
 	if song == track:
 		return
 	track = song
+	if song == JOURNEY and mood == "day":
+		_had_it_on = _today
+	# One that's between plays has nothing to fade back in, so it starts again.
+	for voice in _voices.duplicate():
+		if voice.name == song and not voice.player.playing:
+			_voices.erase(voice)
+			voice.player.queue_free()
 	for voice in _voices:
 		voice.target = 1.0 if voice.name == song else 0.0
 	if not song in sounding():
@@ -284,7 +307,9 @@ func _sound(song: String) -> void:
 
 # A song that plays to its end has had its rest.
 func _after_rest(song: String, player: AudioStreamPlayer) -> void:
-	if SONGS[song].has("once") and song == track and _songs.size() > 1:
+	if song != track:
+		return
+	if SONGS[song].has("once") and _songs.size() > 1:
 		_next_song()
 	else:
 		player.play()
@@ -338,6 +363,7 @@ func _on_changed(change: Dictionary) -> void:
 func _follow_the_sky(seconds: float) -> void:
 	var state: Dictionary = Session.state
 	var weather := Weather.now(state, state.hour)
+	_today = [state.number, state.day]
 	var to := MINE if is_under else mood_for(state, weather)
 	settle(to, order_for(state, weather, to), seconds)
 
