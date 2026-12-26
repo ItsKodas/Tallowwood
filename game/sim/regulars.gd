@@ -117,6 +117,23 @@ static func _best_of(shopper: Dictionary) -> int:
 	return best if best > 0 else Trades.GOOD
 
 
+# What says whether they keep on: how good what they had was. But for whoever's only served them or built where they sit, plain food
+# isn't their doing, and doesn't lose them anybody.
+static func _keeps_by(shopper: Dictionary, face: Dictionary, best: Array) -> int:
+	var grade := _best_of(shopper)
+	return grade if best.any(func(player): return FamiliarFaces.knows(face, player).made > 0) else maxi(grade, Trades.GOOD)
+
+
+# Whether half of all there's room for know this player best already. With friends playing too, the rest is left for theirs, however
+# good one cook is.
+func _has_plenty(player: String) -> bool:
+	var state := _home().state
+	if state.get("last_on", {}).keys().filter(func(one): return FamiliarFaces.is_lately(state, one)).size() < 2:
+		return false
+	var theirs: int = state.get("faces", {}).values().filter(func(face): return not FamiliarFaces.is_lost(state, face) and player in FamiliarFaces.best(state, face)).size()
+	return theirs * 2 >= FamiliarFaces.room(state)
+
+
 # They're back in their car, so it's settled whether they'll be here again.
 func left(shopper: Dictionary, kind: String) -> void:
 	var home := _home()
@@ -133,7 +150,7 @@ func left(shopper: Dictionary, kind: String) -> void:
 		# They only stop coming on a day whoever they know best has played.
 		var best := FamiliarFaces.best(state, face)
 		var today := _players_today()
-		if not best.is_empty() and best.all(func(player): return player in today) and (keep_roll if keep_roll >= 0.0 else _luck.randf()) >= KEEPS_ON[_best_of(shopper)]:
+		if not best.is_empty() and best.all(func(player): return player in today) and (keep_roll if keep_roll >= 0.0 else _luck.randf()) >= KEEPS_ON[_keeps_by(shopper, face, best)]:
 			face = {}
 		home.change({"do": "face", "id": shopper.id, "face": face})
 		return
@@ -141,7 +158,7 @@ func left(shopper: Dictionary, kind: String) -> void:
 		return
 	var own := _promised(who)
 	# Not for friends who've stopped playing, or what they left behind would bring them more every day.
-	var is_remembered: bool = who.keys().any(func(player): return who[player].has("made") and FamiliarFaces.is_lately(state, player)) and FamiliarFaces.count(state) < FamiliarFaces.room(state) \
+	var is_remembered: bool = who.keys().any(func(player): return who[player].has("made") and FamiliarFaces.is_lately(state, player) and not _has_plenty(player)) and FamiliarFaces.count(state) < FamiliarFaces.room(state) \
 		and (new_roll if new_roll >= 0.0 else _luck.randf()) < REMEMBERED[_best_of(shopper)]
 	if own == "" and not is_remembered:
 		return

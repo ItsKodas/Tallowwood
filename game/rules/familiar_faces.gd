@@ -6,8 +6,9 @@ extends RefCounted
 # and built: how many they made or grew something for them, served them, or built where they sat}}. own is whoever was promised them,
 # or "". had is {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them
 # one of these is their first.
-# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said}}: how many
-# people had something of theirs while they were away, and the last few things said about them, as {who, words}.
+# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up}}: how many
+# people had something of theirs while they were away, the last few things said about them, as {who, words}, and any levels they got to,
+# as {trade: level}.
 
 # A friend who's played in this long counts as one of who plays here.
 const LATELY := 14.0 * 24.0 * 60.0 * 60.0

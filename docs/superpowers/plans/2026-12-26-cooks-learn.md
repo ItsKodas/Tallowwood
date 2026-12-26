@@ -160,6 +160,26 @@ side and Bit off on the other; too many lots joining the nearest in grade first;
 **Found while looking at it:** the level bar was only ever in copies run from the project, and with it the strip was 126 units too wide
 for the smallest window. It takes only what's spare now.
 
+**Of the build,** by two fresh reviewers, one for code and one for balance and feel. Fixed:
+
+- The hint under the board says to cut on the marks, and that the fryer decides for chips.
+- Level 2 says what's coming at level 4, and level 4 how to get it.
+- A friend who only serves or builds doesn't lose their regulars over plain food. It keeps them at 75%, as before levels.
+- With two or more friends playing lately, nobody has more than half the room for regulars from cooking. A Ripper Cook could've filled it.
+- The goal for tips says which tips: at tables and in donation boxes.
+- The Storage app could call a mixed stack Ripper, by the first of it.
+- Junk in the day's learning, in a broken save, is dropped.
+
+## Left as it is
+
+- Someone who only fries sees their level on the prep strip, not at the fryer. The Trades app (2b) will show it.
+- Levels 5, 7 and 9 only say the number. That's where perks go in 2b.
+- A friend lifting your unshaken chips makes them Good from level 4. The design says help never hurts.
+- Six-cut dishes (wraps and fruit cups) are no easier at level 3 than 2, or at 10 than 8.
+- Anyone patient can make Good from level 1 and Ripper from level 4 every time. The levels help the quick and the clumsy.
+- If someone's id changes in the middle of a day, a friend may miss learning from a few of their customers.
+- By the owner's rule there are no new tests, so levels, tips and learning were only checked by throwaway ones.
+
 ## Simulated
 
 Two days each, players serving as well as staff, care 0.85 (Good) unless it says.
@@ -168,6 +188,8 @@ Two days each, players serving as well as staff, care 0.85 (Good) unless it says
 |---|---|---|---|---|---|
 | Diner, staff serving | 1 | 1 | 36 | $12 | $728 |
 | Diner, staff serving, care 0.5 (Plain) | 1 | 1 | 21 | $0 | $754 |
+| Diner | 1 | 1 | 63 | $21 | $879 |
+| Truck stop | 1 | 1 | 63 | $21 | $832 |
 | Diner | 4 | 1 | 61 | $45 | $1,537 |
 | Diner | 4 | 4 | 46 | $48 | $1,620 |
 | Diner | 10 | 1 | 40 | $61 | $2,163 |
@@ -175,4 +197,6 @@ Two days each, players serving as well as staff, care 0.85 (Good) unless it says
 | Truck stop, level 6, all Ripper | 4 | 2 | 48 | $89 | $1,215 |
 | Nearly a cafe, level 6, all Ripper | 10 | 4 | 48 | $137 | $1,765 |
 
-So level 2 comes in 30 to 50 minutes with someone serving, for one, four or ten, and tips are 2% to 8% of takings.
+So a bigger crew doesn't learn faster: it's 63 on your own and 61 with four on, as long as you serve too. These players serve the moment
+anyone waits, so real ones fall between them and leaving it all to staff. Level 2 comes in 30 to 50 minutes, level 5 in 5 to 8 hours and
+level 10 in about 20 to 30. Ten with one Cook is slower, as there are only so many tills. Tips are 2% to 8% of takings.

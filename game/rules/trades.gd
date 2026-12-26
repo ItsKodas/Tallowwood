@@ -105,8 +105,10 @@ static func up_words(trade: String, at_level: int) -> String:
 	var is_good_easier: bool = GOOD_NEEDS[i] < GOOD_NEEDS[i - 1]
 	var is_ripper_easier: bool = RIPPER_NEEDS[i] < RIPPER_NEEDS[i - 1]
 	var then := ""
-	if at_level == RIPPER_FROM:
-		then = " Your best can be Ripper."
+	if at_level == 2:
+		then = " From level %d your best can be Ripper." % RIPPER_FROM
+	elif at_level == RIPPER_FROM:
+		then = " Take real care and it can come out Ripper."
 	elif is_good_easier and is_ripper_easier:
 		then = " Good and Ripper come a bit easier."
 	elif is_good_easier or is_ripper_easier:

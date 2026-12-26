@@ -22,6 +22,16 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
+# As a save's opened: what today's customers taught (_teach) starts again if any of it isn't what it should be.
+static func drop_bad(today: Dictionary) -> void:
+	var learnt: Variant = today.get("learnt", {})
+	var is_good: bool = learnt is Dictionary and learnt.keys().all(func(trade): return Trades.NAMES.has(trade) and learnt[trade] is Dictionary \
+		and learnt[trade].keys().all(func(player): return player is String and learnt[trade][player] is Array \
+			and learnt[trade][player].all(func(worth): return worth is float and is_finite(worth))))
+	if not is_good:
+		today.erase("learnt")
+
+
 # What this customer adds as they pay for these, Bag.take's records or a plate: a share of the price by how good each is. The shares of
 # everything they have in a visit are added up (shopper.worth) before they're rounded, and tipped is what they've left so far.
 func tip_for(who: int, item: String, took: Array) -> int:
@@ -58,7 +68,8 @@ func sold(who: int, item: String, took: Array) -> void:
 func _teach(by: String, trade: String, worth: float) -> void:
 	var state := _home().state
 	var rows: Dictionary = _home().today.get_or_add("learnt", {}).get_or_add(trade, {})
-	# Somebody who goes by a new id since this morning has all their customers under it.
+	# Somebody who goes by a new id since this morning has all their customers under it. Any a friend was still to be paired with by then
+	# are missed.
 	for old: String in rows.keys():
 		var id := Whose.now(state, old)
 		if id != old:

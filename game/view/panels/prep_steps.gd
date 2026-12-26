@@ -330,7 +330,9 @@ func _next(to: int, said: Array[String]) -> void:
 func words() -> String:
 	match step:
 		CHOP:
-			return "Click each one to chop it"
+			if Trades.of_item(dish) == "":
+				return "Click to chop. How good is up to the fryer"
+			return "Cut on the marks. The closer, the better"
 		TOGETHER:
 			if dish == "pumpkin_wrap" and is_filled():
 				return "Click it or drag across to roll it"

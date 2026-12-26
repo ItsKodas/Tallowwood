@@ -400,6 +400,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
 	Moments.drop_bad(today)
+	Learning.drop_bad(today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)

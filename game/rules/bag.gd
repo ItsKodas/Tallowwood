@@ -114,7 +114,7 @@ static func past(like: Dictionary, many: int) -> Dictionary:
 
 # A slot like this one but holding these lots, or null with none. One maker's lots as good and about as old as each other are put
 # together, going by the older, and nobody's with someone else's. There are never more than MOST_LOTS: past that the nearest two go
-# together, two of one maker's if there are any, which are only as good as the worse. Two makers' is nobody's, never the wrong one's.
+# together, two of one maker's if any are near enough (JOINS), which are only as good as the worse. Two makers' is nobody's, never the wrong one's.
 static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	var count := _sum(lots)
 	if count <= 0:

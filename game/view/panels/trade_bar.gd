@@ -9,7 +9,7 @@ const LEAST := 124.0
 # With less room than this for the bar itself, there's only the words.
 const LEAST_BAR := 12.0
 const SIZE := Brush.WORDS - 2
-const TIP := "%d of %d to level %d. You learn when people buy what you've made."
+const TIP := "%d of %d to level %d. You learn when people buy meals you've made."
 const TOP := "As good as it gets."
 
 var trade: String
