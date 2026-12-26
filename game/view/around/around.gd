@@ -386,6 +386,11 @@ func _make(wanted: String) -> Control:
 			var ring := MorningCard.water_to_ring(Session.state, report)
 			if ring > 0:
 				report = report.merged({"ring": ring})
+			elif Pages.water_order(Session.state) == 0:
+				report = report.merged({"by_can": true})
+			var day := int(Session.state.day)
+			if day > Seasons.began(Session.state) and Seasons.is_the_wet(day) and not Seasons.is_the_wet(day - 1):
+				report = report.merged({"the_wet": true})
 			# A bed only leaves me a bit slow for half an hour, which isn't worth a line.
 			var person: Dictionary = Session.state.people[Session.me]
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
