@@ -214,6 +214,16 @@ func _hear_grills(grills: PackedFloat32Array) -> void:
 				one.person.work("")
 
 
+# Staff working at our benches, as Benches.staff_at has them. They put down what they've got once they're not.
+func show_makers(makers: Dictionary) -> void:
+	for id in _shoppers:
+		var one: Dictionary = _shoppers[id]
+		var now: Array = makers.get(id, [])
+		if now != one.get("makes", []):
+			one.makes = now
+			one.person.work(now[0] if not now.is_empty() else "", now[1] if not now.is_empty() else 0.4)
+
+
 # On its way in to a space or out of one. It's drawn a moment late, between where it was heard, like someone walking. Its
 # first news there carries on from where it's drawn, so it doesn't jump.
 func _hear_in_car_park(one: Dictionary, at: Vector2, facing: float) -> void:

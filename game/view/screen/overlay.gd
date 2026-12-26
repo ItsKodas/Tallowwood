@@ -149,6 +149,20 @@ func _on_me(item: String) -> int:
 	return Carry.count(Session.state.people[Session.me], item) if Session.state.get("people", {}).has(Session.me) else 0
 
 
+# The same for what keeps coming, like what's made at a bench: while the last one's still going up, it's added to that.
+func float_more(icon: String, many: int, at: Vector2) -> void:
+	for one in _floating:
+		if one.get("many", 0) > 0 and one.icon == icon and one.at == at and one.left > SECONDS * 0.2:
+			one.many += many
+			one.text = "+%d" % one.many
+			one.left = maxf(one.left, SECONDS * 0.7)
+			return
+	var was := _floating.size()
+	float_up(icon, "+%d" % many, at)
+	if _floating.size() > was:
+		_floating[-1].many = many
+
+
 func _process(delta: float) -> void:
 	if _main.is_held():
 		delta = 0.0
@@ -766,11 +780,14 @@ func _draw_benches(brush: Brush) -> void:
 		if not _main.can_see(middle):
 			continue
 		var at := _main.screen.on_screen(Vector3(middle.x, BENCH_HIGH, middle.y))
-		var is_going := Making.is_going(Session.state, who)
-		var item: String = work.jobs[0].item if is_going else work.ready.keys()[0]
-		var parts := [{"icon": item}, {"words": str(work.jobs[0].many * Things.RECIPES[item].gives) if is_going else "%d ready" % work.ready[item]}]
+		var is_making := Making.has_work(Session.state, who)
+		var item: String = work.jobs[0].item if is_making else work.ready.keys()[0]
+		var parts := [{"icon": item}, {"words": str(work.jobs[0].many * Things.RECIPES[item].gives) if is_making else "%d ready" % work.ready[item]}]
+		# With nobody at it, it's waiting for one of us.
+		if is_making and not Making.is_going(Session.state, who):
+			parts.append({"words": Benches.NOBODY_ON})
 		brush.line(parts, (at - brush.line_size(parts) * Vector2(0.5, 1.0)).round())
-		if is_going:
+		if is_making:
 			WorkBar.paint(self, Rect2((at + Vector2(-BAR.x / 2.0, 3.0)).round(), BAR), Making.share(work))
 		var room := brush.line_size(parts).max(Vector2(BAR.x, 0.0))
 		_drawn.append(Rect2(at - room * Vector2(0.5, 1.0), room + Vector2(0.0, BAR.y + 3.0)))

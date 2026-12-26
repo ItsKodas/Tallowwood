@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# Making things, by hand and at a workbench, while doing something else.
+# Making things, by hand while doing something else, and at a workbench with somebody working there.
 
 var bench := 0
 
@@ -25,8 +25,10 @@ func rack(slots := Bag.empty(8)) -> int:
 	return id
 
 
+# With somebody on staff at the bench, so it goes as fast as its recipes say.
 func wait(seconds: float) -> void:
 	for i in roundi(seconds * 20.0):
+		land.making.benches.staffed(bench, "Pat")
 		land.making.step(0.05)
 
 
@@ -38,14 +40,14 @@ func ready() -> Dictionary:
 	return land.state.work.get(bench, {}).get("ready", {})
 
 
-func test_a_bench_carries_on_alone(t):
+func test_a_bench_with_somebody_at_it(t):
 	begin({"wood": 5})
 	var shelves := rack()
 	t.eq([make("planks", 3), has("wood"), all_of("planks")], ["", 2, 0], "what it takes goes in first")
 	land.stand(SAM, Vector2(40.0, 30.0))
 	wait(1.0)
 	t.eq(all_of("planks"), 0, "not yet")
-	wait(0.6)
+	wait(0.8)
 	t.eq(Bag.count(land.state.builds[shelves].slots, "planks"), 2, "one lot, in storage near it")
 	wait(3.1)
 	t.eq([all_of("planks"), land.state.work], [6, {}], "and done")
@@ -64,11 +66,11 @@ func test_without_storage_it_waits_on_the_bench(t):
 
 func test_by_hand_while_walking_about(t):
 	begin({"wood": 4, "stone": 4})
-	t.eq([make("sticks", 3), make("gravel", 9)], ["", ""], "")
-	t.eq([has("wood"), has("stone")], [1, 0], "as many as there's stone for")
+	t.eq([make("sticks", 9), has("wood")], ["", 0], "as many as there's wood for")
+	t.eq([make("gravel", 9), has("stone")], ["", 0], "")
 	land.stand(SAM, Vector2(40.0, 30.0))
-	wait(7.2)
-	t.eq([has("sticks"), has("gravel"), land.state.work], [6, 6, {}], "")
+	wait(4.2)
+	t.eq([has("sticks"), ready(), land.state.work.has(SAM)], [8, {"gravel": 6}, false], "")
 
 
 func test_full_hands_wait_for_room(t):
@@ -87,10 +89,10 @@ func test_stopping_gives_back_what_is_not_made(t):
 	begin({"wood": 5, "stone": 2})
 	make("planks", 5)
 	make("bricks", 2)
-	wait(1.6)
+	wait(1.75)
 	t.eq(land.request(JO, "stop_making", {"id": bench, "at": 0, "item": "planks"}), "", "anyone can")
 	t.eq([bar_count(JO, "wood"), ready()], [4, {"planks": 2}], "")
-	wait(4.1)
+	wait(4.3)
 	t.eq(ready(), {"planks": 2, "bricks": 6}, "the next one carries on")
 
 
@@ -137,8 +139,8 @@ func test_cancelling_as_many_as_there_is_room_for(t):
 
 
 func test_what_the_absent_were_making_is_for_everyone(t):
-	begin({"stone": 40})
-	make("gravel", 20)
+	begin({"wood": 20})
+	make("sticks", 20)
 	for x in [30, 33, 36]:
 		land.change({"do": "build", "id": land.state.next_id, "build": {"what": "shelves", "cell": Vector2i(x, 12), "turn": 0, "left": 0, "slots": Bag.empty(8)}})
 	land.set_person(SAM, {"bar": range(Things.BAR).map(func(_i): return {"item": "flowers", "count": Things.STACK})})
@@ -146,7 +148,7 @@ func test_what_the_absent_were_making_is_for_everyone(t):
 	land.go_away(SAM)
 	t.ok(land.state.work.has(SAM), "they'd no room to take it with them")
 	land.end_day()
-	t.eq([land.state.work.has(SAM), all_of("stone")], [false, 40], "")
+	t.eq([land.state.work.has(SAM), all_of("wood")], [false, 20], "")
 	t.eq(land.state.report.stored_for, [SAM], "")
 
 
@@ -163,7 +165,7 @@ func test_taking_a_bench_down_gives_back_everything(t):
 	begin({"wood": 6, "stone": 1})
 	make("planks", 5)
 	make("bricks")
-	wait(1.6)
+	wait(1.75)
 	t.eq(land.request(SAM, "take_down", {"id": bench}), "", "")
 	var cost: Dictionary = Things.BUILDS.workbench.cost
 	t.eq([has("wood"), has("stone"), has("planks"), land.state.work], [5 + cost.wood, 1 + cost.stone, 2, {}], "")
@@ -175,9 +177,10 @@ func test_leaving_and_the_night(t):
 	make("planks", 5)
 	land.go_away(SAM)
 	t.eq([has("wood"), land.state.work.has(SAM)], [3, false], "they take theirs back")
-	t.ok(Making.is_going(land.state, bench), "the bench doesn't mind")
+	t.ok(Making.has_work(land.state, bench), "the bench doesn't mind")
+	var before: Dictionary = land.state.work[bench].duplicate(true)
 	land.end_day()
-	t.eq(ready(), {"planks": 10}, "done by morning")
+	t.eq([land.state.work[bench].jobs, ready()], [before.jobs, {}], "and it's all still there in the morning")
 
 
 func test_no_hiding_goods_in_a_queue(t):
@@ -230,6 +233,7 @@ func test_a_save_keeps_it(t):
 	Making.drop_bad_work(sound)
 	t.eq(sound, land.state, "")
 	var again := Homestead.new(land.saved().state, land.saved().today)
+	again.making.benches.staffed(bench, "Pat")
 	again.making.step(1.6)
 	t.eq(again.state.work[bench].ready, {"planks": 2}, "")
 	for bad in [3, {SAM: 1}, {"Nobody": {"jobs": [], "ready": {}, "left": 0.0}}, {bench: {"jobs": [{"item": "igloo", "many": 1, "by": SAM}], "ready": {}, "left": 1.0}}]:

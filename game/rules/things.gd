@@ -282,14 +282,15 @@ const CROPS := {
 	"watermelons": {"seed": "watermelon_seeds", "days": 7, "gives": 1, "in": [Seasons.SUMMER]},
 }
 
-# What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says. None of them is worth
+# What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says, and motion is how it's done
+# there (see Benches). None of them is worth
 # more on the sign than what went into it.
 const RECIPES := {
 	"sticks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.0, "by_hand": true},
-	"gravel": {"takes": {"stone": 2}, "gives": 3, "seconds": 2.0, "by_hand": true},
-	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5},
+	"gravel": {"takes": {"stone": 2}, "gives": 3, "seconds": 2.0},
+	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5, "motion": "saw"},
 	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
-	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
+	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0, "motion": "saw"},
 	"hoe": {"takes": {"copper_bars": 1, "wood": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"watering_can": {"takes": {"copper_sheets": 1, "sticks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
@@ -297,8 +298,8 @@ const RECIPES := {
 	"copper_sheets": {"takes": {"copper_bars": 1}, "gives": 2, "seconds": 2.0},
 	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"mine_lantern": {"takes": {"wood": 1, "glass": 1}, "gives": 1, "seconds": 2.0, "by_hand": true},
-	# Burnt down slowly at a forge, while everyone gets on with something else.
-	"charcoal": {"takes": {"wood": 2}, "gives": 1, "seconds": 6.0, "at": "forge"},
+	# Burnt down at a forge, somebody on the bellows.
+	"charcoal": {"takes": {"wood": 2}, "gives": 1, "seconds": 6.0, "at": "forge", "motion": "bellows"},
 }
 # Flour is ground at a hand mill and bread baked in an oven, each of which works its own way: see Baking.
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
@@ -415,7 +416,7 @@ const BUILDS := {
 	"bed": {"name": "Bed", "in": "Sleeping", "tab": "Sleep", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
 		"about": "A proper bed for one. The best rest there is."},
 	"workbench": {"name": "Workbench", "in": "Making", "tab": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
-		"about": "Makes planks and bricks, for real buildings."},
+		"about": "Makes planks, bricks and gravel, as fast as you work at it."},
 	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.
 	"hand_mill": {"name": "Hand mill", "in": "Making", "tab": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7),
 		"about": "Two millstones and a crank. Turn it to grind wheat into flour."},

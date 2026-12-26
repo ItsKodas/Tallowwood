@@ -1,11 +1,13 @@
 class_name Making
 extends RefCounted
 
-# Crafting. What it takes goes in when it's asked for, and it's made one lot at a time while everyone does something else: by
-# hand wherever they are, or at a workbench that carries on alone. The host's only, apart from what's static.
+# Crafting. What it takes goes in when it's asked for, and it's made one lot at a time: by hand wherever they are, while they do
+# something else, or at a workbench, which only gets on with it while somebody's there (see Benchwork). The host's only, apart
+# from what's static.
 #
 # state.work is {who: {jobs: [{item, many, by}], ready: {item: many}, left}}. who is a person's name, for what they make by hand,
 # or a workbench's number. left is how many seconds the one being made now still takes. ready is what's made but has nowhere to go.
+# A bench that's going has pace, how many times as fast as that, and staff, whoever on staff is at it. Those two are never saved.
 # A hand mill or an oven used to be a workbench for flour or bread. Neither is now (see Ovens), so what an old save had queued
 # at one is given back, or put in the oven as a tray, when it's opened (see drop_bad_work).
 
@@ -13,7 +15,7 @@ const MOST_AT_ONCE := 1000
 # How many lots can be waiting, so neither is a place to hide goods.
 const BENCH_HOLDS := 100
 const HANDS_HOLD := 20
-# A bench starts nothing new with this many waiting to be taken away, except overnight. Hands stop with any.
+# A bench starts nothing new with this many waiting to be taken away. Hands stop with any.
 const BENCH_PILES_UP := 40
 # How many different jobs can be in a queue.
 const BENCH_JOBS := 6
@@ -28,10 +30,13 @@ const MADE_AT_BENCH := "That takes a workbench."
 
 var _land: WeakRef
 var _until_look := 0.0
+# Who's working at the benches.
+var benches: Benchwork
 
 
 func _init(land: Homestead) -> void:
 	_land = weakref(land)
+	benches = Benchwork.new(land)
 
 
 func _home() -> Homestead:
@@ -49,12 +54,27 @@ static func coming(state: Dictionary, who: Variant, item: String) -> int:
 	return state.work.get(who, {}).get("jobs", []).reduce(func(sum, job): return sum + (job.many * Things.RECIPES[item].gives if job.item == item else 0), 0)
 
 
-# Whether it's getting on with it, and not waiting for room or for whoever's making it to come back.
-static func is_going(state: Dictionary, who: Variant) -> bool:
+# Whether there's something to get on with, and it isn't waiting for room or for whoever's making it by hand to come back.
+static func has_work(state: Dictionary, who: Variant) -> bool:
 	var work: Dictionary = state.work.get(who, {})
 	if work.is_empty() or work.jobs.is_empty() or who is String and not state.people[who].here:
 		return false
 	return not _is_full(who, work)
+
+
+# Whether it's getting on with it. A bench with nobody at it isn't.
+static func is_going(state: Dictionary, who: Variant) -> bool:
+	return has_work(state, who) and (who is String or pace_of(state, who) > 0.0)
+
+
+# How many times as fast as its recipe says a bench is going.
+static func pace_of(state: Dictionary, bench: int) -> float:
+	return state.work.get(bench, {}).get("pace", 0.0)
+
+
+# Whether it can't start anything more till some of what's made is taken away.
+static func is_full(state: Dictionary, who: Variant) -> bool:
+	return state.work.has(who) and _is_full(who, state.work[who])
 
 
 static func _is_full(who: Variant, work: Dictionary) -> bool:
@@ -74,7 +94,7 @@ static func total(goods: Dictionary) -> int:
 static func run_down(state: Dictionary, seconds: float) -> void:
 	for who in state.work:
 		if is_going(state, who):
-			state.work[who].left = maxf(state.work[who].left - seconds, 0.0)
+			state.work[who].left = maxf(state.work[who].left - seconds * (1.0 if who is String else pace_of(state, who)), 0.0)
 
 
 # Whatever in a save can't be made any more is dropped, so it's never a reason not to open it.
@@ -87,7 +107,8 @@ static func drop_bad_work(state: Dictionary) -> void:
 		if not is_theirs or not one is Dictionary or not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
 			state.work.erase(who)
 			continue
-		one.erase("burns_in")
+		for gone in ["burns_in", "pace", "staff"]:
+			one.erase(gone)
 		_give_back_gone(state, who, one)
 		var first: Variant = null if one.jobs.is_empty() else one.jobs[0]
 		one.jobs = one.jobs.filter(_is_a_job)
@@ -255,10 +276,16 @@ func collect(name: String, id: int) -> String:
 	var work := _work(_who(name, id))
 	if work.ready.is_empty():
 		return Homestead.GONE
+	return "" if _pocket(name, id) else _home().no_room()
+
+
+# What's ready goes in their bag, or as much as fits. Says whether any did.
+func _pocket(name: String, id: int) -> bool:
+	var work := _work(_who(name, id))
 	var pockets := _pockets(name, id)
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
-		return _home().no_room()
+		return false
 	# What came away counts for the deeds, but not metal, which has its own.
 	var made: Dictionary = _home().today.get_or_add("made", {})
 	for item: String in work.ready:
@@ -268,7 +295,7 @@ func collect(name: String, id: int) -> String:
 	work.ready = over
 	pockets.keep()
 	_put(_who(name, id), work)
-	return ""
+	return true
 
 
 func _why_not_at(name: String, id: int) -> String:
@@ -296,6 +323,8 @@ func _work(who: Variant) -> Dictionary:
 
 func _put(who: Variant, work: Dictionary) -> void:
 	_home().change({"do": "work", "who": who, "work": null if work.jobs.is_empty() and work.ready.is_empty() else work})
+	if who is int:
+		benches.has_told(who)
 
 
 static func _first_takes(work: Dictionary) -> float:
@@ -380,7 +409,7 @@ func step(seconds: float) -> void:
 	for who in state.work.keys():
 		if is_looking and not state.work[who].ready.is_empty() and (who is int or state.people[who].here):
 			_find_room(who)
-		if not is_going(state, who):
+		if who is int or not is_going(state, who):
 			continue
 		# Not sent to anyone, because their own runs down too.
 		var work: Dictionary = state.work[who]
@@ -388,12 +417,25 @@ func step(seconds: float) -> void:
 		if work.left <= 0.0:
 			var each: float = Things.RECIPES[work.jobs[0].item].seconds
 			_finish(who, 1 + floori(-work.left / each))
+	benches.step(seconds)
 
 
-# The night's long enough for all of it.
+# Every lot a bench has got through since it was last looked at. What there's nowhere to put goes to whoever's working there.
+func finish_lots(id: int) -> void:
+	var state := _home().state
+	while has_work(state, id) and state.work[id].left <= 0.0:
+		var work: Dictionary = state.work[id]
+		_finish(id, 1 + floori(-work.left / Things.RECIPES[work.jobs[0].item].seconds))
+		if is_full(state, id):
+			for name in Benches.working_at(state, id):
+				if is_full(state, id):
+					_pocket(name, id)
+
+
+# The night's long enough for all of what's made by hand. A bench waits for the morning, and somebody to work at it.
 func finish_all() -> void:
 	for who in _home().state.work.keys():
-		while is_going(_home().state, who):
+		while who is String and is_going(_home().state, who):
 			_finish(who, _home().state.work[who].jobs[0].many)
 
 
@@ -411,7 +453,8 @@ func _finish(who: Variant, lots: int) -> void:
 		work.ready[job.item] = work.ready.get(job.item, 0) + left
 	if job.many == 0:
 		work.jobs.pop_front()
-		work.left = _first_takes(work)
+		# At a bench, any of a stroke that's left over goes into the next thing.
+		work.left = _first_takes(work) + (minf(work.left - recipe.seconds, 0.0) if who is int and not work.jobs.is_empty() else 0.0)
 	_put(who, work)
 	_home().costs.turned(_times(recipe.takes, lots), job.item, made)
 	_find_room(who)
