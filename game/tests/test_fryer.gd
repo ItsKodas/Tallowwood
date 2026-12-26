@@ -135,7 +135,7 @@ func test_put_in_order(t):
 	t.eq(fry(SAM, "put_in"), "", "")
 	var days := {}
 	for slot in me().pack:
-		if slot != null:
+		if slot != null and slot.item == "cut_chips":
 			for lot in Bag.lots_of(slot):
 				days[lot.day] = lot.count
 	t.eq(days, {4: 1, 5: 2}, "day 4 went in first")

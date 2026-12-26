@@ -183,6 +183,7 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	bar.slots = state.people[me].bar
 	bar.water_most = Water.can_holds(state.people[me])
 	bar.water = state.people[me].get("water", 0)
+	bar.sips = state.people[me].get("sips", 0)
 	bar.chosen = slot
 	_show_caps()
 	_show_off_hand(state.people[me], slot < 0)

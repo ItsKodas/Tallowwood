@@ -461,11 +461,11 @@ func _finish(who: Variant, lots: int) -> void:
 	_home().change({"do": "made", "who": who, "by": job.by, "item": job.item, "many": made, "is_last": job.many == 0, "in_hand": left == 0})
 
 
-# A tool or a flashlight goes straight to whoever asked for it, if they're still about, and a flashlight into their Off hand if
+# A tool, a water bottle or a flashlight goes straight to whoever asked for it, if they're still about, and a flashlight into their Off hand if
 # that's free, so it's ready to light. Gives how many are left over.
 func _hand_over(name: String, who: Variant, item: String, many: int) -> int:
 	var land := _home()
-	if not (Things.is_a_tool(item) or item in Things.OFF_HAND) or who is String or not land.state.people.get(name, {}).get("here", false):
+	if not Things.is_kept_on(item) or who is String or not land.state.people.get(name, {}).get("here", false):
 		return many
 	if not land.has_spot(name) or land.spot_of(name).distance_to(Plot.middle_of(land.state.builds[who])) > Homestead.USES_STORAGE_WITHIN:
 		return many

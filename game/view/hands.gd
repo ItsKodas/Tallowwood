@@ -119,14 +119,15 @@ const WALLS_WITHIN := 3
 # From the map, only plans can be made. Everything else needs me there.
 # Shift and drag with the watering can waters a row of tiles, no more than my can holds.
 const SPRINKLES := "Waters %d tiles each morning"
-const TAP_FILLS := "Fills a watering can"
+const TAP_FILLS := "For a drink, or to fill a water bottle or a can"
+const TAP_FILLS_CANS := "Fills a watering can"
 # What rain brings the tank, one day with another, and what the garden wants of it.
 const TANK_BRINGS := "Your roofs bring about %d a day."
 const NO_ROOF := "No roof's joined to it, so rain brings about %d a day."
 const GARDEN_USES := "The garden uses %d."
 const CLICK_TO_JOIN := "Click to join it up"
 # Where a can's filled.
-const WATER_FROM := ["tank", "pond", "garden_tap"]
+const WATER_FROM := ["tank", "pond"] + Pipes.TAPS
 
 # How to take down what's in the way, with the key I have for build mode.
 static func dig_it_up() -> String:
@@ -785,10 +786,18 @@ func usable() -> int:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		var rank := [Things.is_pile(build.what), Plot.far_from(ahead, Plot.area(build))]
-		if can_use(build, _folks.held) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
+		if can_use(build, _folks.held) and not is_seat(build) and not _is_only_a_drink(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
 			best = id
 			least = rank
 	return best
+
+
+# Whether this is a working tap or sink with nothing in my hand to fill at it. T has a drink there and so does a click, so F and
+# what the hint line says are left for whatever else is by me, like a pile of tomatoes.
+func _is_only_a_drink(build: Dictionary) -> bool:
+	if not build.what in Pipes.TAPS or not Pipes.has_water(Session.state, build):
+		return false
+	return not _folks.held in Things.CANS and not (_folks.held == Things.BOTTLE and Water.has_room(Session.state.people[Session.me]))
 
 
 # The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one. On the server's own tile it's
@@ -872,9 +881,9 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held in Things.CANS
-	# What's not joined to the tank is joined by a click, and a tap that is fills a can.
+	# What's not joined to the tank is joined by a click, and a tap or a sink that is fills a can or a bottle, or it's for a drink.
 	if build.what in Pipes.TAKERS:
-		return build.left <= 0 and (build.what == Pipes.TAP and held in Things.CANS or not Pipes.has_water(Session.state, build))
+		return build.left <= 0 and (build.what in Pipes.TAPS and (held in Things.CANS or Energy.is_on(Session.state)) or not Pipes.has_water(Session.state, build))
 	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
@@ -2214,18 +2223,19 @@ func _why_not_down(cell: Vector2i) -> String:
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
 
 
-# Whether a right click leaves this with me: every tool, the flashlight too. Dragging it into open storage still puts it away.
+# Whether a right click leaves this with me: every tool, the flashlight and the water bottle too. Dragging it into open storage still puts it away.
 static func stays_with_me(item: String) -> bool:
-	return Things.is_a_tool(item) or item in Things.OFF_HAND
+	return Things.is_kept_on(item)
 
 
 # Puts what's in my hand into the storage or onto the pile under the pointer, or down on the ground.
 func put_in_at_pointer() -> void:
 	if _folks.is_away():
 		return
-	# With the can in my hand, it goes into the tank, or fills up at a pond or a tap.
+	# With the can in my hand, it goes into the tank, or fills up at a pond, a tap or a sink. A bottle fills at any but a pond.
 	var is_pouring := _folks.held in Things.CANS
-	var id := _build_at_pointer(func(build): return (build.has("slots") or build.what == Bin.WHAT or is_pouring and build.what in WATER_FROM) and build.left <= 0)
+	var fills := func(build: Dictionary) -> bool: return build.what in WATER_FROM and (is_pouring or _folks.held == Things.BOTTLE and build.what != "pond")
+	var id := _build_at_pointer(func(build): return (build.has("slots") or build.what == Bin.WHAT or fills.call(build)) and build.left <= 0)
 	var is_water: bool = id != 0 and Session.state.builds[id].what in WATER_FROM
 	if in_hand() != null and stays_with_me(in_hand().item) and not is_water:
 		_say(STAYS_WITH_ME if id != 0 and not Things.is_pile(Session.state.builds[id].what) else Homestead.KEEP_TOOLS)
@@ -2244,7 +2254,9 @@ func put_in_at_pointer() -> void:
 		_say(Homestead.NOTHING_TO_STORE)
 	elif Session.state.builds[id].what == Bin.WHAT:
 		binned.emit(id, slot, Clicks.of_stack(Session.my_bar()[slot].count, false))
-	elif Session.state.builds[id].what in ["pond", Pipes.TAP]:
+	elif is_water and not is_pouring:
+		Session.ask("fill_bottle", {"id": id})
+	elif Session.state.builds[id].what == "pond" or Session.state.builds[id].what in Pipes.TAPS:
 		Session.ask("fill", {"id": id, "slot": slot})
 	elif Session.state.builds[id].what == "tank":
 		Session.ask("pour", {"id": id, "slot": slot})
@@ -2340,7 +2352,7 @@ static func tell_of_water(state: Dictionary, id: int) -> String:
 	var why := Water.why_idle(state, id)
 	if why == Pipes.NOT_JOINED:
 		return "\n".join([called, why, CLICK_TO_JOIN])
-	return "%s\n%s" % [called, why if why != "" else TAP_FILLS if build.what == Pipes.TAP else SPRINKLES % Water.sprinkles(build.what).size()]
+	return "%s\n%s" % [called, why if why != "" else (TAP_FILLS if Energy.is_on(state) else TAP_FILLS_CANS) if build.what in Pipes.TAPS else SPRINKLES % Water.sprinkles(build.what).size()]
 
 
 # What the rain brings, taking one day with another, and what the garden wants.

@@ -2,14 +2,17 @@ class_name Pipes
 extends RefCounted
 
 # Water pipes under the ground. state.pipes is {tile: true}: they're free, take no work and go under anything on our own land.
-# Pipes side by side are joined. What one runs under or beside is joined to it: the tank, a roof, a sprinkler or a tap. Whatever's
+# Pipes side by side are joined. What one runs under or beside is joined to it: the tank, a roof, a sprinkler, a tap or a sink. Whatever's
 # joined to the tank works, however far off it is: there's no pressure, slope or direction to think about.
 #
 # What's joined is worked out once and kept until a pipe, a roof or something that takes water changes. See net().
 
 # What takes water from the tank by pipe.
 const TAP := "garden_tap"
-const TAKERS := ["sprinkler", "wide_sprinkler", TAP]
+const SINK := "sink"
+# Where anyone can fill a can or a bottle, or have a drink.
+const TAPS := [TAP, SINK]
+const TAKERS := ["sprinkler", "wide_sprinkler"] + TAPS
 # This many tiles at most in one request, as with drawing walls.
 const MOST_AT_ONCE := 60
 const NOT_JOINED := "Not joined to the tank."

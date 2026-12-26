@@ -121,18 +121,16 @@ func eat(name: String, slot: int, item: String) -> String:
 	return ""
 
 
-# Someone's asked for a drink, at the tank or a tap that's joined to it. There's always enough for one, and it comes out of the tank when there is.
+# Someone's asked for a drink, at a tap or a sink that's joined to the tank, or with an id of 0 out of their water bottle.
 func drink(name: String, id: int) -> String:
 	var home := _home()
 	if not Energy.is_on(home.state):
 		return Energy.OFF
-	var why := home.watering.why_not_drink(name, id)
+	var why := home.watering.draw_drink(name, id)
 	if why != "":
 		return why
-	var level := Water.level(home.state)
-	if level > 0:
-		home.set_build(Water.tank_in(home.state), {"water": level - 1})
 	_feed(name, "drink")
+	# Quiet out of a bottle, as eating is. At a tap or a sink the water's heard: see LandSounds.splash_of.
 	home.change({"do": "drank", "by": name, "id": id, "at": home.spot_of(name)})
 	return ""
 
@@ -207,8 +205,16 @@ func rename(from: String, to: String) -> void:
 
 
 func set_on(on: bool) -> void:
-	if on != Energy.is_on(_home().state):
-		_home().change({"do": "tiring_on", "on": on})
+	var home := _home()
+	if on == Energy.is_on(home.state):
+		return
+	home.change({"do": "tiring_on", "on": on})
+	# Whoever's here gets their water bottle now, and everyone else as they come.
+	for name: String in home.state.people:
+		var person: Dictionary = home.state.people[name].duplicate(true)
+		if on and person.get("here", false) and not person.get("has_bottle", false):
+			Homestead.give_bottle(person)
+			home.set_person(name, {"bar": person.bar, "pack": person.pack, "has_bottle": person.has_bottle, "sips": person.get("sips", 0)})
 
 
 # Before a save, so it has everyone's to the last bit.
