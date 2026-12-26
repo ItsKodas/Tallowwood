@@ -135,6 +135,8 @@ var _joined := {}
 var _paths := {}
 # Which drawn builds stand on each cell, for finding what's under the pointer: {cell: {id: true}}.
 var _cells := {}
+# The same for all the ground each covers, which is more than its own cell for one that's off the grid.
+var _covered := {}
 # Every fryer's id, so nothing goes through every build each frame to find them.
 var fryers: Array = []
 # The cook clock as the fryers were last drawn at. See FryerLook.steady().
@@ -165,6 +167,7 @@ func show_all(builds: Dictionary) -> void:
 		one.node.queue_free()
 	_drawn.clear()
 	_cells.clear()
+	_covered.clear()
 	_joined.clear()
 	_paths.clear()
 	fryers.clear()
@@ -414,16 +417,23 @@ func on_cell(cell: Vector2i) -> Array:
 	return _cells.get(cell, {}).keys()
 
 
+func is_covered(cell: Vector2i) -> bool:
+	return _covered.has(cell)
+
+
 func _index(id: int, build: Dictionary, is_in: bool) -> void:
-	for cell in Plot.cells(Plot.area(build)):
+	_list(_cells, Plot.cells(Plot.area(build)), id, is_in)
+	_list(_covered, Plot.cells_of(build), id, is_in)
+
+
+static func _list(index: Dictionary, cells: Array[Vector2i], id: int, is_in: bool) -> void:
+	for cell in cells:
 		if is_in:
-			if not _cells.has(cell):
-				_cells[cell] = {}
-			_cells[cell][id] = true
-		elif _cells.has(cell):
-			_cells[cell].erase(id)
-			if _cells[cell].is_empty():
-				_cells.erase(cell)
+			index.get_or_add(cell, {})[id] = true
+		elif index.has(cell):
+			index[cell].erase(id)
+			if index[cell].is_empty():
+				index.erase(cell)
 
 
 # The lines the road sign shows, top first: the place's name, or with none OPEN or CLOSED; what it promotes (Promotion); under

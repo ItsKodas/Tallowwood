@@ -260,9 +260,9 @@ func _consider() -> void:
 	_begin(_not_heard()[0] if going.is_empty() else going[0])
 
 
-# The mood's songs, but for the big one by day once it's been heard, in a storm or not.
+# The mood's songs, but for the big one once it's been heard that day.
 func _not_heard() -> Array:
-	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if mood == "day" and _had_it_on == _today else _songs
+	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if _had_it_on == _today else _songs
 
 
 # After a long time on one song, the next one in the order (never the same one again).

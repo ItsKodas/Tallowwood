@@ -475,7 +475,7 @@ func _ready() -> void:
 	_wild.grown_at = func(cell: Vector2i) -> float: return Growing.share(Session.state, cell)
 	_turf.is_clear = func(cell: Vector2i) -> bool:
 		var state := Session.state
-		return not state.wild.has(cell) and not state.floors.has(cell) and not state.soil.has(cell) and _builds.on_cell(cell).is_empty()
+		return not state.wild.has(cell) and not state.floors.has(cell) and not state.soil.has(cell) and not _builds.is_covered(cell)
 	_turf.is_clear_around = func(cell: Vector2i) -> bool: return (cell.y >= 0 or cell.y < -WildLand.THINGS_OFF_THE_ROAD) and WildLand.grows_at(cell) and not _wild.has_around(cell)
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, deeds_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
