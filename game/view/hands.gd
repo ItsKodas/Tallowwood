@@ -1844,7 +1844,7 @@ func _step_row() -> void:
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
 	var job := "till" if _folks.held == Things.HOE else "plant"
-	var is_for := [near, _folks.held, roadside_changes, Water.has_rained(Session.state.number, Session.state.day, Session.state.hour, Weather.forced_in(Session.state))]
+	var is_for := [near, _folks.held, roadside_changes, Water.has_rained_by(Session.state, Session.state.hour)]
 	if _row_work.is_empty() or _row_work[0] != is_for:
 		_row_work = [is_for] + _work_of(near, job, is_can)
 	var many: int = _row_work[1] if job != "plant" or is_can else mini(_row_work[1], _folks.held_count)

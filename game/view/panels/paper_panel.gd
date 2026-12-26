@@ -17,7 +17,6 @@ const SMALL := Brush.WORDS - 1
 # How many times bigger than on a button the front page's picture is.
 const ENLARGED := 3.0
 
-const DAY := "Day %d"
 const PRICE := "Free to every mailbox"
 const LATE := "WHILE YOU WERE AWAY"
 const BEFORE_YOU := "BEFORE YOU GOT HERE"
@@ -63,7 +62,7 @@ func _masthead() -> Control:
 
 
 func _dates() -> Control:
-	var left := _words(DAY % page.day, SMALL, FADED)
+	var left := _words(Seasons.in_full(page.day), SMALL, FADED)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return Chunky.row([left, _words(PRICE, SMALL, FADED)])
 

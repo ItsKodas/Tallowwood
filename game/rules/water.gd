@@ -29,6 +29,9 @@ const HEAVY_TIMES := 2.0
 # How many hours of rain fall by bedtime, 11 pm, on a day, taking one with another, with heavy ones counted HEAVY_TIMES. Counted over
 # 10,000 days of Weather.
 const RAIN_A_DAY := 1.9
+# The same for each season, over 1,500 days or more of each, and for summer once the rain's broken.
+const RAIN_IN := {Seasons.AUTUMN: 2.1, Seasons.WINTER: 0.9, Seasons.SPRING: 1.45, Seasons.SUMMER: 0.6}
+const RAIN_IN_THE_WET := 4.25
 # How far off a row of tiles can be watered with Shift and drag, in tiles. Past that, walk to the beds.
 const ROW_REACH := 5.0
 # Days without water before a crop wilts and before it dies.
@@ -124,8 +127,8 @@ static func sprinkles(what: String) -> Array[Vector2i]:
 
 # The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy. forced is the
 # weather the host set from the console, from Weather.forced_in: from its hour on, that's what falls instead.
-static func rain_hours(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null) -> Dictionary:
-	var today := Weather.day_of(number, day)
+static func rain_hours(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null, began := Seasons.NEVER) -> Dictionary:
+	var today := Weather.day_of(number, day, began)
 	var out := {"light": 0.0, "heavy": 0.0}
 	var stop := until
 	if forced is Dictionary:
@@ -145,13 +148,14 @@ static func rain_hours(number: int, day: int, until: float, since := Weather.DAY
 	return out
 
 
-static func has_rained(number: int, day: int, until: float, forced: Variant = null) -> bool:
-	return has_rained_since(number, day, until, Weather.DAY_START, forced)
-
-
-static func has_rained_since(number: int, day: int, until: float, since: float, forced: Variant = null) -> bool:
-	var hours := rain_hours(number, day, until, since, forced)
+static func has_rained(number: int, day: int, until: float, forced: Variant = null, began := Seasons.NEVER) -> bool:
+	var hours := rain_hours(number, day, until, Weather.DAY_START, forced, began)
 	return hours.light + hours.heavy > 0.0
+
+
+# Whether it's rained here today, up to this hour.
+static func has_rained_by(state: Dictionary, hour: float) -> bool:
+	return has_rained(state.number, state.day, hour, Weather.forced_in(state), Seasons.began(state))
 
 
 # Tiles of water an hour of light rain puts in the tank: off its own lid, unless it's under a roof, and off every roof joined to it.
@@ -162,9 +166,16 @@ static func fills_an_hour(state: Dictionary) -> float:
 	return (0.0 if is_covered(state, Plot.cells_of(state.builds[id])) else LID_FILLS) + ROOF_FILLS * Pipes.net(state).roof
 
 
-# About how much the rain brings in a day, taking the wet with the dry.
+# About how much the rain brings in a day at this time of year, taking the wet with the dry.
 static func brings_a_day(state: Dictionary) -> int:
-	return roundi(fills_an_hour(state) * RAIN_A_DAY)
+	return roundi(fills_an_hour(state) * rain_a_day(state))
+
+
+static func rain_a_day(state: Dictionary) -> float:
+	var day := int(state.get("day", 1))
+	if day < Seasons.began(state):
+		return RAIN_A_DAY
+	return RAIN_IN_THE_WET if Seasons.is_the_wet(day) else RAIN_IN[Seasons.of(day)]
 
 
 # How much everything growing wants in a day without rain.
@@ -214,7 +225,7 @@ static func looks_watered(state: Dictionary, cell: Vector2i) -> bool:
 		return false
 	if Garden.is_planted(soil) and soil.get("watered", -1) == state.day:
 		return true
-	return has_rained(state.number, state.day, state.hour, Weather.forced_in(state)) and not is_covered(state, [cell])
+	return has_rained_by(state, state.hour) and not is_covered(state, [cell])
 
 
 # Whether a growing crop there is dry and a can, a sprinkler or the rain would do it good.

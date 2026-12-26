@@ -1,6 +1,6 @@
 # Seasons, a calendar and Christmas
 
-*Asked for by the owner on 26 December 2026. Not approved yet. The numbers are tried out in a quick calculation, not in the game. Two critics read the first draft, and this is the version with their fixes in: see the end.*
+*Asked for by the owner on 26 December 2026, and approved by them the same day, with all four choices at the end. The numbers are tried out in a quick calculation, not in the game. Two critics read the first draft, and this is the version with their fixes in: see the end.*
 
 ## What the owner asked for
 
@@ -247,7 +247,9 @@ Steps 1, 2a and 2b go out together, since a year that changes nothing you can pl
 
 **What it touches elsewhere:** energy is being built in another session and also changes the top-left corner. The public research page has a Calendar step in The Servo, which would become its long weekends. The game plan's Part 3 calls the seasons Storms, The Wet, The Mild and The Dry, and its Part 6 asks whether the game needs a calendar. Both change when this is approved.
 
-## For the owner to decide
+## What the owner decided
+
+They approved the design on 26 December 2026, which said yes to all four:
 
 1. **Start the year in Autumn,** so it ends with Christmas?
 2. **Crops already planted always finish,** rather than dying when the season turns?

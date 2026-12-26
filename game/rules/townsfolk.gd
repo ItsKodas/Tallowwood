@@ -361,14 +361,14 @@ static func speed_of(who: int, walked: float) -> float:
 # - starts and ends are hours of the day. high is how high they sit, or -1.
 # - with is where the follower of a pair stops, out the back too: {at, facing, high, from}. It's {} on a walk, and for anyone
 #   on their own.
-# A follower's legs are their leader's. number is the save's, for the day's weather, and forced is from Weather.forced_in. The same
+# A follower's legs are their leader's. number is the save's, for the day's weather, forced is from Weather.forced_in, and began from Seasons.began. The same
 # person, day and weather always give the same legs, whoever works them out.
 # Each choice goes by the weather as it's made, never by what's coming, so if the host changes the weather partway through a day,
 # everything up to then stays as it was. Only their last change of the day is kept, so a second one can put people somewhere else.
-static func day_of(who: int, day: int, number: int, forced: Variant = null) -> Array[Dictionary]:
+static func day_of(who: int, day: int, number: int, forced: Variant = null, began := Seasons.NEVER) -> Array[Dictionary]:
 	var lead := lead_of(who)
 	var role := role_of(lead)
-	var rains := Weather.rains(number, day, forced)
+	var rains := Weather.rains(number, day, forced, began)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([id_of(lead), day, "day"])
 	var first := _stop("away", lead, day, 0.0, Vector2.ZERO, 1.0, luck)

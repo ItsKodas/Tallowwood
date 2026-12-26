@@ -229,11 +229,12 @@ func _keep_shop(id: String, hour: float, seconds: float, me: Vector2) -> void:
 func _plan_one(day: int) -> void:
 	# After midnight, what the host set is still for the day before.
 	var forced: Variant = Weather.forced_in(Session.state) if Session.state.day == day else null
-	var weather := [Session.state.number, forced]
+	var began := Seasons.began(Session.state)
+	var weather := [Session.state.number, forced, began]
 	for who in Townsfolk.HOW_MANY:
 		var plan: Dictionary = _plans.get(who, {})
 		if Townsfolk.lead_of(who) == who and (plan.get("day", -1) != day or plan.weather != weather):
-			_plans[who] = {"day": day, "weather": weather.duplicate(true), "legs": Townsfolk.day_of(who, day, Session.state.number, forced)}
+			_plans[who] = {"day": day, "weather": weather.duplicate(true), "legs": Townsfolk.day_of(who, day, Session.state.number, forced, began)}
 			return
 
 

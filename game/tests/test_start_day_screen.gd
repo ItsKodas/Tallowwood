@@ -45,12 +45,12 @@ func test_the_card_waits_for_start_day(t):
 	for frame in 3:
 		await tree.process_frame
 	t.eq(main.around.showing, "morning", "the first day waits behind the card")
-	t.ok(_words(main.around.screen).has(MorningCard.NAMING) and not _words(main.around.screen).has("Start day 1"), "for the place to be named first: %s" % [_words(main.around.screen)])
+	t.ok(_words(main.around.screen).has(MorningCard.NAMING) and not _words(main.around.screen).has("Start day, Autumn 1"), "for the place to be named first: %s" % [_words(main.around.screen)])
 	t.ok(not main._guide.visible, "with no hint to walk anywhere over it")
 	land.change({"do": "called", "name": "Glasshouse Rest"})
 	_hear(land)
 	await tree.process_frame
-	t.ok(_words(main.around.screen).has("Start day 1"), "then Start day 1: %s" % [_words(main.around.screen)])
+	t.ok(_words(main.around.screen).has("Start day, Autumn 1"), "then Start day 1: %s" % [_words(main.around.screen)])
 	t.ok(not main.folks.keys.are_free(), "nobody walks off meanwhile")
 	main.around.press_esc()
 	await tree.process_frame
@@ -70,7 +70,7 @@ func test_the_card_waits_for_start_day(t):
 	_hear(land)
 	await tree.process_frame
 	t.eq(main.around.showing, "morning", "the next morning waits too")
-	t.ok(_words(main.around.screen).has("Start day 2"), "for day 2")
+	t.ok(_words(main.around.screen).has("Start day, Autumn 2"), "for day 2")
 	main.queue_free()
 	await tree.process_frame
 	Session.state = was[0]

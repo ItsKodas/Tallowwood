@@ -236,16 +236,16 @@ static func _set_of(items: Array) -> Dictionary:
 	return out
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
-# plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
+# plant, and times is how often that happens in all. in is the seasons it can be planted in: once it's in, it finishes whatever the date. Each tile earns about $2 a day, and a little more for the slowest to start.
 const CROPS := {
-	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1},
-	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1},
-	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3},
-	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4},
-	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
-	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
-	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4},
-	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3},
+	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1, "in": Seasons.ALL},
+	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3, "in": [Seasons.AUTUMN, Seasons.SPRING, Seasons.SUMMER]},
+	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4, "in": [Seasons.WINTER, Seasons.SPRING]},
+	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1, "in": [Seasons.SPRING, Seasons.SUMMER]},
+	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1, "in": Seasons.ALL},
+	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
 }
 
 # What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says. None of them is worth

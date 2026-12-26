@@ -233,7 +233,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "pipes": {},
-		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {},
+		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1,
 	}
 	if shack:
 		Shack.put_up(fresh)
@@ -265,6 +265,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
+	# A save from before seasons keeps the weather it had today, and they start tomorrow.
+	if not state.get("seasons_from") is int:
+		state.seasons_from = int(state.day) + 1
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	SignLettering.drop_bad(state)

@@ -4,7 +4,7 @@ extends Control
 # Everything around playing: the title screen, what comes after it, the card each morning, the Esc menu, notices and news.
 
 const RENAME := "What do you want to call it?"
-const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const DELETE := "Delete %s? It's on %s with $%d. Once it's gone you can't get it back."
 const STARTED_BY := "%s started the day."
 const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
 const CANT_RENAME := "That couldn't be saved. The disk might be full."
@@ -504,7 +504,7 @@ func _rename(save: Dictionary) -> void:
 func _delete(save: Dictionary) -> void:
 	var name := Session.name_of(save)
 	var called := name if name != "" else "this save"
-	notice.say(DELETE % [called, save.state.day, save.state.money], {"Keep it": func(): pass, "Delete": func():
+	notice.say(DELETE % [called, Seasons.in_full(save.state.day), save.state.money], {"Keep it": func(): pass, "Delete": func():
 		var is_gone := Session.delete_save(save)
 		_keep_typed()
 		if Session.saves().is_empty() and Session.skipped == 0:

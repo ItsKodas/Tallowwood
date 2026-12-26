@@ -42,7 +42,7 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	# A report with only news (from an old save) is still a first day: it has no "day" to be done.
 	if not report.has("day"):
 		var words := Chunky.paragraph(FIRST_DAY if is_named else NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
-		var first := [Chunky.label("Day %d" % day, Chunky.TITLE), words]
+		var first := [Chunky.label(Seasons.words(day), Chunky.TITLE), words]
 		for line in report.get("news", []):
 			first.append(Chunky.paragraph(line, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 		super(first + ([_go(day)] if is_named else []), 18.0)
@@ -126,7 +126,7 @@ static func droppable(report: Dictionary) -> Array:
 # The rows, leaving out the notes at those places in noted(), with the first sold of what sold and the rest of it on one line.
 func _rows(gone: Array, sold: int) -> Array:
 	var report := _report
-	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
+	var rows := [Chunky.label("%s is done" % Seasons.words(report.day), Chunky.TITLE)]
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]
@@ -166,7 +166,7 @@ func _rows(gone: Array, sold: int) -> Array:
 
 # Nothing goes on until someone presses this, and then it starts for everyone.
 func _go(day: int) -> ChunkyButton:
-	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % day}], func(): closed.emit(), true)
+	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day, %s" % Seasons.words(day)}], func(): closed.emit(), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	go_button = go
 	return go
@@ -199,7 +199,7 @@ static func rounds(state: Dictionary, report: Dictionary) -> Array:
 		out.append("No water yesterday: %s." % Garden.on_tiles(dry))
 	if not ripe.is_empty():
 		out.append("Ripe tomorrow if they're watered: %s." % Garden.on_tiles(ripe))
-	out.append(TOMORROW[Weather.day_of(state.number, day + 1).kind])
+	out.append(TOMORROW[Weather.on(state, day + 1).kind])
 	return out
 
 

@@ -630,7 +630,7 @@ func _process(delta: float) -> void:
 		folks.step(delta)
 		if is_here:
 			_wild.step(delta)
-			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
+			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
 		# The name's painted to go on whole dots, so again when the camera's in closer, further out or round another way.

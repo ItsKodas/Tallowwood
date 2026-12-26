@@ -222,7 +222,7 @@ static func page_for(state: Dictionary, name: String) -> Dictionary:
 		return state.paper.told[a].day > state.paper.told[b].day if state.paper.told[a].day != state.paper.told[b].day else order.find(a) < order.find(b))
 	out.late = late.slice(0, MOST_LATE).map(func(id: String) -> String:
 		var day: int = state.paper.told[id].day
-		return ("Day %d. " % day if day > 0 else "") + _filled(state, big(id).line))
+		return (Seasons.words(day) + ". " if day > 0 else "") + _filled(state, big(id).line))
 	if late.size() > MOST_LATE:
 		out.late.append(OLDER % (late.size() - MOST_LATE))
 	out.day = page.day
@@ -255,7 +255,7 @@ static func _front(state: Dictionary, front: Dictionary) -> Dictionary:
 
 # For someone reading their first one, who wasn't here from the start.
 static func _so_far(state: Dictionary, name: String) -> Dictionary:
-	var words := "Welcome to {stop}. It's day %d" % state.day
+	var words := "Welcome to {stop}. It's %s" % Seasons.words(state.day)
 	if Unlocks.is_on(state):
 		words += ", and the chapter's called %s" % Unlocks.CHAPTERS[clampi(int(state.get("chapter", 1)), 1, Unlocks.CHAPTERS.size()) - 1].name
 	words += "."

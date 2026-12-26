@@ -16,6 +16,8 @@ const COLORS := {
 	"d": Color("5d6c8c"), "D": Color("39445f"), "h": Color("b4c4e6"), "a": Color("c4542a"), "A": Color("6b2718"),
 	# Coal and charcoal, pale enough to see on a dark slot.
 	"j": Color("454d68"), "v": Color("6a5a5c"), "V": Color("453a40"),
+	# Jacaranda, and its pale middle.
+	"J": Color("8f74d1"), "P": Color("cbb8f5"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
 	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
@@ -1438,6 +1440,55 @@ BBBBBBBBBBB
 .GgGGGGGgG.
 .GgggggggG.
 .GGGGGGGGG.""",
+	# The seasons: a leaf that's turned, wattle, a jacaranda flower, and the sun at its hottest.
+	"autumn": """
+...........
+.......oo..
+....oooyo..
+...ooyoyo..
+..ooyoyoo..
+..oyoyoor..
+..ooyooor..
+..ooooor...
+..boorr....
+.b.........
+...........""",
+	"winter": """
+...........
+....yy..yy.
+...yyYy.yYy
+.y..yy.gyy.
+yYy..gg....
+.yy.gg.yy..
+...gggyyYy.
+..gg.yy.yy.
+.gg.yYy....
+gg...y.....
+...........""",
+	"spring": """
+...........
+...JJ.JJ...
+..JJJJJJJ..
+..JJJPJJJ..
+.JJJPyPJJJ.
+.JJPyyyPJJ.
+..JJPyPJJ..
+..JJJPJJJ..
+...JJ.JJ...
+.....g.....
+....gg.....""",
+	"summer": """
+.....o.....
+.o...o...o.
+..o.yyy.o..
+...yywyy...
+..yywwwyy..
+ooywwwwwyoo
+..yywwwyy..
+...yywyy...
+..o.yyy.o..
+.o...o...o.
+.....o.....""",
 	"sun": """
 ....y....
 .y..y..y.

@@ -238,7 +238,7 @@ func _crops(walker: Dictionary, one: Dictionary, zone: int, picks: bool, only_ro
 	var fields := Paddocks.lookup(state)
 	var zones := Zones.lookup(state)
 	var is_planting := walker.has("seeds")
-	var rained := Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state))
+	var rained := Water.has_rained_by(state, state.hour)
 	var part := part_at(Vector2i(walker.at.floor()))
 	var dry := []
 	var ripe := []

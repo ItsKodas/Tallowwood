@@ -55,7 +55,7 @@ func catch_rain(until: float) -> void:
 	var state := land.state
 	var had: Dictionary = state.rain if state.rain.day == state.day else {"day": state.day, "to": Weather.DAY_START, "part": state.rain.part}
 	var id := Water.tank_in(state)
-	var hours := Water.rain_hours(state.number, state.day, until, had.to, Weather.forced_in(state))
+	var hours := Water.rain_hours(state.number, state.day, until, had.to, Weather.forced_in(state), Seasons.began(state))
 	var now := {"day": state.day, "to": maxf(until, had.to), "part": had.part}
 	if id == 0 or hours.light + hours.heavy <= 0.0:
 		# Nothing anyone else needs to hear of.
@@ -167,7 +167,7 @@ func morning(ended: float, been_here: Array) -> void:
 	var state: Dictionary = land.state
 	var day: int = state.day
 	var number: int = state.number
-	var rained := Water.has_rained(number, day, ended, Weather.forced_in(state))
+	var rained := Water.has_rained_by(state, ended)
 
 	# The crops: watered, rained on, or left to wait.
 	var soils := {}
@@ -235,7 +235,7 @@ func pour_in(many: int) -> void:
 	var state := land.state
 	var id := Water.tank_in(state)
 	var soils := {}
-	var ran := _run_sprinklers(soils, Water.level(state) + many, state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)))
+	var ran := _run_sprinklers(soils, Water.level(state) + many, state.day, Water.has_rained_by(state, state.hour))
 	if soils.is_empty():
 		land.set_build(id, {"water": ran.level})
 	else:
