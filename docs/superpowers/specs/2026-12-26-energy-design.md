@@ -46,29 +46,31 @@ It's charged by each blow that does something, so a slow swing never costs more 
 | | Energy a second, with a full top |
 |---|---|
 | On your feet | 0.15 |
-| Sitting: a chair, a log, a stump, a bench at the mine's landings, or a seat in the cab | 0.80 |
-| Lying down in a swag or bed | 1.60 |
-| **After eating, for 4 minutes** | two and a half times any of those |
-| After a drink of water, for 1 minute | half as fast again |
+| Sitting on a chair, a log or a stump, on a bench at one of the mine's landings, or on a seat at the mine's mouth | 1.20 |
+| Lying down in a swag or on the ground | 1.20, the same as sitting |
+| Lying down in a bed | 1.60 |
+| **After a meal, for 4 minutes** | two and a half times any of those |
+| After a snack or a drink of water, for 1 minute | half as fast again |
 
 - **A lower top slows it down too:** with the top at 60, it all comes back at 60% of the speed. So a long day bites by the evening and not only at midnight.
 - Only the best boost counts, and new food starts the time again. Nothing stacks.
-- **Naps** count game minutes. Alone, the clock runs fast while you lie down, so a nap costs you part of the day. Only before 8 pm, as after that lying down is going to bed. A nap on bare ground is no better than sitting, and no nap brings the top back up.
+- **Naps** count game minutes. Alone, the clock runs fast while you lie down, so a nap costs you part of the day. Only before 8 pm, as after that lying down is going to bed. No nap brings the top back up. A swag's no better than a seat, or everyone would lie down beside the job and nobody would sit down to lunch.
 
 ### The top of the bar
 
-- It starts where your sleep left it: **bed 100, swag 90, ground 80, passed out 75.**
+- It starts where your sleep left it: **bed 100, swag 90, ground 80, passed out 75.** Anyone let off being sore today, or away overnight, starts at 100.
 - Being awake takes **2.5 an hour** off it, and 1 more for every 20 energy you use.
 - **From 10 pm it's 8 an hour.** It never goes under 20.
 - **Food puts it back up,** never past where you woke up:
 
-| | Top | Rests you faster for |
+| | Top | Rests you faster |
 |---|---|---|
-| Fruit, a raw vegetable you'd really eat, or a slice of bread | + 4 | 1 minute |
-| A meal, a pie or a pastry | + 15 | 4 minutes |
+| A drink of water, the first three each day | + 3 | half as fast again, for 1 minute |
+| A snack: fruit, a raw vegetable you'd really eat, or a loaf | + 4 | half as fast again, for 1 minute |
+| A meal, a pie or a pastry | + 15 | two and a half times as fast, for 4 minutes |
 
 - **Later on it does less:** half from 6 pm, and a tenth from 10 pm. The faster rest still works, so a midnight pie gets you through the job and doesn't replace bed.
-- **Water never lifts the top.** The critics showed it would be the best thing in the game and a chore every hour. It gives you the quick breather above, whenever you like.
+- **Only the first three drinks lift the top,** say morning, noon and afternoon. Once an hour made water the best thing in the game, and a chore. After that a drink's still a quick breather.
 - There's a list of what can be eaten. Nothing raw that shouldn't be, nothing rotten and nothing burnt.
 
 ### Being worn out
@@ -103,8 +105,8 @@ You're only as slow as the worst of groggy, worn out and the mine's dark. They n
 - **Hand someone their lunch.** It says whose it was: "Jo's salad sandwich". It doesn't teach Jo's trade, or two friends could feed each other to level 5.
 - **Eat together:** sitting to eat within a few steps of a friend who's eating too, it lasts 6 minutes, not 4. Alone, you get the full ordinary meal and miss nothing you need.
 - **Everyone can see it.** Someone worn out puffs and wipes their forehead, so a friend might bring them something.
-- **Joining midway:** your top is what a day awake to that hour would leave, never under 75, and your bar's full to it. Leaving and coming back gives you what you had.
-- **The bush provides.** On day 1 there's no food and the log seat isn't open yet, so a stump will do to sit on, and Dot could leave a couple of sandwiches with the keys.
+- **Joining midway:** your top is what a day awake to that hour would leave, never under 75, and your bar's full to it. Leaving and coming back the same day gives you what you had.
+- **The bush provides.** On day 1 there's no food and the log seat isn't open yet, so a stump will do to sit on, and the mine's mouth needs a seat from the start, as its landings' benches come later. Dot could leave a couple of sandwiches with the keys.
 
 ## What it looks like
 
@@ -112,20 +114,20 @@ The bar sits over the hotbar and **only shows when it's under half, you've just 
 
 ## The numbers, tried out
 
-A calculation of one day from 6 am to 10 pm, after a night in a bed. "Slower" is how much of your working speed you lose over the whole day. "Sitting" is how long you sit in all, if you sit down each time you're worn out.
+A calculation of one day from 6 am to 10 pm, after a night in a bed. It's how much of a 16 minute day you lose: by working and walking slower if you ignore it, or by sitting each time you're worn out. It leaves out walking to a seat, drinks, and the groggy start.
 
 | What you do all day | Ignore it | Sit when you're worn out | Two meals, and sit |
 |---|---|---|---|
-| Chop trees | 20% slower | 4.0 minutes sitting | 2.2 minutes |
-| Dig in the mine | 22% slower | 5.0 minutes | 2.6 minutes |
-| Build | 14% slower | 2.3 minutes | 50 seconds |
-| A bit of everything | 2% slower | 50 seconds | nothing |
-| Farm, cook, serve | nothing lost | | |
+| Chop trees | 3.2 minutes | 2.9 minutes | 1.6 minutes |
+| Dig in the mine | 3.6 | 3.8 | 2.4 |
+| Build | 2.2 | 1.8 | 30 seconds |
+| A bit of everything | 20 seconds | 35 seconds | nothing |
+| Farm, cook, serve | nothing | | |
 
-- **Ignoring it is all right.** The worst it does is about a fifth slower, for someone who digs all day without stopping. That costs a digger 3.1 minutes, so sitting without food (5.0) is worse than pushing on, and lunch (2.6) is what makes a break pay.
-- **Lunch halves the sitting.** That's the "much faster" you asked for.
-- **The day tells.** Doing a bit of everything without eating, you're first worn out at about 6 pm. With two meals you never are, even up till 3 am with a late snack.
-- **A bad night matters, and doesn't ruin the next day.** After passing out, a bit of everything is 12% slower if you ignore it, and 40 seconds of sitting with two meals.
+- **Ignoring it is all right.** The worst it does is work about a fifth slower, for someone who digs all day without stopping.
+- **Without food, sitting and pushing on come out about even,** so it's your choice and never a mistake. **Lunch is what makes a break pay.** That's the "much faster" you asked for.
+- **The day tells.** Doing a bit of everything without eating, you're first worn out at about 6 pm. With two meals you never are, even up till 3 am with a late meal.
+- **A bad night matters, and doesn't ruin the next day.** After passing out, a bit of everything loses 2 minutes if you ignore it, and 30 seconds with two meals.
 - **The top at 8 pm** is 55 to 60 without food and 83 to 89 with two meals. At midnight it's about 36, or 68.
 - Two meals are worth about $16 at the till, a person a day. That has to be checked against a small stop's takings before it's built.
 
@@ -140,15 +142,15 @@ A calculation of one day from 6 am to 10 pm, after a night in a bed. "Slower" is
 |---|---|
 | It's a chore bar | It hides, light work is free, it only slows you, and a bit of everything hardly notices it |
 | Solo players get it worst, with no cook | Fruit, bread, a stump and a nap that skips the clock. Nothing needs a kitchen |
-| Everyone sits about | From empty it's under two minutes, and 45 seconds once you've eaten |
-| Heavy jobs become the ones nobody wants | A digger who eats and sits loses 2.6 minutes a day. They also come home with the copper |
+| Everyone sits about | From empty it's about 75 seconds, and 30 once you've eaten |
+| Heavy jobs become the ones nobody wants | A digger who eats and sits loses 2.4 minutes a day. They also come home with the copper |
 | Food for the crew empties the shop | What's eaten gets its own line on the money page. Nothing stops a friend eating the stock, as nothing stops them taking it now |
 | Someone hates it | A setting for the whole save: **Getting tired: on or off.** Off keeps today's rules |
 
 ## How it's built
 
-1. **1a: the whole loop.** Energy, sitting, naps, water, eating off the hotbar, groggy mornings, the bar and the switch.
-2. **1b, before it's released:** eating a plate at a table, and the money page's "eaten" line.
+1. **1a: the loop.** Energy, sitting, water, eating off the hotbar, the bar and the switch.
+2. **1b, before it's released:** groggy mornings, naps, eating a plate at a table, and the money page's "eaten" line.
 3. **2: together.** Eating with a friend, whose lunch it was, puffing and wiping their forehead. If everyone just eats the same thing all day, the second one that day could do half.
 4. **3: coffee,** with The Café.
 
@@ -168,12 +170,14 @@ Two critics who hadn't seen it before read the first version against the code. B
 |---|---|
 | The falling top hardly mattered before 10 pm | Worn out starts at 40, not 25, and a lower top slows your rest |
 | Food wasn't "much faster", as asked | It's two and a half times as fast. It was a small amount added on |
-| You couldn't sit at the mine or in the cab, where you need it most | You can, and you can eat anywhere |
+| You couldn't sit at the mine, where you need it most | There's a seat at its mouth and on the landings, and you can eat anywhere |
 | A nap alone sped up the clock and filled the bar almost free. After 8 pm it ended the day | Naps count game minutes, and only before 8 pm |
-| A drink every hour was the best top-up and a chore | Water is only a quick breather |
+| A drink every hour was the best top-up and a chore | Only three a day lift the top |
 | A loaf did as much as a meal, for less | Bread is a snack |
 | Whoever joined late or passed out started too far behind | Nobody starts under 75 |
 | "Keep this back" can't protect food from friends | That promise is gone. The money page shows what's eaten |
 | Step 1 was too much in one go | Split in two |
 
-**Still open:** the two critics worked from the first version, so these changes haven't been played by anyone. Whether two meals a day is too dear for a new stop needs checking with real takings.
+A third critic checked those changes and the sums. Because of them, sitting is half as fast again as it was, so lunch pays for a chopper too; a swag's no better than a seat; a snack rests you less than a meal; and everyone's morning top is settled.
+
+**Still open:** nobody has played any of this, and the last changes were only checked by running the sums again. Whether two meals a day is too dear for a new stop needs checking with real takings.
