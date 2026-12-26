@@ -36,7 +36,7 @@
 |---|---|
 | **A sink and a bottle everyone starts with** (picked) | The sink's a nice thing to have in a kitchen, and nobody has to build it before their first drink |
 | A sink only | You'd have to walk back to it from the paddock, and there'd be nothing in the mine or town |
-| A bottle you have to make first | Glass comes later than the first day's work, so new players would lose the drink they have now |
+| A bottle you have to make first | Glass has to be ordered in at $8 a pane, so new players would lose the drink they have now |
 
 ## To watch in playtests
 
