@@ -93,6 +93,9 @@ static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary
 
 # The zone some storage is in, or would join once it's up or moved there.
 static func _zone(state: Dictionary, build: Dictionary, id: int) -> int:
+	# Goods on the ground are in no zone, wherever they lie.
+	if Things.is_loose(build.what):
+		return 0
 	var own := Zones.zone_at(state, Zones.cell_of(state, build))
 	return own if own != 0 or _is_up(state, build, id) else Zones.joins(state, build, id)
 

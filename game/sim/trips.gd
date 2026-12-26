@@ -230,7 +230,8 @@ func put_away_now(walker: Dictionary) -> void:
 		var kind := _kind_of(trip, item) if not trip.is_empty() else ""
 		var keep := _keep_of(loads, item)
 		var like: Dictionary = likes[item]
-		for id in _put_away_into(state, zone, kind, item, walker.at, like).filter(func(id): return Stocking.is_kept(keep, id)):
+		var into := _put_away_into(state, zone, kind, item, walker.at, like).filter(func(id): return Stocking.is_kept(keep, id))
+		for id in _tidied_to(state, trip, loads, item, like) + into:
 			var build: Dictionary = state.builds[id]
 			var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 			var want := mini(left[item], _room(state, id, item, like))
@@ -257,6 +258,20 @@ func put_away_now(walker: Dictionary) -> void:
 			else:
 				home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, like)}})
 			like = Bag.past(like, spot.many)
+
+
+# For goods picked up tidying: where they were going, then where they came from, if that still wants them, with room.
+func _tidied_to(state: Dictionary, trip: Dictionary, loads: Array, item: String, like: Dictionary) -> Array:
+	var ids := []
+	for drop: Dictionary in trip.get("drops", []):
+		if drop.item == item and drop.kind == "tidy" and state.builds.has(drop.id) and _is_for(state, trip.zone, "tidy", drop.id, state.builds[drop.id], item):
+			ids.append(drop.id)
+	if ids.is_empty():
+		return []
+	for load: Dictionary in loads:
+		if load.item == item and state.builds.has(load.from) and not Things.is_loose(state.builds[load.from].what) and Storing.wants(state.builds[load.from], item):
+			ids.append(load.from)
+	return ids.filter(func(id: int) -> bool: return state.builds[id].has("slots") and Homestead.carried_by(state, id) == "" and _room(state, id, item, like) > 0)
 
 
 # Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
