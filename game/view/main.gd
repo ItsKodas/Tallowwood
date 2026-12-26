@@ -1396,7 +1396,7 @@ func _with_food(line: Array, seconds: float) -> Array:
 		return line + [Keys.part("eat"), {"words": FILL_BOTTLE}]
 	# From the bottle only while it's in my hand, or I'm having a rest or getting worn, or it'd be there all day.
 	var one := Energy.of(Session.state, Session.me)
-	var wants: bool = folks.held == Things.BOTTLE or one.boost <= 1.0 and (folks.is_seated() or one.now < EnergyBar.SHOWS_UNDER)
+	var wants: bool = folks.held == Things.BOTTLE or one.boost <= 1.0 and (folks.is_seated() or one.now < EnergyBar.HUNGRY_UNDER)
 	return line + [Keys.part("eat"), {"words": SIPS % [Energy.DRINK, sips]}] if sips > 0 and wants else line
 
 
