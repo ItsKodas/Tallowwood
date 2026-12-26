@@ -51,7 +51,7 @@ const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "stockpile": {},
-	"gravel_path": {}, "sign": {}, "honesty_box": {}, "garden_tap": {}, "swag": {},
+	"gravel_path": {}, "sign": {}, "honesty_box": {}, "garden_tap": {}, "sink": {}, "swag": {},
 	"stump": {}, "campfire": {}, "candle": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
 	"bell": {"node": "shop_1", "guide": "kitchen"},

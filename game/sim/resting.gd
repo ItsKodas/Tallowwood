@@ -116,17 +116,14 @@ func eat(name: String, slot: int, item: String) -> String:
 	return ""
 
 
-# Someone's asked for a drink, at the tank or a tap that's joined to it. There's always enough for one, and it comes out of the tank when there is.
+# Someone's asked for a drink, at a tap or a sink that's joined to the tank, or with an id of 0 out of their water bottle.
 func drink(name: String, id: int) -> String:
 	var home := _home()
 	if not Energy.is_on(home.state):
 		return Energy.OFF
-	var why := home.watering.why_not_drink(name, id)
+	var why := home.watering.draw_drink(name, id)
 	if why != "":
 		return why
-	var level := Water.level(home.state)
-	if level > 0:
-		home.set_build(Water.tank_in(home.state), {"water": level - 1})
 	_feed(name, "drink")
 	home.change({"do": "drank", "by": name, "id": id, "at": home.spot_of(name)})
 	return ""

@@ -11,6 +11,9 @@ extends RefCounted
 
 const CAN_EMPTY := "The can's empty. Fill it at the tank, a tap or a pond."
 const CAN_FULL := "The can's full."
+const NO_BOTTLE := "You haven't got a water bottle. Make one at a workbench."
+const BOTTLE_EMPTY := "Your water bottle's empty. Fill it at the tank, or at a tap or a sink."
+const BOTTLE_FULL := "Your water bottle's full."
 const NOTHING_TO_WATER := "Nothing there needs water."
 const NOT_FROM_TANK := "Only what came out of the tank can go back in."
 const NO_TANK := "There's no tank to join it to."
@@ -269,6 +272,8 @@ static func fill_in(person: Dictionary) -> void:
 	person.water = clampi(water, 0, Water.can_holds(person)) if water is int else 0
 	var pond: Variant = person.get("pond")
 	person.pond = clampi(pond, 0, person.water) if pond is int else 0
+	var sips: Variant = person.get("sips")
+	person.sips = clampi(sips, 0, Water.BOTTLE_HOLDS) if sips is int else 0
 
 
 # What's in someone's can once they've put some on the garden. Pond water goes first, so as much tank water as can be is kept
@@ -289,14 +294,14 @@ static func spilt(person: Dictionary) -> Dictionary:
 	return person if over <= 0 else person.merged(after_watering(person, over), true)
 
 
-# The can in their hand, from the tank, a tap joined to it, or a pond. It always fills: once the tank's dry, the rest only counts as a
+# The can in their hand, from the tank, a tap or a sink joined to it, or a pond. It always fills: once the tank's dry, the rest only counts as a
 # pond's does, so nobody can fill the tank from nothing. Filling and pouring both send poured, which is only news, so anyone near hears the water.
 func fill(name: String, id: int, slot: int) -> String:
 	var land := _home()
 	var state := land.state
 	if not _is_can(name, slot):
 		return Homestead.NONSENSE
-	var why := _why_not_use(name, id, [Water.TANK, Pipes.TAP, "pond"])
+	var why := _why_not_use(name, id, [Water.TANK, "pond"] + Pipes.TAPS)
 	if why != "":
 		return why
 	if not Water.fills_cans(state, id):
@@ -315,9 +320,57 @@ func fill(name: String, id: int, slot: int) -> String:
 	return ""
 
 
-# Why someone can't have a drink here, or "": the tank, or a tap that's joined to it.
+# The water bottle they have on them, wherever it is, from the tank or a tap or a sink joined to it. That always fills too.
+func fill_bottle(name: String, id: int) -> String:
+	var land := _home()
+	var state := land.state
+	var why := _why_not_use(name, id, [Water.TANK] + Pipes.TAPS)
+	if why != "":
+		return why
+	if not Water.fills_bottles(state, id):
+		return Pipes.NOT_JOINED
+	var person: Dictionary = state.people[name]
+	if not Water.has_bottle(person):
+		return NO_BOTTLE
+	var gets := Water.BOTTLE_HOLDS - Water.sips(person)
+	if gets <= 0:
+		return BOTTLE_FULL
+	_take(gets)
+	land.set_person(name, {"sips": Water.BOTTLE_HOLDS})
+	land.change({"do": "poured", "by": name, "id": id})
+	return ""
+
+
+# This much out of the tank, or what it has.
+func _take(many: int) -> void:
+	var land := _home()
+	var level := Water.level(land.state)
+	if level > 0:
+		land.set_build(Water.tank_in(land.state), {"water": maxi(level - many, 0)})
+
+
+# Has one drink out of somewhere, giving why not, or "": a tap or a sink that's joined to the tank, or with no id the bottle on them.
+func draw_drink(name: String, id: int) -> String:
+	var land := _home()
+	var person: Dictionary = land.state.people[name]
+	if id == 0:
+		if not Water.has_bottle(person):
+			return NO_BOTTLE
+		if Water.sips(person) <= 0:
+			return BOTTLE_EMPTY
+		land.set_person(name, {"sips": Water.sips(person) - 1})
+		return ""
+	var why := why_not_drink(name, id)
+	if why == "":
+		_take(1)
+	return why
+
+
+# Why someone can't have a drink here, or "": a tap or a sink that's joined to the tank.
 func why_not_drink(name: String, id: int) -> String:
-	var why := _why_not_use(name, id, [Water.TANK, Pipes.TAP])
+	if Homestead.where_of(_home().state, name) != Town.STOP:
+		return Homestead.NONSENSE
+	var why := _why_not_use(name, id, Pipes.TAPS)
 	return why if why != "" else "" if Water.fills_cans(_home().state, id) else Pipes.NOT_JOINED
 
 

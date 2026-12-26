@@ -21,6 +21,8 @@ const HOE := "hoe"
 # Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
 const WATERING_CAN := "watering_can"
 const COPPER_CAN := "copper_can"
+# Its water's kept with whoever has it too, as sips. See Water.BOTTLE_HOLDS.
+const BOTTLE := "water_bottle"
 # Either does for watering. Water.can_holds says how much each carries.
 const CANS := [WATERING_CAN, COPPER_CAN]
 # What scrap, the furnace and the mine give. None has a price or is a good, so drivers, the road sign, the phone and the town never
@@ -57,6 +59,7 @@ const _ITEMS := {
 	"bricks": {"name": "Bricks", "tags": ["Stone", "Building"]},
 	"glass": {"name": "Glass", "one": "pane of glass", "tags": ["Building"]},
 	"flashlight": {"name": "Flashlight", "stack": 1, "tags": ["Gear"]},
+	"water_bottle": {"name": "Water bottle", "many": "water bottles", "stack": 1, "tags": ["Gear"]},
 	"wireless": {"name": "Radio", "stack": 1, "tags": ["Gear"]},
 	"bell": {"name": "Service bell", "stack": 1, "tags": ["Gear"]},
 	"hoe": {"name": "Hoe", "many": "hoes", "tags": ["Farming", "Gear"]},
@@ -224,7 +227,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"find_tin_truck", "find_typewriter", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle",
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
-static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
+static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight", BOTTLE] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
 	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
@@ -259,6 +262,7 @@ const RECIPES := {
 	"hoe": {"takes": {"copper_bars": 1, "wood": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"watering_can": {"takes": {"copper_sheets": 1, "sticks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
+	"water_bottle": {"takes": {"glass": 1, "sticks": 1}, "gives": 1, "seconds": 3.0},
 	"copper_sheets": {"takes": {"copper_bars": 1}, "gives": 2, "seconds": 2.0},
 	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"mine_lantern": {"takes": {"wood": 1, "glass": 1}, "gives": 1, "seconds": 2.0, "by_hand": true},
@@ -361,6 +365,8 @@ const BUILDS := {
 		"about": "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift."},
 	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "bricks": 4, "glass": 3}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox",
 		"about": "Keeps hot chips and wings hot for about 10 hours. A fryer beside it tips its batch straight in."},
+	"sink": {"name": "Sink", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 4, "stone": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.7),
+		"about": "Have a drink, or fill a water bottle or a watering can, once pipes join it to the tank."},
 	"bin": {"name": "Wheelie bin", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
 		"about": "Throw anything out. You can take it back till the end of the day, when it's emptied."},
 	"counter": {"name": "Counter", "in": "Kitchen", "tab": "Shopfront", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
@@ -500,7 +506,7 @@ const BUILDS := {
 	"tank": {"name": "Water tank", "in": "Garden", "cost": {}, "hits": 0, "size": Vector2i(2, 2), "stays": true,
 		"about": "Holds water for the whole stop. Join roofs to it with pipes, and the rain fills it. It can be moved, but not taken down."},
 	"garden_tap": {"name": "Garden tap", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.4),
-		"about": "Fills a watering can, once pipes join it to the tank."},
+		"about": "Fills a watering can or a water bottle, or have a drink, once pipes join it to the tank."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, once pipes join it to the tank."},
 	"wide_sprinkler": {"name": "Wide sprinkler", "in": "Garden", "tab": "Garden", "cost": {"copper_bars": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
@@ -734,7 +740,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "forge", "mailbox", "garden_tap"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "forge", "mailbox", "garden_tap", "sink"]
 
 
 static func has_front(what: String) -> bool:

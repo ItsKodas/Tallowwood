@@ -106,6 +106,8 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 			return ["Hang it in the mine's tunnels.", "Lights %d tiles around it, and never goes out." % int(Lanterns.REACH), "Stand by it to clear your head after too long in the dark."]
 		Things.HOE:
 			return ["Turns clear ground into soil for seeds."]
+		Things.BOTTLE:
+			return ["Holds %d drinks." % Water.BOTTLE_HOLDS, "Fill it at the tank, or at a tap or a sink.", "Drink from it anywhere, even in your backpack."]
 		"flashlight":
 			return ["Goes in your Off hand and lights up the dark.", "Finds the crack in a lump of ore, too."]
 		"wheat":

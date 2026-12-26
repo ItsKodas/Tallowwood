@@ -13,6 +13,8 @@ const CORRUGATED := "corrugated_tank"
 # Enough for all of Dot's seeds, and a copper one holds twice as much.
 const CAN_HOLDS := 12
 const COPPER_CAN_HOLDS := 24
+# How many drinks a water bottle holds: as many as lift anyone's top in a day (Energy.DRINKS).
+const BOTTLE_HOLDS := Energy.DRINKS
 # The sizes a tank comes in, smallest first, as its size field, from 0. All take up the same tiles, so a bigger one always fits. One
 # with money and cost can be put in where the size before it stands, once opens (see Unlocks) is open.
 const TANKS := [
@@ -106,10 +108,29 @@ static func level(state: Dictionary) -> int:
 	return state.builds[id].get("water", 0) if id != 0 else 0
 
 
-# Whether a can can be filled at this: the tank or a pond, always, and a tap that's joined up. None of them ever runs out for a can.
+# Whether a can can be filled at this: the tank or a pond, always, and a tap or a sink that's joined up. None of them ever runs out for a can.
 static func fills_cans(state: Dictionary, id: int) -> bool:
 	var build: Dictionary = state.builds[id]
-	return build.get("left", 0) <= 0 and (build.what in [TANK, "pond"] or build.what == Pipes.TAP and Pipes.is_joined(state, id))
+	return build.get("left", 0) <= 0 and (build.what in [TANK, "pond"] or build.what in Pipes.TAPS and Pipes.is_joined(state, id))
+
+
+# Whether staff fill theirs at it. A sink's for whoever's in the kitchen.
+static func fills_farmhands(state: Dictionary, id: int) -> bool:
+	return state.builds[id].what != Pipes.SINK and fills_cans(state, id)
+
+
+# Whether a water bottle can be filled at this: anywhere a can can, but for a pond.
+static func fills_bottles(state: Dictionary, id: int) -> bool:
+	return state.builds[id].what != "pond" and fills_cans(state, id)
+
+
+# How many drinks someone's bottle has in it, or 0 with no bottle on them.
+static func sips(person: Dictionary) -> int:
+	return person.get("sips", 0) if has_bottle(person) else 0
+
+
+static func has_bottle(person: Dictionary) -> bool:
+	return Bag.count(person.get("bar", []) + person.get("pack", []), Things.BOTTLE) > 0
 
 
 # How much water someone can carry: more with a copper can anywhere on them, whichever can they pour from.
@@ -200,7 +221,7 @@ static func is_covered(state: Dictionary, cells: Array) -> bool:
 	return cells.any(func(cell): return roofs.has(cell))
 
 
-# Why a sprinkler or a tap isn't working, or "" if it is. A tap always gives water once it's joined.
+# Why a sprinkler, a tap or a sink isn't working, or "" if it is. The last two always give water once they're joined.
 static func why_idle(state: Dictionary, id: int) -> String:
 	if not Pipes.is_joined(state, id):
 		return Pipes.NOT_JOINED
