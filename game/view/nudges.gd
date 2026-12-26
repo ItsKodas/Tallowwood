@@ -1,7 +1,7 @@
 class_name Nudges
 extends RefCounted
 
-# What my perks tell me (Perks): that a dish is running low, that my basket wants me, and that food I made goes off tonight. Worked out on my own PC from what every PC has,
+# What my perks tell me (Perks): that a dish is running low, that my basket wants me or my tray's ready, and that food I made goes off tonight. Worked out on my own PC from what every PC has,
 # and only with the perk. Main says what these give.
 
 # A dish is told at this many plates or fewer, once, and not again till there've been more and this long's gone by.
@@ -15,6 +15,7 @@ const NONE := "Out of %s%s."
 const AT := " at %s"
 const SHAKE := "Your %s want a shake"
 const LIFT := "Your %s are ready to lift"
+const BAKED := "Your %s %s ready to come out"
 # When I'm told what goes off tonight, before the busiest of the road, or as soon as I'm at the stop after it.
 const GOES_OFF_AT := 16.0
 const GOES_OFF := "%s you made will go off tonight if %s not used up."
@@ -29,7 +30,7 @@ var _plates := {}
 var _day := -1
 # The day I was last told what goes off that night.
 var _told_off := -1
-# The cook clock when baskets were last looked at, kept steady as the fryer's look is, or -1 before the first.
+# The cook clock when baskets and trays were last looked at, kept steady as the fryer's look is, or -1 before the first.
 var _looked_at := -1.0
 # Whether there was a perk to pick, when last looked.
 var _had_pick := true
@@ -49,7 +50,7 @@ func clock() -> float:
 
 
 # What to tell me now, a line each. Away from the stop nothing is, but a dish that's run low by the time I'm back still will be.
-func step(delta: float, is_here: bool, fryers: Array) -> Array:
+func step(delta: float, is_here: bool, fryers: Array, ovens: Array) -> Array:
 	var state := Session.state
 	var me := Whose.id_of(state, Session.me)
 	var out := []
@@ -58,6 +59,12 @@ func step(delta: float, is_here: bool, fryers: Array) -> Array:
 	if is_here and _looked_at >= 0.0 and now - _looked_at <= TOO_LATE and Perks.has(state, me, Trades.COOK, Perks.EAR):
 		for one in Frying.crossed(state, fryers, Session.me, _looked_at, now):
 			out.append((SHAKE if one[1] == "shake" else LIFT) % Frying.FOODS[state.builds[one[0]].basket.food].said)
+	if is_here and _looked_at >= 0.0 and now - _looked_at <= TOO_LATE and Perks.has(state, me, Trades.BAKER, Perks.NOSE):
+		for one in Baking.crossed(state, ovens, _looked_at, now):
+			var tray: Dictionary = state.builds[one[0]].tray
+			if one[1] == Baking.DONE and tray.get("in_by", "") == Session.me:
+				var item := Baking.comes_out(tray, now)
+				out.append(BAKED % [Things.some(item, tray.count), "is" if tray.count == 1 else "are"])
 	_looked_at = now
 	_until_count -= delta
 	if _until_count > 0.0:
@@ -81,8 +88,9 @@ func step(delta: float, is_here: bool, fryers: Array) -> Array:
 # What a level I've just got to has given me to pick, or "".
 func went_up(level: int) -> String:
 	var words := Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me))
+	var is_new := level in Perks.PICKS_AT or not _had_pick
 	_had_pick = words != ""
-	return words if level in Perks.PICKS_AT else ""
+	return words if is_new else ""
 
 
 # What Research opening something has given me to pick, or "": a pick that was waiting for it.

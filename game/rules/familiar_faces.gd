@@ -95,23 +95,34 @@ static func has_one(state: Dictionary, player: String) -> bool:
 	return state.get("faces", {}).values().any(func(face): return not is_lost(state, face) and player in best(state, face))
 
 
-# The number of everyone who's had something this player made or grew and still comes, whoever's due soonest first.
-static func theirs(state: Dictionary, player: String) -> Array:
+# The number of everyone who's had something this player made in this trade, or that's nobody's trade, and still comes, whoever's due soonest first.
+static func theirs(state: Dictionary, player: String, trade: String) -> Array:
 	var faces: Dictionary = state.get("faces", {})
-	var ids := faces.keys().filter(func(id): return knows(faces[id], player).made > 0 and not is_lost(state, faces[id]))
+	var ids := faces.keys().filter(func(id): return ate_of(faces[id], player, trade) and not is_lost(state, faces[id]))
 	ids.sort_custom(func(a, b): return faces[a].due < faces[b].due or faces[a].due == faces[b].due and a < b)
 	return ids
 
 
-# What they've had of a player's, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go together.
-# A save from before that was kept only knows how many times.
-static func ate_words(face: Dictionary, player: String) -> String:
+# Whether they've had something of a player's that goes with this trade: not only what's another trade's. A save from before what they had
+# was kept only knows how many times, so it goes with any.
+static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
+	var known := knows(face, player)
+	return known.made > 0 and (known.get("ate", {}).is_empty() or known.ate.keys().any(_goes_with.bind(trade)))
+
+
+static func _goes_with(item: String, trade: String) -> bool:
+	return Trades.of_item(item) in [trade, ""]
+
+
+# What they've had of a player's in a trade, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go
+# together.
+static func ate_words(face: Dictionary, player: String, trade: String) -> String:
 	var known := knows(face, player)
 	var ate: Dictionary = known.get("ate", {})
 	if ate.is_empty():
 		return "Had yours once" if known.made == 1 else "Had yours %d times" % known.made
 	var times := {}
-	for item: String in ate:
+	for item: String in ate.keys().filter(_goes_with.bind(trade)):
 		var called: String = Promotion.one_words(item) if Pastries.is_baked(item) else Things.some(item, 1).trim_prefix("1 ")
 		times[called] = times.get(called, 0) + ate[item]
 	var items := times.keys()

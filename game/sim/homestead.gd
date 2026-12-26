@@ -229,7 +229,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "pipes": {},
-		"promotes": [], "promoted_by": {}, "board_meals": true,
+		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {},
 	}
 	if shack:
 		Shack.put_up(fresh)
@@ -835,6 +835,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("faces", {})[change.id] = change.face
 		"trade":
 			to.get_or_add("trades", {}).get_or_add(change.player, {})[change.trade] = change.learnt
+		"further":
+			to.get_or_add("further", {})[change.player] = change.trades
+			to.get_or_add("trades", {}).get_or_add(change.player, {}).merge(change.learnt, true)
+			if change.get("swapped", false):
+				to.get_or_add("swapped", {})[change.player] = true
 		"perks":
 			to.get_or_add("perks", {}).get_or_add(change.player, {})[change.trade] = change.perks
 		"last_on":
@@ -1306,6 +1311,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 	# What they've got better at is theirs to pick from the same way.
 	if action == "perk":
 		return learning.pick(name, args.trade, args.perk) if _are(args, {"trade": TYPE_STRING, "perk": TYPE_STRING}) else NONSENSE
+	if action in ["further", "first_trade"]:
+		if not _are(args, {"trade": TYPE_STRING}):
+			return NONSENSE
+		return learning.further(name, args.trade) if action == "further" else learning.first(name, args.trade)
 	if action == "signature":
 		return learning.sign(name, args.trade, args.dish) if _are(args, {"trade": TYPE_STRING, "dish": TYPE_STRING}) else NONSENSE
 	# While someone's being found, that's all there is.
@@ -1526,6 +1535,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
 			return ovens.shape(name, args.id, args.shape, args.fillings, args.dough) if _are(args, {"id": TYPE_INT, "shape": TYPE_STRING, "fillings": TYPE_ARRAY, "dough": TYPE_STRING}) else NONSENSE
+		"same_again":
+			return ovens.shape(name, args.id, args.shape, args.fillings, args.dough, true) if _are(args, {"id": TYPE_INT, "shape": TYPE_STRING, "fillings": TYPE_ARRAY, "dough": TYPE_STRING}) else NONSENSE
 		"fry":
 			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":
@@ -3586,9 +3597,10 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took, who)
 	if got == 0:
 		return 0
-	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
+	var tip := learning.tip_for(who, item, took)
+	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP + tip
 	change({"do": "money", "money": state.money + paid})
-	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by}.merged({"extra": true} if is_extra else {}))
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by}.merged({"extra": true} if is_extra else {}).merged({"tip": tip} if tip > 0 else {}))
 	_count_sale(item, got, paid)
 	thanks.sold(who, item, took, [by])
 	return got
@@ -3606,7 +3618,7 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 	if got == 0:
 		return 0
 	# A tip for what's made here goes in the box too, as honestly as the rest.
-	var paid := floori((got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP) * share)
+	var paid := floori((got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP + learning.tip_for(who, item, took)) * share)
 	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)

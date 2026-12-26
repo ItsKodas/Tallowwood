@@ -25,7 +25,12 @@ var perks := {}:
 		if perks != value:
 			perks = value
 			queue_redraw()
-var trade := ""
+var trade := "":
+	set(value):
+		if trade != value:
+			trade = value
+			_lay_out()
+			queue_redraw()
 var picked_perk := "":
 	set(value):
 		if picked_perk != value:
