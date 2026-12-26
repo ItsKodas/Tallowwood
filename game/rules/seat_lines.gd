@@ -64,7 +64,7 @@ const PRAISE_BY := {
 const FINDS := ["Who found {the}?", "Haven't seen {a} like that since I was a kid.", "Where'd you dig up {the}?", "You don't see one of those every day."]
 const FINDS_BY := ["{by} found {the}? Good eye.", "Did {by} find {the}? Ripper."]
 
-# Anything they might say as they go, once what there is to say about a seat has all been said lately.
+# Anything they might say as they go, mixed in once what there is to say about a seat has all been said lately.
 const ANY := {
 	"": ["That's better. I can feel my legs again.", "Right. Up we get.", "I could've stayed there all day.", "Good sit, that.", "That's the best five minutes I've had all week.", "Oof. I've set like concrete.", "Somebody else have a turn. It's a good one.",
 		"I've left it nice and warm for you.", "I nearly nodded off.", "Well, I'm a new person.", "I solved three problems just then. Forgotten two.", "I needed that more than I knew.", "My foot's gone to sleep. Give me a sec.", "That's the ticket.",

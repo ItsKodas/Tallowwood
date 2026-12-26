@@ -73,10 +73,12 @@ var note := ""
 var pointer := Vector2.ZERO
 
 var _main: Main
+# How much of the way a bubble moves each frame towards where there's room for it.
+const SLIDES := 0.2
 # {text, icon, at, left, up}
 var _floating: Array[Dictionary] = []
 var _time := 0.0
-# What visitors are saying: {id: {words, left}}.
+# What visitors are saying: {id: {words, left, lift}}. lift is how far it's been moved up.
 var _sayings := {}
 # Where each order pinned at a counter was last drawn.
 var _tickets: Array[Rect2] = []
@@ -216,7 +218,10 @@ func _draw() -> void:
 		var tip := _main.screen.on_screen(head)
 		var room := Brush.note_size(_sayings[id].words, SAYS_WIDTH)
 		var bubble := Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room)
-		bubble = clear_of(bubble, kept, brush.each * 4.0)
+		# It slides to where it goes, so nothing jumps as they walk past, and never off the top.
+		var lift := bubble.position.y - maxf(clear_of(bubble, kept, brush.each * 4.0).position.y, minf(bubble.position.y, 0.0))
+		_sayings[id].lift = lerpf(_sayings[id].get("lift", lift), lift, SLIDES)
+		bubble.position.y = roundf(bubble.position.y - _sayings[id].lift)
 		kept.append(bubble)
 		brush.speech(_sayings[id].words, bubble, tip.x)
 		_drawn.append(bubble.grow_side(SIDE_BOTTOM, brush.each * 3.0))

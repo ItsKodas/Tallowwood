@@ -22,13 +22,10 @@ const FREE := "No charge for this one."
 const ON_US := "Second time today, so this one's on us."
 
 
-# are is what's true where they came round (TrueNow.facts), and which counts up each time: it's that one, or the next that's true.
-static func call_out(which: int, paid: int, is_again: bool, are: Dictionary) -> Array:
+# which is the one of CallOuts.LINES the host picked.
+static func call_out(which: int, paid: int, is_again: bool) -> Array:
 	var bill := PAID % paid if paid > 0 else ON_US if is_again else FREE
-	var many := CallOuts.LINES.size()
-	while not TrueNow.fits(CallOuts.LINES[which % many].when, are):
-		which += 1
-	return CallOuts.LINES[which % many].lines.map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
+	return CallOuts.LINES[which].lines.map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
 
 
 # One for each on the wheel. I start it, looking like that.

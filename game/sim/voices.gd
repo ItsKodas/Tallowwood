@@ -1,8 +1,9 @@
 class_name Voices
 extends RefCounted
 
-# Who says what, on the host. Every line anyone says over their head is picked here (one_of): one that's true right now (TrueNow)
-# and that nobody's said lately (Said). It's also where people talk without being asked: a customer passing by, staff at their
+# Who says what, on the host. What anyone says over their head is picked here (one_of): one that's true right now (TrueNow)
+# and that nobody's said lately (Said). Only the farmer's errand and what people let on about the mine and scrap aren't: those keep
+# their own time (Farmer, Passerby). It's also where people talk without being asked: a customer passing by, staff at their
 # work, two people waiting beside each other, and the townsfolk. Only ever near one of us who's up to hear it.
 
 # Real seconds between customers' comments, staff's, chats between two people, and what's said in town, from and to.
@@ -18,6 +19,8 @@ const HEARS_IN_TOWN := 5.5
 const TOGETHER := 3.2
 # Nobody speaks again this soon after their last words, so there's time to read them.
 const BREATH := 7.0
+# Two chatting who get this far apart have stopped.
+const APART := 5.0
 # How long each line of a chat between two people is up before the next.
 const REPLIES_AFTER := 4.2
 const QUIET := 2
@@ -77,7 +80,7 @@ func say(who: Variant, words: String) -> void:
 # What's true for a customer, later game hours from now.
 func facts_of(shopper: Dictionary, later := 0.0) -> Dictionary:
 	var home := _home()
-	return TrueNow.facts(home.state, shopper.at, how_busy() + [home.traffic.kind_of(shopper), home.traffic.car_kind(shopper), _doing(shopper), "back" if _has_been(shopper.id) else "first"] \
+	return TrueNow.facts(home.state, shopper.at, how_busy() + [home.traffic.kind_of(shopper), home.traffic.car_kind(shopper), _doing(shopper), "back" if _has_been(shopper) else "first"] \
 		+ _more_about(shopper), Town.STOP, later)
 
 
@@ -90,9 +93,12 @@ func _more_about(shopper: Dictionary) -> Array:
 	return out
 
 
-func _has_been(id: int) -> bool:
-	var state := _home().state
-	return not FamiliarFaces.of(state, id).is_empty() or state.get("known", {}).has(id) or state.get("regulars", {}).has(id)
+# Settled the first time it's asked, as whoever we get to know today is still new here till they've gone.
+func _has_been(shopper: Dictionary) -> bool:
+	if not shopper.has("has_been"):
+		var state := _home().state
+		shopper.has_been = not FamiliarFaces.of(state, shopper.id).is_empty() or state.get("known", {}).has(shopper.id) or state.get("regulars", {}).has(shopper.id)
+	return shopper.has_been
 
 
 # And for as long as a talk goes on.
@@ -138,7 +144,7 @@ func _comment() -> bool:
 
 func _staff_comment() -> bool:
 	var home := _home()
-	var near := home.staff.walkers.filter(func(one): return one.doing != "gone" and _may_speak(one.id) and _is_heard(one.at))
+	var near := home.staff.walkers.filter(func(one): return one.doing != "gone" and may_speak(one.id) and _is_heard(one.at))
 	if near.is_empty():
 		return false
 	var one: Dictionary = near[_luck.randi() % near.size()]
@@ -162,7 +168,7 @@ func _start_chat() -> bool:
 	if not two.is_empty():
 		are = two.map(facts_of)
 	else:
-		two = _two_of(home.staff.walkers.filter(func(one): return one.doing != "gone" and _may_speak(one.id) and _is_heard(one.at)))
+		two = _two_of(home.staff.walkers.filter(func(one): return one.doing != "gone" and may_speak(one.id) and _is_heard(one.at)))
 		if two.is_empty():
 			return false
 		lines = StaffLines.CHATS
@@ -187,12 +193,12 @@ func _begin(who: Array, lines: Variant) -> bool:
 	return true
 
 
-# The next line of the chat, each in turn. If either's got up, gone or started talking to one of us, that's the end of it.
+# The next line of the chat, each in turn. If either's got up, gone, walked off or started talking to one of us, that's the end of it.
 func _carry_on(seconds: float) -> void:
 	_chat.left -= seconds
 	if _chat.left > 0.0:
 		return
-	if _chat.next >= _chat.lines.size() or not _chat.who.all(_is_still_there):
+	if _chat.next >= _chat.lines.size() or not _are_still_there():
 		_chat = {}
 		return
 	say(_chat.who[_chat.next % 2], _chat.lines[_chat.next])
@@ -200,14 +206,18 @@ func _carry_on(seconds: float) -> void:
 	_chat.left = REPLIES_AFTER
 
 
-func _is_still_there(who: Variant) -> bool:
-	if who is String:
+func _are_still_there() -> bool:
+	# The town's own always finish.
+	if _chat.who[0] is String:
 		return true
 	var home := _home()
-	var shopper := home.traffic.shopper(who)
-	if not shopper.is_empty():
-		return shopper.doing in SETTLED and shopper.get("chatting", "") == ""
-	return home.staff.walkers.any(func(one): return one.id == who and one.doing != "gone")
+	var two := []
+	for who: int in _chat.who:
+		var shopper := home.traffic.shopper(who)
+		two.append_array([shopper] if not shopper.is_empty() else home.staff.walkers.filter(func(one): return one.id == who))
+		if two.is_empty() or not shopper.is_empty() and (not shopper.doing in SETTLED or shopper.get("chatting", "") != "") or two[-1].doing == "gone":
+			return false
+	return two.size() == 2 and two[0].at.distance_to(two[1].at) <= APART
 
 
 # One of the townsfolk near one of us, or a pair who've stopped for a chat.
@@ -221,7 +231,7 @@ func _in_town() -> bool:
 	var near := []
 	for who in Townsfolk.HOW_MANY:
 		var pose := Townsfolk.pose(who, _day_of(Townsfolk.lead_of(who)), fposmod(state.hour, 24.0))
-		if not pose.is_away and _may_speak(FOLK % who) and here.any(func(at): return at.distance_to(pose.at) <= HEARS_IN_TOWN and Town.shop_at(at) == Town.shop_at(pose.at)):
+		if not pose.is_away and may_speak(FOLK % who) and here.any(func(at): return at.distance_to(pose.at) <= HEARS_IN_TOWN and Town.shop_at(at) == Town.shop_at(pose.at)):
 			near.append({"who": who, "at": pose.at, "is_walking": pose.is_walking, "is_sitting": pose.high >= 0.0})
 	if near.is_empty():
 		return false
@@ -248,7 +258,12 @@ func _day_of(lead: int) -> Array:
 # Customers at one of these who one of us would hear, but for anyone going off without what they came for.
 func _customers(doings: Array) -> Array:
 	return _home().traffic.shoppers.filter(func(one):
-		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.get("put_off", false) and not one.get("is_let_down", false) and _may_speak(one.id) and _is_heard(one.at))
+		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.get("put_off", false) and _is_happy(one) and may_speak(one.id) and _is_heard(one.at))
+
+
+# On the way out, only someone who got something out of stopping says how good it was.
+func _is_happy(shopper: Dictionary) -> bool:
+	return shopper.doing != "back" or shopper.get("bought", false) or shopper.get("sat", 0.0) > 0.0
 
 
 func _doing(shopper: Dictionary) -> String:
@@ -263,8 +278,9 @@ func how_busy() -> Array:
 	return ["busy"] if many >= BUSY else ["quiet"] if many <= QUIET else []
 
 
-func _may_speak(who: Variant) -> bool:
-	return _clock() - _spoke.get(who, -INF) >= BREATH
+# Not right after their last words, or while they're chatting to someone.
+func may_speak(who: Variant) -> bool:
+	return not who in _chat.get("who", []) and _clock() - _spoke.get(who, -INF) >= BREATH
 
 
 func _is_heard(at: Vector2) -> bool:

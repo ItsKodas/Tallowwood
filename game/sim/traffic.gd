@@ -873,8 +873,6 @@ func choose_again(id: int, till: int, out: Array) -> String:
 # counted.
 func _leave_politely(shopper: Dictionary, words: String) -> void:
 	_off_the_line(shopper)
-	# So they don't say how good it was on the way out (Voices).
-	shopper.is_let_down = true
 	_home().voices.say(shopper.id, words)
 	_head_back(shopper)
 
@@ -1270,7 +1268,7 @@ func _remark_to_neighbours(seconds: float) -> void:
 		return
 	var home := _home()
 	for shopper in shoppers:
-		if shopper.doing != "sitting" or shopper.get("chatting", "") != "":
+		if shopper.doing != "sitting" or shopper.get("chatting", "") != "" or not home.voices.may_speak(shopper.id):
 			continue
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
@@ -3650,8 +3648,8 @@ func _get_up(shopper: Dictionary) -> void:
 	if _luck.randf() < SPEAKS:
 		if words == "":
 			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of, _home().voices.how_busy())
-		# A good spot's remark is praise.
-		if is_good and words != "":
+		# A good spot's remark is praise, if it's about the spot.
+		if is_good and words != "" and not Rest.is_small_talk(words):
 			# Whoever built the seat, if that's who they thanked.
 			var by := sat_on
 			if by == "":

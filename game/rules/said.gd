@@ -11,6 +11,8 @@ const LATELY := 25.0 * 24.0
 const ABOUT_NOW := 0.5
 # With nothing new left, it's one of this share of them, from longest ago.
 const OLDEST := 0.34
+# And with other lines to turn to by then, how often it's one of those.
+const TURNS_ELSEWHERE := 0.5
 
 
 static func now(state: Dictionary) -> float:
@@ -19,8 +21,8 @@ static func now(state: Dictionary) -> float:
 
 # One line, or null when nothing fits. lines is {what has to be true: [lines]}, an Array of lines that are always true, or an Array
 # of pieces with what has to be true in when. Each has to be true of every one of these facts (TrueNow.facts): a talk that goes on
-# for a while is given now's and a little later's. A line's a string, or anything key_of knows. or_else is more lines, for when all
-# of these have been said lately.
+# for a while is given now's and a little later's. A line's a string, or anything key_of knows. or_else is more lines, to mix in
+# once all of these have been said lately.
 static func choose(said: Dictionary, at: float, lines: Variant, facts: Array, luck: RandomNumberGenerator, or_else: Variant = null) -> Variant:
 	var fitting := []
 	var fresh := []
@@ -33,7 +35,7 @@ static func choose(said: Dictionary, at: float, lines: Variant, facts: Array, lu
 			(fresh_now if TrueNow.is_about_now(one[0]) else fresh).append(one[1])
 	if not fresh_now.is_empty() and (fresh.is_empty() or luck.randf() < ABOUT_NOW):
 		fresh = fresh_now
-	if fresh.is_empty() and or_else != null:
+	if fresh.is_empty() and or_else != null and luck.randf() < TURNS_ELSEWHERE:
 		return choose(said, at, or_else, facts, luck)
 	if fresh.is_empty():
 		fitting.sort_custom(func(a, b): return said.get(key_of(a), -INF) < said.get(key_of(b), -INF))
@@ -57,7 +59,7 @@ static func key_of(line: Variant) -> int:
 	return hash(line.id if line is Dictionary else line[0] if line is Array else line)
 
 
-# On every PC. What was said too long ago to matter goes, so it never grows past a few evenings' worth.
+# On every PC. What was said too long ago to matter goes, so it only ever holds LATELY's worth.
 static func apply(to: Dictionary, keys: Array, at: float) -> void:
 	var said: Dictionary = to.get_or_add("said", {})
 	for key: int in keys:

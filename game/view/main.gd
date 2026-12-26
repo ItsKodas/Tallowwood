@@ -202,8 +202,6 @@ var _out := 0.0
 # Whether it's the dark of the mine I'm out from, and the way to each friend who is: see steps_round.
 var _is_out_in_dark := false
 var _steps_round := {}
-# Which call-out it's up to, so the paramedics don't repeat themselves.
-var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
@@ -2030,8 +2028,7 @@ func _on_changed(change: Dictionary) -> void:
 				if change.paid > 0:
 					_overlay.float_up("coin", "-$%d" % change.paid, change.at)
 				if change.by == Session.me:
-					_call_outs += 1
-					start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false), TrueNow.facts(Session.state, change.at)), false)
+					start_talk(Chats.call_out(change.get("talk", 0), change.paid, change.get("is_again", false)), false)
 				elif change.paid > 0:
 					around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 			"delivered":

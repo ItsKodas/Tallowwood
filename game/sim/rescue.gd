@@ -187,7 +187,8 @@ func _bring_round(call: Dictionary) -> void:
 		land.today.care = land.today.get("care", 0) + paid
 		land.change({"do": "money", "money": land.state.money - paid, "spent": {Books.CARE: paid}})
 	land.set_person(call.name, {"out": {}})
-	land.change({"do": "came_round", "by": call.name, "paid": paid, "is_again": is_again, "at": call.at})
+	land.change({"do": "came_round", "by": call.name, "paid": paid, "is_again": is_again, "at": call.at, \
+		"talk": CallOuts.LINES.find(land.voices.pick(CallOuts.LINES, land.voices.facts_at(call.at)))})
 
 
 # Whoever it was has gone, so there's nobody to wake up.

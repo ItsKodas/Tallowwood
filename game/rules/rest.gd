@@ -322,8 +322,10 @@ static func _fresh(in_state: Dictionary) -> void:
 
 
 # What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's
-# missing, never about something that isn't, or once those have all been said lately, anything at all. turn, when it's given, says whether whoever built it may be named now (see
-# Thanks.builder_turn): it's asked last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of), and more is anything else that's true (Voices.how_busy).
+# missing, never about something that isn't. Once those have all been said lately, half the time it's anything at all
+# (SeatLines.ANY). turn, when it's given, says whether whoever built it may be named now (see Thanks.builder_turn): it's asked
+# last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of), and more is anything else
+# that's true (Voices.how_busy).
 static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable(), pick := Callable(), more := []) -> String:
 	if not pick.is_valid():
 		pick = func(lines: Variant, are: Dictionary, or_else: Variant) -> String:
@@ -358,6 +360,11 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	# Some of what's missing is only missed at times: nobody asks for shade in the rain.
 	hints = hints.filter(func(what): return SeatLines.HINTS[what].keys().any(func(when): return TrueNow.fits(when, are)))
 	return "" if hints.is_empty() else pick.call(SeatLines.HINTS[hints[luck.randi() % hints.size()]], are, SeatLines.ANY)
+
+
+# Whether that was only something to say, and not about the seat.
+static func is_small_talk(words: String) -> bool:
+	return SeatLines.ANY.values().any(func(lines): return words in lines)
 
 
 # What someone who's eaten at this seat says to whoever built it, or "". Nobody built a town one. turn is as remark's,
