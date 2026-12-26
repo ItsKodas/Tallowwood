@@ -31,7 +31,10 @@ const STANDS := 15.0
 const ROCKS := {
 	Deposits.COPPER: [Color("6d5450"), Color("7b605a"), Color("8a6e65")],
 	Deposits.EGG: [Color("6f6764"), Color("7d7470"), Color("8d837e")],
+	Deposits.IRON: [Color("565a6e"), Color("666a80"), Color("747890")],
 }
+# The ore showing in it, and where it catches the light. There's nothing to see on the outside of an egg.
+const ORES := {Deposits.COPPER: [GREEN, GoodsLook.COPPER_SHINE], Deposits.IRON: [GoodsLook.IRON_RED, GoodsLook.IRON_SHINE]}
 const ROCK_LIGHT := Color("a38577")
 const ROCK_DARK := Color("533f41")
 const DEEP := Color("271a22")
@@ -383,13 +386,13 @@ func _draw() -> void:
 	_draw_mine()
 
 
-# Rough rock right to the board's edges, with copper showing in it, some of it twinkling.
+# Rough rock right to the board's edges, with the ore showing in it, some of it twinkling.
 func _draw_rock(shake: Vector2) -> void:
 	var each := dot()
 	draw_rect(Rect2(Vector2.ZERO, size), ROCKS[shape.kind][0])
 	var from := (Vector2(WIDE, HIGH) - Vector2(PICTURE)) / 2.0
 	draw_texture_rect(_rock_of(number, shape.kind), Rect2(corner() + (from + shake) * each, Vector2(PICTURE) * each), false)
-	for i in 10 if shape.kind == Deposits.COPPER else 0:
+	for i in 10 if ORES.has(shape.kind) else 0:
 		if int(_time * 1.6 + i * 1.7) % 4 == 0:
 			var at := _fleck(number, i) + from + shake
 			px(at.x + 1, at.y, 1, 1, FLECK)
@@ -448,11 +451,10 @@ static func _rock_of(n: int, kind: int) -> Texture2D:
 			elif slope < -3.5 and is_dot:
 				color = ROCK_LIGHT
 			image.set_pixel(x, y, color)
-	# There's nothing to see on the outside of an egg.
-	for i in 10 if kind == Deposits.COPPER else 0:
+	for i in 10 if ORES.has(kind) else 0:
 		var at := Vector2i(_fleck(n, i))
-		image.fill_rect(Rect2i(at, Vector2i(3, 2)), GREEN)
-		image.fill_rect(Rect2i(at + Vector2i(1, -1), Vector2i(2, 1)), GREEN.lightened(0.25))
+		image.fill_rect(Rect2i(at, Vector2i(3, 2)), ORES[kind][0])
+		image.fill_rect(Rect2i(at + Vector2i(1, -1), Vector2i(2, 1)), ORES[kind][0].lightened(0.25))
 	_rocks[key] = ImageTexture.create_from_image(image)
 	return _rocks[key]
 
@@ -462,7 +464,7 @@ func _draw_crack(shake: Vector2) -> void:
 	var gap := roundf(minf(_split_since * 26.0, 9.0)) if stage == Splitting.COLLECT else 0.0
 	var from := -int(corner().x / dot()) - 1
 	var is_clean := Splitting.is_clean(work, shape)
-	var bands: Array = [GREEN, GoodsLook.COPPER_SHINE] if shape.kind == Deposits.COPPER else EggLook.BANDS[ThunderEggs.COLORINGS[shape.coloring]].slice(1, 3)
+	var bands: Array = ORES[shape.kind] if ORES.has(shape.kind) else EggLook.BANDS[ThunderEggs.COLORINGS[shape.coloring]].slice(1, 3)
 	for x in range(from, WIDE - from):
 		var across := float(x) / WIDE
 		var y := _crack_y(across) + shake.y
