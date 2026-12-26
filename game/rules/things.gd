@@ -207,6 +207,12 @@ const _ITEMS := {
 	"sweet_corn": {"name": "Sweet corn", "one": "cob of corn", "many": "cobs of corn", "on_sign": "Sweet corn", "price": 4, "tags": ["Produce", "Food"]},
 	"sweet_potatoes": {"name": "Sweet potatoes", "one": "sweet potato", "on_sign": "Sweet potatoes", "price": 4, "tags": ["Produce", "Food"]},
 	"watermelons": {"name": "Watermelons", "on_sign": "Watermelons", "price": 18, "bulk": 3, "tags": ["Produce", "Food"]},
+	"beetroot_salad": {"name": "Beetroot salads", "one": "beetroot salad", "price": 8, "tags": ["Meal"]},
+	"corn_salad": {"name": "Corn salads", "one": "corn salad", "price": 8, "tags": ["Meal"]},
+	"beetroot_sandwich": {"name": "Beetroot sandwiches", "one": "beetroot sandwich", "price": 7, "tags": ["Meal"]},
+	"melon_cup": {"name": "Melon cups", "one": "melon cup", "price": 9, "tags": ["Meal"]},
+	"cut_sweet_chips": {"name": "Cut sweet potato chips", "one": "portion of cut sweet potato chips", "many": "portions of cut sweet potato chips", "tags": ["Food"]},
+	"sweet_chips": {"name": "Sweet potato chips", "one": "bag of sweet potato chips", "many": "bags of sweet potato chips", "price": 8, "tags": ["Meal"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -238,7 +244,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + _FIRST_SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids() + _LATER_PRODUCE + _LATER_SEEDS
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids() + _LATER_PRODUCE + _LATER_SEEDS + ["cut_sweet_chips"]
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -371,7 +377,7 @@ const BUILDS := {
 		"about": "Wal's cabs and deliveries come to it. It can be moved, but not taken down."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
+	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "cut_sweet_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
 	# Each comes back as itself when it's taken down, never as its bricks, as the ones sold by phone once cost none.
 	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 8, "planks": 4, "glass": 1}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer",

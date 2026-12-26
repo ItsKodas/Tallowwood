@@ -63,7 +63,7 @@ static func can_list(what: String, thing: String) -> bool:
 	if thing == EVERY_DISH or thing == EVERY_PASTRY:
 		return what != BOX
 	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes, and nothing from town.
-	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips" or TownStock.is_town(thing):
+	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing in Dishes.CUT or TownStock.is_town(thing):
 		return false
 	return what != BOX or not Dishes.is_dish(thing)
 
@@ -162,7 +162,7 @@ static func sells(state: Dictionary, id: int) -> Array:
 				if slot != null and slot.count > 0 and Pastries.is_baked(slot.item) and not slot.item in added:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
-		added.append_array(dishes_kept(state, zone))
+		added.append_array(dishes_now(state, zone))
 	var out: Array = listed_here(state, zone, list).filter(func(item): return not item in added)
 	out.append_array(added)
 	return out
@@ -207,6 +207,31 @@ static func dishes_kept(state: Dictionary, zone: int) -> Array:
 		if not Dishes.is_hot(dish):
 			return has_kitchen
 		return Dishes.plates_in(dish).any(func(kind): return kinds.has(kind)))
+
+
+# Those of them worth asking for today, which is what Every dish sells: what's in them is all in season, or there's some of it here, or some made.
+# So Every dish follows the seasons by itself.
+static func dishes_now(state: Dictionary, zone: int) -> Array:
+	var has := {}
+	return dishes_kept(state, zone).filter(func(dish: String) -> bool:
+		var waits: Array = Dishes.takes(dish).keys().filter(func(item: String) -> bool: return Seasons.is_waiting(state, item))
+		if waits.is_empty():
+			return true
+		if has.is_empty():
+			has.merge(_all_stored(state))
+			has[""] = 1
+		return has.has(dish) or has.has(Dishes.fried_from(dish)) or waits.all(func(item: String) -> bool: return has.get(item, 0) >= Dishes.takes(dish)[item]))
+
+
+# {item: how many} in all our storage.
+static func _all_stored(state: Dictionary) -> Dictionary:
+	var out := {}
+	for lists: Dictionary in Zones.index(state).values():
+		for id: int in lists.storage:
+			for slot: Variant in state.builds[id].get("slots", []):
+				if slot != null and slot.count > 0:
+					out[slot.item] = out.get(slot.item, 0) + slot.count
+	return out
 
 
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:

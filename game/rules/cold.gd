@@ -8,7 +8,6 @@ extends RefCounted
 # Slots left for meals in a fridge that takes them, while there's a prep table: with nowhere to put a meal, nobody can make one.
 # One more for cut chips while there's a fryer, till there are some in it.
 const FOR_MEALS := 4
-const CHIPS := "cut_chips"
 
 # {item: true} of what lasts longer in a fridge, made the first time it's asked.
 static var _gains := {}
@@ -55,7 +54,7 @@ static func for_meals(state: Dictionary, build: Dictionary, slots: Array) -> int
 	var meals := 0
 	var has_chips := false
 	for slot: Variant in slots:
-		if slot != null and slot.item == CHIPS:
+		if slot != null and slot.item in Dishes.CUT:
 			has_chips = true
 		elif slot != null and Dishes.is_dish(slot.item):
 			meals += 1
@@ -69,7 +68,7 @@ static func for_meals(state: Dictionary, build: Dictionary, slots: Array) -> int
 	var out := 0
 	if has_table and Dishes.COLD.any(func(dish: String) -> bool: return Storing.wants(build, dish)):
 		out = maxi(FOR_MEALS - meals, 0)
-	if has_table and has_fryer and not has_chips and Storing.wants(build, CHIPS):
+	if has_table and has_fryer and not has_chips and Dishes.CUT.any(func(cut: String) -> bool: return Storing.wants(build, cut)):
 		out += 1
 	return mini(empty, out)
 

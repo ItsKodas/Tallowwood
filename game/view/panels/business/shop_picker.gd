@@ -302,7 +302,7 @@ func _pad() -> void:
 # Which tile of words that's on sells this too, or "".
 func _cover_of(item: String, listed: Array) -> String:
 	if Dishes.is_dish(item):
-		return Tills.EVERY_DISH if Tills.EVERY_DISH in listed and item in Tills.dishes_kept(Session.state, Zones.zone_of(Session.state, till)) else ""
+		return Tills.EVERY_DISH if Tills.EVERY_DISH in listed and item in Tills.dishes_now(Session.state, Zones.zone_of(Session.state, till)) else ""
 	if Tills.EVERYTHING in listed and _everything_works():
 		return Tills.EVERYTHING
 	return Tills.EVERY_PASTRY if Tills.EVERY_PASTRY in listed and Pastries.is_pastry(item) else ""

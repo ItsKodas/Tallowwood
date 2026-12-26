@@ -52,10 +52,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 7 has the rocks across the way into the mine, which are a kind of rock of their own (Hill.FALLEN), so an older game would throw the hill out too.
 # 8 has one tank for the whole stop, bigger than an older game knows of, and pipes to it, without which an older game would water nothing.
 # 9 has the mine in layers, with iron and coal in its rock, which an older game would throw the hill out for.
-const SAVE_FORMAT := 9
+# 10 has the seasons' crops and dishes in it, which an older game would throw out of storage, and the ground.
+const SAVE_FORMAT := 10
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.

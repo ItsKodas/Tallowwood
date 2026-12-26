@@ -14,6 +14,7 @@ extends RefCounted
 # In seconds on the cook clock from lowering. A shake of -1 means it never needs one.
 const FOODS := {
 	"cut_chips": {"makes": "hot_chips", "said": "chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
+	"cut_sweet_chips": {"makes": "sweet_chips", "said": "chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
 	"wings": {"makes": "chicken_wings", "said": "wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
 }
 const BASKET := 4
@@ -101,7 +102,7 @@ static func food_to_put(held: String, carries: Dictionary, basket: Dictionary) -
 		return food
 	if FOODS.has(held):
 		return held
-	for each in ["cut_chips", "wings"]:
+	for each: String in FOODS:
 		if carries.get(each, 0) > 0:
 			return each
 	return ""

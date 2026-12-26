@@ -77,6 +77,16 @@ static func can_plant_now(state: Dictionary, crop: String, day := -1) -> bool:
 	return on < began(state) or can_plant(crop, on)
 
 
+# The season it is, or "" on land from before there were any, till they begin.
+static func now(state: Dictionary) -> String:
+	return of(int(state.day)) if int(state.day) >= began(state) else ""
+
+
+# Whether it's something we grow that can't go in now.
+static func is_waiting(state: Dictionary, item: String) -> bool:
+	return Things.CROPS.has(item) and not can_plant_now(state, item)
+
+
 # "Spring and Summer", or "every season", for when a crop goes in.
 static func when(crop: String) -> String:
 	var seasons: Array = Things.CROPS[crop].in

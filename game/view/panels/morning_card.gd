@@ -8,6 +8,8 @@ signal closed
 signal rang
 # Fill this field with this crop till its own are in season.
 signal filled(id: int, crop: String)
+# More for this dish, or off the menu: does is RunningLow.ORDER or OFF.
+signal sorted(dish: String, does: String)
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
@@ -42,6 +44,13 @@ const ONE_WAITS := "%s is waiting for %s."
 const FIELDS_WAIT := "%d fields are waiting for their season."
 const FILL := "Grow %s till then"
 const FILLED := "They'll do"
+# A dish that's nearly out: see RunningLow.
+const LOW := "%s need %s, which don't grow till %s. We've only got %d."
+const LOW_NONE := "%s need %s, which don't grow till %s, and we're out."
+const FROM_KERRS := "Kerr's, $%d"
+const OFF_MENU := "Off the menu"
+const COMING := "On its way"
+const IS_OFF := "It's off the menu"
 const DYING := "%s will die by the morning after next with no water."
 # Once some of them have only today left.
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
@@ -59,6 +68,8 @@ var _sore_until := 0.0
 var _is_named := true
 var _has_rung := false
 var _has_filled := false
+# What was done about a dish that's nearly out: RunningLow.ORDER, OFF or "".
+var _did := ""
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
 # Nor anything about fields.
@@ -207,6 +218,8 @@ func _rows(gone: Array, sold: int) -> Array:
 			shown.append(DYING_SHORT if _is_short and all[i][0] == "dying" else all[i][1])
 	for note in shown + ([sore_words(_sore_until, Energy.is_on(Session.state))] if _sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	if report.has("low") and not _is_shortest:
+		rows.append_array(_low_rows(report.low))
 	var ring: ChunkyButton = _ring(report.ring) if report.get("ring", 0) > 0 else null
 	var go: Control = _go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 	if ring != null and _is_short and _is_named:
@@ -242,6 +255,36 @@ func _field_rows(fields: Array) -> Array:
 		for field: Dictionary in fields:
 			filled.emit(field.id, crop))
 	return out + [button]
+
+
+func _low_rows(low: Dictionary) -> Array:
+	var says: Array = [Things.ITEMS[low.dish].name, FieldNotes.name_of(low.item), Seasons.NAMES[low.until]]
+	var words := Chunky.paragraph(LOW_NONE % says if low.has <= 0 else LOW % (says + [low.has]), WIDTH, Brush.WORDS - 1)
+	if _did != "":
+		return [words, Chunky.label(COMING if _did == RunningLow.ORDER else IS_OFF, Brush.WORDS, Chunky.FAINT)]
+	var row := Chunky.row([], 8)
+	for each: Array in [[RunningLow.ORDER, FROM_KERRS % low.price, low.can_pay], [RunningLow.OFF, OFF_MENU, true]]:
+		var button := ChunkyButton.new([{"words": each[1]}], func():
+			if _did != "":
+				return
+			_did = each[0]
+			sorted.emit(low.dish, each[0])
+			for other: ChunkyButton in row.get_children():
+				other.disabled = true
+				other.visible = other.parts[0].words == each[1]
+				other.parts = [{"words": COMING if _did == RunningLow.ORDER else IS_OFF}])
+		button.disabled = not each[2]
+		row.add_child(button)
+	return [words, row]
+
+
+# A dish that's nearly out, for the report, or {}.
+static func low_note(state: Dictionary) -> Dictionary:
+	var low := RunningLow.find(state)
+	if low.is_empty():
+		return {}
+	var price := RunningLow.price(low.goods)
+	return low.merged({"price": price, "can_pay": price <= state.money and Orders.counted(state) < Pages.MOST_ORDERS, "until": Seasons.next_for([low.item], state.day)})
 
 
 # The card stays up, so it says it's done.

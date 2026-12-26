@@ -551,7 +551,7 @@ func _maybe_somebody_back(car: Dictionary) -> void:
 
 func add_hungry(wants := []) -> Dictionary:
 	var vehicle := add(true, "car")
-	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck)
+	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck, Seasons.now(_home().state))
 	vehicle.merge({"wants": [], "rests": false, "hungry": drawn}, true)
 	return vehicle
 

@@ -28,7 +28,7 @@ const _LIVES := {
 # With every baked pastry's (see Pastries.LIFE).
 static var LIVES: Dictionary = _LIVES.merged(Pastries.lives())
 # Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
-const NIGHTS := ["cut_chips"]
+const NIGHTS := Dishes.CUT
 const ROTTEN := "rotten_food"
 # Food made here, from our own oven (and, later, our own pastry), carries HOME: true in its stamp, so it never stacks with
 # bought food and keeps the mark through every move. Drivers tip HOME_TIP for each one they buy, on top of its price.

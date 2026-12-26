@@ -72,8 +72,8 @@ const NONSENSE := "That didn't work."
 const NOT_STARTED := "The day hasn't started yet."
 const NOT_NAMED := "The place needs a name first."
 # What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
-# order_water and field are from the morning card: beds that are about to die, and what fills a field till its season.
-const BEFORE_THE_DAY := ["order_water", "field", "start_day", "get_up", "heading", "said", "chat_over"]
+# The first few are from the morning card: beds that are about to die, what fills a field till its season, and a dish that's nearly out.
+const BEFORE_THE_DAY := ["order_water", "field", "nearly_out", "start_day", "get_up", "heading", "said", "chat_over"]
 const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -106,7 +106,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal", "field", "field_paint", "seed_orders",
+	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -1423,6 +1423,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
+		"nearly_out":
+			return _nearly_out(name, args.dish, args.do) if _are(args, {"dish": TYPE_STRING, "do": TYPE_STRING}) else NONSENSE
 		"bigger_tank":
 			return watering.bigger_tank(name)
 		"cancel_order":
@@ -3077,6 +3079,21 @@ static func stays_on_you(item: String) -> bool:
 
 
 # What a till sells. Anyone, from anywhere.
+# What the morning card offers for a dish that's nearly out: more from Kerr's, or it comes off every menu that names it. Worked out again here, so
+# two of us pressing it only order the once.
+func _nearly_out(name: String, dish: String, does: String) -> String:
+	if not does in [RunningLow.ORDER, RunningLow.OFF]:
+		return NONSENSE
+	var low := RunningLow.find(state)
+	if low.get("dish", "") != dish:
+		return RunningLow.SORTED
+	if does == RunningLow.ORDER:
+		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
+	for id: int in RunningLow.listed(state)[dish]:
+		_till_sells(name, id, dish, false)
+	return ""
+
+
 func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE

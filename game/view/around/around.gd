@@ -386,11 +386,15 @@ func _make(wanted: String) -> Control:
 			var ring := MorningCard.water_to_ring(Session.state, report)
 			if ring > 0:
 				report = report.merged({"ring": ring})
+			var low := MorningCard.low_note(Session.state)
+			if not low.is_empty():
+				report = report.merged({"low": low})
 			# A bed only leaves me a bit slow for half an hour, which isn't worth a line.
 			var person: Dictionary = Session.state.people[Session.me]
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			card.filled.connect(func(id: int, crop: String): Session.ask("field", {"do": "stand_in", "id": id, "crop": crop}))
+			card.sorted.connect(func(dish: String, does: String): Session.ask("nearly_out", {"dish": dish, "do": does}))
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":

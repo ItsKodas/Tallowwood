@@ -76,7 +76,7 @@ static func least(state: Dictionary) -> Dictionary:
 			var list := Tills.list_of(state, id)
 			var items: Array = Tills.listed_here(state, zone, list)
 			if Tills.every_dish_applies(state, state.builds[id], zone, list):
-				items = items + Tills.dishes_kept(state, zone)
+				items = items + Tills.dishes_now(state, zone)
 			for item: String in items:
 				named[item] = true
 	var out := {}
