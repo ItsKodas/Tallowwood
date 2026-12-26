@@ -6,9 +6,11 @@ extends RefCounted
 const FULL := Things.STACK
 # What's grown.
 const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a"), "wheat": Color("d9b45a"),
-	"beetroot": Color("8a2550"), "sweet_corn": Color("f2cc4a"), "sweet_potatoes": Color("c8653a"), "watermelons": Color("4f8a45")}
+	"beetroot": Color("a83a70"), "sweet_corn": Color("f2cc4a"), "sweet_potatoes": Color("cc8a70"), "watermelons": Color("4fa75a")}
 # These are sold as little plants.
-const ROOTED := ["strawberry_runners", "pineapple_tops"]
+const ROOTED := ["strawberry_runners", "pineapple_tops", "sweet_potato_slips"]
+# A watermelon's stripes.
+const MELON := [Color("2f7a48"), Color("a9cf6a")]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
 	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")],
 	"hot_chips": [Color("f0c050"), Color("e0a83a")], "chicken_wings": [Color("c9772e"), Color("b5651f")]}
@@ -509,12 +511,56 @@ static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, num
 			blocks.box(at, size * Vector3(0.5, 0.95, 0.5), color.darkened(0.12))
 			blocks.lump(top, size * Vector3(0.7, 0.3, 0.7), color.lightened(0.1), 6)
 			blocks.box(at, size * Vector3(0.56, 0.12, 0.56), Paint.STALK)
+		"beetroot":
+			# Dark and round, its tops cut to short red stubs.
+			blocks.lump(at + Vector3.DOWN * size.y * 0.06, size * Vector3(0.85, 0.8, 0.85), color, 7)
+			blocks.box(top, size * Vector3(0.3, 0.24, 0.3), COLORS.beetroot.lightened(0.25))
+			blocks.box(top + Vector3.UP * size.y * 0.12, size * Vector3(0.36, 0.1, 0.36), Paint.STALK)
+		"sweet_corn", "sweet_potatoes", "watermelons":
+			# Long ones lie front to back, each turned a little its own way, so a row of them never runs together into one.
+			var lies := Basis(Vector3.UP, PI / 2.0 + 0.22 * (number % 3 - 1))
+			var long := Vector3(size.z, size.y, size.x)
+			match item:
+				"sweet_corn":
+					# Half out of its husk, the bare end to the front.
+					_lying(blocks, at, long * Vector3(1.0, 0.7, 0.66), [[-0.5, 0.5], [-0.2, 0.9], [0.2, 0.9], [0.5, 0.45]], [color], lies)
+					_lying(blocks, at, long * Vector3(1.04, 0.84, 0.8), [[-0.5, 0.2], [-0.3, 0.9], [0.02, 1.0]], [Paint.STALK.lightened(0.12 * (number % 2))], lies)
+				"sweet_potatoes":
+					tuber(blocks, at, long * Vector3(1.0, 0.74, 0.8), color.darkened(0.08 * (number % 3)), lies)
+				"watermelons":
+					melon(blocks, at, long * Vector3(1.0, 0.88, 0.9), lies)
 		"radishes":
 			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
 			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
 		_:
 			blocks.lump(at, size * 0.9, color, 6)
 			blocks.box(top, size * Vector3(0.45, 0.08, 0.45), Paint.STALK)
+
+
+# A sweet potato lying along x before it's turned, fat in the middle and drawn out to a point at each end.
+static func tuber(blocks: Blocks, middle: Vector3, size: Vector3, color: Color, turn := Basis.IDENTITY) -> void:
+	_lying(blocks, middle, size, [[-0.5, 0.1], [-0.2, 0.9], [0.12, 1.0], [0.5, 0.12]], [color], turn)
+
+
+# A watermelon lying along x before it's turned, striped from end to end.
+static func melon(blocks: Blocks, middle: Vector3, size: Vector3, turn := Basis.IDENTITY) -> void:
+	_lying(blocks, middle, size, [[-0.5, 0.4], [-0.28, 0.88], [0.28, 0.88], [0.5, 0.4]], MELON, turn)
+
+
+# Something rounded lying along x before it's turned: rings are [how far along, how fat], as shares of size, and colors go round it in turn.
+static func _lying(blocks: Blocks, middle: Vector3, size: Vector3, rings: Array, colors: Array, turn: Basis) -> void:
+	var sides := 6 if colors.size() == 1 else 10
+	var put := func(ring: Array, i: int) -> Vector3:
+		var around: Vector2 = Vector2.from_angle(i * TAU / sides) * ring[1] * 0.5
+		return Vector3(ring[0], around.y, around.x) * size
+	for ring in rings.size() - 1:
+		for i in sides:
+			var corners := [put.call(rings[ring], i), put.call(rings[ring], i + 1), put.call(rings[ring + 1], i + 1), put.call(rings[ring + 1], i)]
+			var out: Vector3 = (corners[0] + corners[2]) / 2.0 / (size * size)
+			blocks.face(corners.map(func(corner: Vector3) -> Vector3: return middle + turn * corner), turn * out.normalized(), colors[i % colors.size()])
+	for end: int in [0, -1]:
+		var cap := range(sides).map(func(i: int) -> Vector3: return middle + turn * put.call(rings[end], i))
+		blocks.face(cap, turn * (Vector3.LEFT if end == 0 else Vector3.RIGHT), colors[0])
 
 
 # From at, towards z unless it's lying some other way.

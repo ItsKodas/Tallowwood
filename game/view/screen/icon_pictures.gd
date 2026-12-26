@@ -18,6 +18,8 @@ const COLORS := {
 	"j": Color("454d68"), "v": Color("6a5a5c"), "V": Color("453a40"),
 	# Jacaranda, and its pale middle.
 	"J": Color("8f74d1"), "P": Color("cbb8f5"),
+	# Beetroot: its body, then its shade, then its shine.
+	"C": Color("8a2550"), "K": Color("5a183a"), "L": Color("c04a7a"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
 	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
@@ -708,6 +710,102 @@ oooYoooYooY
 ....YyY....
 .....b.....
 ....b.b....""",
+	"beetroot": """
+..g.g...g..
+.ggLg..ggg.
+.gLg.g.Lgg.
+..gL.L.Lg..
+...L.LL....
+...CCCCC...
+..CLCCCCK..
+..LCCCCCK..
+..CCCCCCK..
+...CCCKK...
+.....K.....""",
+	"beetroot_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwgwgwgwc.
+.cwwLgLwwc.
+.cwwCLCwwc.
+.cwwCCCwwc.
+.cwwwKwwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"sweet_corn": """
+....t.t....
+....xyx....
+...yYyYy...
+...YyYyY...
+.g.yYyYy.g.
+.ggYyYyYgg.
+.gGgYyYgGg.
+..gGgygGg..
+..gGGgGGg..
+...gGGGg...
+....gGg....""",
+	"corn_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwyYywwc.
+.cwwYyYwwc.
+.cwgyYygwc.
+.cwgGyGgwc.
+.cwwgGgwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"sweet_potatoes": """
+........eE.
+.....eeeeE.
+...effeeeE.
+..effeeeEE.
+.eeeeEeeE..
+.eeeeeeEoo.
+eeEeeeEoyyo
+eeeeeEoyyoo
+EeeeE.EyooE
+.EE....EEE.
+...........""",
+	"sweet_potato_slips": """
+.g.g...g.g.
+.ggg.g.ggg.
+..g.ggg.g..
+..G.ggg.G..
+...G.g.G...
+...G.G.G...
+....GGG....
+...ccccc...
+....GGG....
+...b.b.b...
+..b..b..b..""",
+	"watermelons": """
+...lGlGl...
+..GlGlGlG..
+.lGlGlGlGl.
+.lGlGlGlGl.
+GlGlGlGlGlG
+.lGlGlGrGl.
+.lGlGlrrrl.
+..GlGrrkrr.
+...lrkrrrkr
+....wwwwwww
+.....ggggg.""",
+	"watermelon_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwGlGwwc.
+.cwGlGlGwc.
+.cwGlGlGwc.
+.cwGlGlGwc.
+.cwwGlGwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
 	"phone": """
 ...........
 ...kkkkk...

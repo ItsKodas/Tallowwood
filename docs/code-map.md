@@ -779,7 +779,7 @@ everything in them is in the game. The code is the truth.
   (`Things.swings`, `Things.RECIPES` and so on), and it names nothing that `Unlocks` hasn't opened, so a new tool or a
   changed number needs nothing typed there.
 - `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, and what one takes. The axe and scythe ones come once the mine's open
-  (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
+  (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays come after everyone's first ones in `Town.layout()` and have `shows` and
   no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.
 - `Scrap` has tin as well as copper, and iron once some has come home from the mine. Each has a roll and a daily count
   of its own (`state.scrap_came`).

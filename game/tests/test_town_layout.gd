@@ -159,10 +159,12 @@ func test_each_shop_shows_what_it_sells(t):
 			t.ok(item in Town.SHOWS[shop], "%s shows %s" % [shop, item])
 		for item in Town.SHOWS[shop]:
 			t.ok(item in wanted, "%s sells %s" % [shop, item])
-	# Shelves first, then tables, then floor spots, as the brief lays them out, then Dot's wheat seeds, which came later.
+	# Shelves first, then tables, then floor spots, as the brief lays them out, then Dot's wheat seeds and the seasons' four,
+	# which came later.
 	var kinds := {"rays": ["town_shelf", "town_shelf", "town_table", "town_table"],
 		"cols": ["town_shelf", "town_shelf", "town_floor", "town_floor", "town_floor"],
-		"dots": ["town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_table", "town_floor", "town_shelf"]}
+		"dots": ["town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_table", "town_floor", "town_shelf",
+			"town_shelf", "town_table", "town_table", "town_shelf"]}
 	for shop in kinds:
 		t.eq(Town.displays(shop).map(func(id): return Town.layout().builds[id].what), kinds[shop], shop)
 
