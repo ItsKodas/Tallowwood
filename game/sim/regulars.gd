@@ -124,14 +124,14 @@ static func _keeps_by(shopper: Dictionary, face: Dictionary, best: Array) -> int
 	return grade if best.any(func(player): return FamiliarFaces.knows(face, player).made > 0) else maxi(grade, Trades.GOOD)
 
 
-# Whether half of all there's room for know this player best already. With friends playing too, the rest is left for theirs, however
-# good one cook is.
+# Whether half of all there's room for know this player best already, and no fewer than there'd be room for if they played alone. With
+# friends playing too, the rest is left for theirs, however good one cook is.
 func _has_plenty(player: String) -> bool:
 	var state := _home().state
 	if state.get("last_on", {}).keys().filter(func(one): return FamiliarFaces.is_lately(state, one)).size() < 2:
 		return false
 	var theirs: int = state.get("faces", {}).values().filter(func(face): return not FamiliarFaces.is_lost(state, face) and player in FamiliarFaces.best(state, face)).size()
-	return theirs * 2 >= FamiliarFaces.room(state)
+	return theirs >= maxi(FamiliarFaces.ROOM + FamiliarFaces.EACH, FamiliarFaces.room(state) / 2)
 
 
 # They're back in their car, so it's settled whether they'll be here again.

@@ -126,7 +126,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its first two steps are built: drivers know who made what they bought, and some of them come back. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to Cook levels are built: drivers know who made what they bought, some of them come back, and Cooks get better. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 

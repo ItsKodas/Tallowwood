@@ -164,8 +164,10 @@ for the smallest window. It takes only what's spare now.
 
 - The hint under the board says to cut on the marks, and that the fryer decides for chips.
 - Level 2 says what's coming at level 4, and level 4 how to get it.
-- A friend who only serves or builds doesn't lose their regulars over plain food. It keeps them at 75%, as before levels.
-- With two or more friends playing lately, nobody has more than half the room for regulars from cooking. A Ripper Cook could've filled it.
+- A regular who only knows a friend for serving or building keeps coming 75% of the time after plain food, as before levels. One who
+  knows a Cook just as well still goes by the food.
+- With two or more friends playing lately, cooking stops bringing one player more regulars once they have half the room, or 8 if that's
+  more (what they'd have alone). A Ripper Cook could've filled it.
 - The goal for tips says which tips: at tables and in donation boxes.
 - The Storage app could call a mixed stack Ripper, by the first of it.
 - Junk in the day's learning, in a broken save, is dropped.
