@@ -198,7 +198,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from
   the shared state alone, so every PC can ask it. Nothing's planted out of its season (`Seasons.can_plant_now`), but what's in the
   ground always finishes. A field with nothing to grow this season waits, or grows a stand-in till then (`Paddocks`). Where the harvest goes is `Harvest` (rules), which the Farming app
-  asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a pallet of theirs still stands.
+  asks too. `SeedOrders` works out which seeds
+  are running low, on the host, into `seeds_low`: `PhoneAlerts` tells everyone and `SeedList` is the list to order from, in the Farming app.
+  If staff may, it rings Dot's for them instead, but never while a pallet of theirs still stands.
   `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
@@ -333,7 +335,8 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `town`, `taxi`, `paper`, and what's been done with the `farmer`, the `passerby` and `nadine`. What's open is under `Unlocks`
   above.
 - `books` (each day's money, for Y's Money page) and `stock_costs` (what the bought goods cost).
-- `fields` (what staff plant where), `used_up` (crops used on each of the last three days) and `orders_seeds`.
+- `fields` (what staff plant where), `used_up` (crops used on each of the last three days), `orders_seeds` (whether staff
+  order seeds without asking) and `seeds_low`.
 - `mine`: the hill, its layers, and everything that's been found, built and done in it. See The mine below.
 
 **Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),

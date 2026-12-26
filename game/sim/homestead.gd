@@ -106,7 +106,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out", "nadines_page", "late_christmas",
+	"promote", "board_meal", "field", "field_paint", "seed_orders", "seed_list", "nearly_out", "nadines_page", "late_christmas",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either, and there's the water bottle. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -238,7 +238,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "sprouted": {}, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
-		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "in_arms": {}, "pipes": {},
+		"fields": {}, "next_field": 1, "orders_seeds": false, "seeds_low": {}, "used_up": [], "left_out": {}, "in_arms": {}, "pipes": {},
 		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1, "christmas": Christmas.fresh(),
 	}
 	if shack:
@@ -312,6 +312,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
 	Paddocks.drop_bad(state)
+	SeedOrders.drop_bad(state)
 	Parking.drop_bad_marks(state)
 	Parking.drop_bad_stop_lines(state)
 	Shifts.drop_bad(state)
@@ -430,6 +431,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
+	SeedOrders.drop_bad_today(today)
 	RunningLow.drop_bad(state)
 	state.in_arms = {}
 	Moments.drop_bad(today)
@@ -986,6 +988,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Zones.changed()
 		"field", "field_name", "field_grows", "field_stand_in", "field_cells", "seed_orders":
 			Paddocks.apply(to, change)
+		"seeds_low":
+			to.seeds_low = change.low
 		"leave_out":
 			RunningLow.leave(to, change.dishes)
 		"in_arms":
@@ -1721,6 +1725,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return fielding.ask_field(name, args)
 		"field_paint":
 			return fielding.paint(name, args.id, args.from, args.to, args.is_on) if _are(args, {"id": TYPE_INT, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_on": TYPE_BOOL}) else NONSENSE
+		"seed_list":
+			return staff.seed_orders.order_list(name, args.goods, args.way) if _are(args, {"goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
 		"seed_orders":
 			return fielding.order_seeds(name, args.is_on) if _are(args, {"is_on": TYPE_BOOL}) else NONSENSE
 		"not_for_sale":
@@ -4148,6 +4154,7 @@ func end_day() -> void:
 	report.erase("rode_home")
 	report.erase("finds_noticed")
 	report.erase("no_seed_orders")
+	report.erase("seeds_left")
 	report.erase("moments")
 	report.erase("made_here")
 	report.erase("first_faces")
@@ -4170,6 +4177,7 @@ func end_day() -> void:
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})
+	staff.seed_orders.morning()
 
 
 # Anyone away when the day ends has rested, and what they were carrying goes into storage where there's room, so it's there
