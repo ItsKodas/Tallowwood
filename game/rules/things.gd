@@ -385,7 +385,7 @@ const BUILDS := {
 	"bed": {"name": "Bed", "in": "Sleeping", "tab": "Sleep", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
 		"about": "A proper bed for one. The best rest there is."},
 	"workbench": {"name": "Workbench", "in": "Making", "tab": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
-		"about": "Makes planks and bricks, for real buildings."},
+		"about": "Makes planks, bricks and gravel, as fast as you work at it."},
 	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.
 	"hand_mill": {"name": "Hand mill", "in": "Making", "tab": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7),
 		"about": "Two millstones and a crank. Turn it to grind wheat into flour."},

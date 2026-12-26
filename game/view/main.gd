@@ -597,6 +597,7 @@ func _process(delta: float) -> void:
 		_chop_while_prepping()
 		_turn_mill()
 		_work_metal()
+		_highway.show_makers(Benches.staff_at(state) if is_here else {})
 		mine_hands.step(delta, _pointer, _hands_free())
 		_step_wal(delta)
 		_aim_light(delta)
@@ -2174,6 +2175,8 @@ func _on_changed(change: Dictionary) -> void:
 					folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
 			"made":
 				_show_made(change)
+				if panel is BenchStrip:
+					panel.made(change)
 				folks.please(change.who)
 			"oven":
 				folks.reach_for(change.by)
@@ -2526,10 +2529,13 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_business(BusinessPanel.SIGN)
 	elif build.what == Mailbox.WHAT:
 		_open(PaperPanel.new(id))
-	elif build.what == Sharpening.ANVIL and Sharpening.next_for(Session.state.people[Session.me], _held_item()) != "":
+	elif build.what == Sharpening.ANVIL and _is_for_sharpening(id):
 		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
-		open_crafting(id)
+		if Making.has_work(Session.state, id):
+			open_bench(id)
+		else:
+			open_crafting(id)
 	elif Hands.is_seat(build):
 		sit_on(id, true)
 	elif is_new_box(Session.state, id):
@@ -2894,6 +2900,27 @@ func open_crafting(at := 0) -> void:
 		crafting().pick_for(Session.state.builds[at].what)
 
 
+# Getting on with what's queued at a bench by hand, or the crafting menu when there's no place at it.
+func open_bench(id: int) -> void:
+	var why := Benches.why_not(Session.state, id, Session.me)
+	if why == "" and _is_seated():
+		why = Homestead.GET_UP_FIRST
+	if why != "":
+		around.news.say(why, 4.0)
+		if crafting() == null:
+			open_crafting(id)
+		return
+	_open(BenchStrip.new(id, _sounds.play))
+	if panel is BenchStrip:
+		panel.wants_more.connect(func(): open_crafting(id))
+
+
+# Whether clicking an anvil is to sharpen something: what's queued there comes first, unless the rough tool's in my hand.
+func _is_for_sharpening(id: int) -> bool:
+	var rough := Sharpening.next_for(Session.state.people[Session.me], _held_item())
+	return rough != "" and (rough == _held_item() or not Making.has_work(Session.state, id))
+
+
 # Crafting's only for the stop, and the mine, where it's only by hand: another lantern, say.
 func why_no_crafting() -> String:
 	if not folks.is_away() or mine_hands.is_in():
@@ -2915,6 +2942,7 @@ func _open_menu(with_crafting: bool) -> void:
 		return
 	var me := CharacterPanel.new(folks, hands)
 	me.shows_crafting = with_crafting
+	me.crafting.bench_queue.goes_to_work.connect(open_bench)
 	me.fold_pressed.connect(func(): _open_menu(false) if me.shows_crafting else open_crafting())
 	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
 	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
@@ -3402,7 +3430,7 @@ func close_panel() -> void:
 	if panel is CharacterPanel or panel is StoragePanel or panel is StockpilePanel or panel is BinPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
-	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip:
+	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip or panel is WedgeStrip:
 		panel.put_away()
 	if panel is NadinesPage and talk != null:
 		talk.is_behind = false
@@ -3485,7 +3513,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip:
 		_place_strip()
 		return
 	if panel is CartPanel:
@@ -3581,12 +3609,12 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip else PrepStrip.WIDE)
+	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip else PrepStrip.WIDE)
 
 
 # Whether a strip for working by hand is along the bottom, for the news to go over.
 func has_strip() -> bool:
-	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip
+	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip or panel is WedgeStrip
 
 
 # In the ore cart from the one beside me: straight there if there's only one other place, or if a friend's getting in it already. It asks which if there's more, or if
@@ -3686,7 +3714,7 @@ func _turn_mill() -> void:
 		folks.work = ""
 
 
-# While I'm taking scrap apart, working a furnace or tapping at an anvil, my character's at it too, for everyone to see.
+# While I'm taking scrap apart, working a furnace, tapping at an anvil or making something at a bench, my character's at it too, for everyone to see.
 func _work_metal() -> void:
 	var doing := ""
 	if panel is ScrapStrip and panel.is_busy():
@@ -3695,9 +3723,11 @@ func _work_metal() -> void:
 		doing = "bellows"
 	elif panel is AnvilStrip and panel.is_busy():
 		doing = "mallet"
+	elif panel is BenchStrip:
+		doing = panel.doing()
 	if doing != "" and (folks.work == "" or folks.work in Messages.METAL):
 		folks.work = doing
-		folks.pace = METAL_PACE
+		folks.pace = panel.pace() if panel is BenchStrip else METAL_PACE
 	elif doing == "" and folks.work in Messages.METAL:
 		folks.work = ""
 
@@ -3841,10 +3871,10 @@ func _what_now() -> Array:
 			return [{"words": Things.BUILDS[build.what].name + (", empty" if is_empty else "")}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything" if StoragePanel.is_for_taking(build) else "Put in what matches"}]
-		if build.what == Sharpening.ANVIL and Sharpening.next_for(state.people[Session.me], _held_item()) != "":
+		if build.what == Sharpening.ANVIL and _is_for_sharpening(hands.usable()):
 			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if Things.BUILDS[build.what].get("makes", false):
-			return [{"words": "Click to open"}]
+			return [{"words": "Click to work at it" if Making.has_work(state, hands.usable()) else "Click to open"}]
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "hand_mill":

@@ -736,11 +736,14 @@ func _draw_benches(brush: Brush) -> void:
 		if not _main.can_see(middle):
 			continue
 		var at := _main.screen.on_screen(Vector3(middle.x, BENCH_HIGH, middle.y))
-		var is_going := Making.is_going(Session.state, who)
-		var item: String = work.jobs[0].item if is_going else work.ready.keys()[0]
-		var parts := [{"icon": item}, {"words": str(work.jobs[0].many * Things.RECIPES[item].gives) if is_going else "%d ready" % work.ready[item]}]
+		var is_making := Making.has_work(Session.state, who)
+		var item: String = work.jobs[0].item if is_making else work.ready.keys()[0]
+		var parts := [{"icon": item}, {"words": str(work.jobs[0].many * Things.RECIPES[item].gives) if is_making else "%d ready" % work.ready[item]}]
+		# With nobody at it, it's waiting for one of us.
+		if is_making and not Making.is_going(Session.state, who):
+			parts.append({"words": Benches.NOBODY_ON})
 		brush.line(parts, (at - brush.line_size(parts) * Vector2(0.5, 1.0)).round())
-		if is_going:
+		if is_making:
 			WorkBar.paint(self, Rect2((at + Vector2(-BAR.x / 2.0, 3.0)).round(), BAR), Making.share(work))
 		var room := brush.line_size(parts).max(Vector2(BAR.x, 0.0))
 		_drawn.append(Rect2(at - room * Vector2(0.5, 1.0), room + Vector2(0.0, BAR.y + 3.0)))

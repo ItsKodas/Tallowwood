@@ -53,6 +53,27 @@ static func top_for(state: Dictionary, name: String) -> float:
 	return FLAT_OUT * Homestead.SWING_SECONDS / Homestead.swing_seconds(state, name)
 
 
+# How long somebody's swing takes at this speed: there and back for what's dragged, which is two strokes.
+static func swing_seconds(motion: String, speed: float) -> float:
+	var strokes := maxf(speed, HELD) / worth(motion)
+	return clampf((1.0 if motion == HAMMER else 2.0) / strokes, 0.3, 1.6)
+
+
+# The same for whoever's seen working at one, or 0 for anyone who isn't.
+static func seen_swinging(state: Dictionary, name: String) -> float:
+	var on: Dictionary = state.get("hands_on", {}).get(name, {})
+	var work: Dictionary = state.get("work", {}).get(on.get("id", 0), {})
+	if on.get("piece", 0) != PIECE or work.get("jobs", []).is_empty():
+		return 0.0
+	var who := maxi(working_at(state, on.id).size() + (1 if work.get("staff", "") != "" else 0), 1)
+	return swing_seconds(motion_of(work.jobs[0].item), work.get("pace", 0.0) / who)
+
+
+# Which of Messages.WORK somebody doing this looks to be at.
+static func looks_like(motion: String) -> String:
+	return "mallet" if motion == HAMMER else motion
+
+
 # Energy a second, going this fast.
 static func tires(speed: float) -> float:
 	return TIRES * pow(speed, TIRES_MORE)
@@ -66,6 +87,18 @@ static func places(build: Dictionary) -> int:
 static func working_at(state: Dictionary, id: int) -> Array:
 	var on: Dictionary = state.get("hands_on", {})
 	return on.keys().filter(func(name): return on[name].id == id and on[name].piece == PIECE)
+
+
+# {look id: [which of Messages.WORK, how long each swing takes]} for everyone on staff who's working at one, for drawing them.
+static func staff_at(state: Dictionary) -> Dictionary:
+	var out := {}
+	for id in state.get("work", {}):
+		var work: Dictionary = state.work[id]
+		var one: Dictionary = state.get("staff", {}).get(work.get("staff", ""), {})
+		if id is int and not one.is_empty() and not work.jobs.is_empty():
+			var motion := motion_of(work.jobs[0].item)
+			out[one.look] = [looks_like(motion), swing_seconds(motion, STAFF)]
+	return out
 
 
 # Why somebody can't work at it, or "". It doesn't look at how far off they are.

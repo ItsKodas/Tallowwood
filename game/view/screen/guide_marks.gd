@@ -595,6 +595,17 @@ func _mark_source(state: Dictionary, item: String, was: Dictionary) -> void:
 
 
 func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
+	var queued := Tutorial.queued_at(state, item)
+	if queued != 0:
+		# Back to the bench it's waiting at, and to work.
+		var menu := _main.crafting()
+		if menu != null and menu.bench_queue.bench == queued:
+			_press_on(menu.bench_queue.work_button())
+		elif menu != null:
+			_send_to_bench()
+		else:
+			_point_at(state.builds[queued])
+		return
 	if not Tutorial.is_being_made(state, item):
 		var short := Tutorial.lacks(state, Things.RECIPES[item].takes)
 		if not short.is_empty():

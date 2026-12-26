@@ -84,7 +84,10 @@ static func _next_building(state: Dictionary) -> Array:
 			if not state.builds.values().any(func(build): return Things.BUILDS[build.what].get("makes", false)):
 				return [{"icon": short}] + _build("a workbench, to make %s for what's drawn" % Things.ITEMS[short].name.to_lower())
 			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
-				return [{"icon": short}, {"words": "%s are being made. Gather more while you wait" % Things.ITEMS[short].name}]
+				var bench := Tutorial.queued_at(state, short)
+				if bench == 0 or Making.is_going(state, bench):
+					return [{"icon": short}, {"words": "%s are being made" % Things.ITEMS[short].name}]
+				return [{"icon": short}, {"words": "Click the workbench to get on with the %s" % Things.ITEMS[short].name.to_lower()}]
 			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, Keys.part("craft")]
 		return [{"icon": "hammer"}, {"words": "In build mode, click a plan to build it, floors first"}]
 	if not state.walls.is_empty() and not state.floors.is_empty():

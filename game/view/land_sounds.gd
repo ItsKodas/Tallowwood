@@ -378,6 +378,9 @@ func _hear_metal(seconds: float) -> void:
 		if not working.has(who):
 			_until_clang.erase(who)
 	for who in working:
+		# What's being made at a bench is heard from the bench.
+		if Session.state.get("hands_on", {}).get(who, {}).get("piece", 0) == Benches.PIECE:
+			continue
 		_until_clang[who] = _until_clang.get(who, 0.0) - seconds
 		if _until_clang[who] <= 0.0:
 			_until_clang[who] = _luck.randf_range(0.7, 1.1)
@@ -538,7 +541,7 @@ static func underfoot(state: Dictionary, at: Vector2) -> String:
 	return "step_gravel" if at.y < 0.0 else "step_grass"
 
 
-# Sawing and chipping away at every bench that's going, and by hand, whether or not anyone's there.
+# Sawing and chipping away at every bench that's going, as fast as it is, and by hand. The one I'm working at makes its own sounds.
 func _hear_work(seconds: float) -> void:
 	var state := Session.state
 	for who in _until_stroke.keys():
@@ -546,18 +549,19 @@ func _hear_work(seconds: float) -> void:
 			_until_stroke.erase(who)
 			_strokes.erase(who)
 	for who in state.work:
-		if not Making.is_going(state, who):
+		if not Making.is_going(state, who) or who is int and Session.me in Benches.working_at(state, who):
 			continue
 		_until_stroke[who] = _until_stroke.get(who, 0.0) - seconds
 		var at: Variant = _work_at(who)
 		if _until_stroke[who] > 0.0 or at == null:
 			continue
 		var how: Array = MAKING.get(state.work[who].jobs[0].item, ["mallet", 0.6])
-		_until_stroke[who] = how[1] * _luck.randf_range(0.85, 1.2)
+		var quick := 1.0 if who is String else clampf(Making.pace_of(state, who), 0.2, 2.5)
+		_until_stroke[who] = how[1] / quick * _luck.randf_range(0.85, 1.2)
 		# Once everyone's heard it start, it's only there if you listen for it.
 		_strokes[who] = _strokes.get(who, 0) + 1
 		var is_settled: bool = _strokes[who] > LOUD_STROKES
-		if is_settled:
+		if is_settled and (who is String or quick < Benches.STAFF):
 			_until_stroke[who] *= QUIET_EVERY
 		_sounds.play_at(how[0], at, 0.9 * (QUIET_STROKE if is_settled else 1.0))
 

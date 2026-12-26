@@ -145,6 +145,9 @@ static func player_words(state: Dictionary, name: String, heard: Dictionary, has
 	var prepping: Dictionary = state.get("prepping", {}).get(name, {})
 	if not prepping.is_empty():
 		return _making(prepping.get("dish", ""))
+	var bench: Dictionary = state.get("work", {}).get(state.get("hands_on", {}).get(name, {}).get("id", 0), {})
+	if not bench.get("jobs", []).is_empty() and state.hands_on[name].piece == Benches.PIECE:
+		return _making(bench.jobs[0].item)
 	var work: String = heard.get("work", "")
 	if WORK.has(work) and work != Messages.THINKS:
 		return WORK[work]
@@ -154,9 +157,6 @@ static func player_words(state: Dictionary, name: String, heard: Dictionary, has
 		return "Carrying food"
 	if not person.get("seat", {}).is_empty():
 		return "Sitting down"
-	var bench: Dictionary = state.get("work", {}).get(state.get("hands_on", {}).get(name, {}).get("id", 0), {})
-	if not bench.get("jobs", []).is_empty() and state.hands_on[name].piece == Benches.PIECE:
-		return _making(bench.jobs[0].item)
 	var jobs: Array = state.get("work", {}).get(name, {}).get("jobs", [])
 	if not jobs.is_empty():
 		return _making(jobs[0].item)
