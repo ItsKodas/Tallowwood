@@ -236,7 +236,7 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 			out.boards[board.id] = {"meal": meal, "till": board.till, "lit": false, "why": ""}
 			var by := Whose.name_of(state, Perks.signer(state, meal))
 			if by != "":
-				out.boards[board.id].by = by
+				out.boards[board.id]["by"] = by
 	if promotes.is_empty() and out.boards.is_empty():
 		return out
 	if state.get("is_closed", false):
