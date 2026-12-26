@@ -1485,7 +1485,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
 		"nearly_out":
-			return _nearly_out(name, args.dishes, args.do, args.price) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "price": TYPE_INT}) else NONSENSE
+			return _nearly_out(name, args.dishes, args.do, args.goods) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "goods": TYPE_DICTIONARY}) else NONSENSE
 		"mince":
 			return ovens.mince(name, args.id, args.dough) if _are(args, {"id": TYPE_INT, "dough": TYPE_STRING}) else NONSENSE
 		"wrap":
@@ -3152,15 +3152,15 @@ static func stays_on_you(item: String) -> bool:
 
 
 # What the morning card offers for what's nearly out: more from Kerr's, or nothing more said of those dishes this season. Worked out again here, so
-# two of us pressing it only order the once: it's for whichever of those dishes are still short, and never for more than the card said.
-func _nearly_out(name: String, dishes: Array, does: String, price: int) -> String:
+# two of us pressing it only order the once: it's for whichever of those dishes are still short, and only for the goods the card showed.
+func _nearly_out(name: String, dishes: Array, does: String, goods: Dictionary) -> String:
 	if not does in [RunningLow.ORDER, RunningLow.LEAVE] or dishes.is_empty():
 		return NONSENSE
 	var low := RunningLow.find(state, dishes)
 	if low.is_empty():
 		return RunningLow.SORTED
 	if does == RunningLow.ORDER:
-		if low.goods.is_empty() or low.price > price:
+		if low.goods.is_empty() or low.goods != goods:
 			return RunningLow.CHANGED
 		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
 	change({"do": "leave_out", "dishes": low.dishes})

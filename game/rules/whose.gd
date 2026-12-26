@@ -128,6 +128,7 @@ static func met(to: Dictionary, change: Dictionary) -> void:
 	var person: Variant = to.people.get(change.name)
 	if person is Dictionary:
 		person.whose = change.whose
+		Christmas.met(to, change.name, change.whose)
 	if change.has("was_whose"):
 		changed(to, change.was_whose, change.whose)
 	to.get_or_add("played_as", {})[change.whose] = change.name

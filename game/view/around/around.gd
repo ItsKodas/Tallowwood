@@ -404,7 +404,7 @@ func _make(wanted: String) -> Control:
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			card.filled.connect(func(id: int, crop: String): Session.ask("field", {"do": "stand_in", "id": id, "crop": crop}))
-			card.sorted.connect(func(dishes: Array, does: String, price: int): Session.ask("nearly_out", {"dishes": dishes, "do": does, "price": price}))
+			card.sorted.connect(func(dishes: Array, does: String, goods: Dictionary): Session.ask("nearly_out", {"dishes": dishes, "do": does, "goods": goods}))
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
@@ -766,7 +766,8 @@ func _stop_arriving() -> void:
 
 func _on_changed(change: Dictionary) -> void:
 	if showing == "morning" and screen is MorningCard and change.do in ["order", "leave_out", "came", "went", "person"]:
-		(screen as MorningCard).look_at_low(Session.state, {"order": RunningLow.ORDER, "leave_out": RunningLow.LEAVE}.get(change.do, ""))
+		var is_theirs: bool = change.do == "order" and change.order != null and change.order.from == RunningLow.FROM
+		(screen as MorningCard).look_at_low(Session.state, RunningLow.ORDER if is_theirs else RunningLow.LEAVE if change.do == "leave_out" else "")
 	match change.do:
 		"morning":
 			_swap("morning")

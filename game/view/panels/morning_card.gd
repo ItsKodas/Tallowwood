@@ -8,8 +8,8 @@ signal closed
 signal rang
 # Fill this field with this crop till its own are in season.
 signal filled(id: int, crop: String)
-# More for these dishes, at the price shown, or nothing more said of them: does is RunningLow.ORDER or LEAVE.
-signal sorted(dishes: Array, does: String, price: int)
+# More for these dishes, the goods shown, or nothing more said of them: does is RunningLow.ORDER or LEAVE.
+signal sorted(dishes: Array, does: String, goods: Dictionary)
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
@@ -61,11 +61,12 @@ const LOW_BOTH := "We're out of %s and nearly out of %s, and can't plant more ye
 const COMES_OFF := "%s come off the menu when we run out."
 const ARE_OFF := "%s are off the menu till there's some."
 const ORDER_IS := "An order from Kerr's is $%d, and should bring in about $%d."
-const WITHOUT := "That's without the %s, which costs more than it makes."
+const WITHOUT := "That's without the %s, which wouldn't pay for itself."
 const NOT_WORTH_IT := "Buying it in from Kerr's costs more than it makes."
 const ORDER_MORE := "Order, $%d"
 const LEAVE_IT := "Leave it"
 const COMING := "On its way"
+const SOME_COMING := "Some's on its way."
 const IS_LEFT := "Righto, not this season"
 # All there's room for on the short card.
 const BEGIN_SHORT := "The district has seasons now. It's %s."
@@ -98,6 +99,11 @@ var _fill_button: ChunkyButton = null
 var _fill_names := ""
 # What was done about what's nearly out: RunningLow.ORDER, LEAVE or "".
 var _did := ""
+# Some was ordered, and there's still something nearly out.
+var _has_ordered := false
+# Going to look again at what's nearly out, and what was done last.
+var _looks := false
+var _done := ""
 var _low_box: Control = null
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
@@ -305,6 +311,8 @@ func _low_rows(low: Dictionary) -> Array:
 	var none := FieldNotes.listed(low.none.map(FieldNotes.name_of))
 	var few := FieldNotes.listed(low.few.map(FieldNotes.name_of))
 	var words := LOW % few if low.none.is_empty() else LOW_NONE % none if low.few.is_empty() else LOW_BOTH % [none, few]
+	if _has_ordered:
+		words = SOME_COMING + " " + words
 	if not _is_short:
 		for each: Array in [[ARE_OFF, low.off], [COMES_OFF, low.dishes.filter(func(dish: String) -> bool: return dish != RunningLow.BAKING and not dish in low.off)]]:
 			if not each[1].is_empty():
@@ -319,7 +327,7 @@ func _low_rows(low: Dictionary) -> Array:
 		_say_did()
 		return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
 	for each: Array in ([[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay]] if is_worth_it else []) + [[RunningLow.LEAVE, LEAVE_IT, true]]:
-		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dishes, each[0], low.price))
+		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dishes, each[0], low.goods))
 		button.disabled = not each[2]
 		_low_box.add_child(button)
 	return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
@@ -335,12 +343,25 @@ func _say_did() -> void:
 # Something's changed: an order, dishes left, or who's here and what they've got on them ("" for did). If none of those are nearly out any more,
 # someone's sorted it, here or on their own card, so this one says so. If it's only different, the card is too.
 func look_at_low(state: Dictionary, did: String) -> void:
-	if _did != "" or not _report.has("low"):
+	if _did != "" or _report.is_empty():
 		return
+	if did != "":
+		_done = did
+	# Once, for everything that changes in a frame.
+	if not _looks:
+		_looks = true
+		_look.call_deferred(state)
+
+
+func _look(state: Dictionary) -> void:
+	var did := _done
+	_looks = false
+	_done = ""
 	var low := low_note(state)
-	if low == _report.low:
+	var was: Dictionary = _report.get("low", {})
+	if low == was:
 		return
-	if did != "" and not _report.low.dishes.any(func(dish: String) -> bool: return dish in low.get("dishes", [])):
+	if did != "" and not was.is_empty() and not was.dishes.any(func(dish: String) -> bool: return dish in low.get("dishes", [])):
 		_did = did
 		if _low_box != null:
 			_say_did()
@@ -348,6 +369,7 @@ func look_at_low(state: Dictionary, did: String) -> void:
 	if low.is_empty():
 		_report.erase("low")
 	else:
+		_has_ordered = _has_ordered or did == RunningLow.ORDER
 		_report.low = low
 	_fit_again()
 
