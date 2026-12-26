@@ -10,7 +10,7 @@ const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
 	Trades.BAKER: "You learn when people buy what you've baked, or a sandwich somebody else made on your bread, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
 	Trades.GROWER: "You learn when people buy crops you've planted, meals with them in, or bread and pastries from your wheat. If you made it too, you only learn the cooking or baking, till that's level 10. Better crops teach more. Water them, and pick them the day they're ripe. Friends can do both for you. If only staff touch them, the best they can be is Good. Friends who grow too learn from each other's.",
-	Trades.MINER: "You learn when ore you've brought up is poured into bars or a tool, whoever pours it, and when a thunder egg you've split sells. The more evenly your wedges go in, the more it teaches. You only learn from your own, and it teaches double while a friend two levels ahead of you is on.",
+	Trades.MINER: "You learn when ore you've brought up is poured into bars or a tool, whoever pours it. The more evenly the wedges went in, the more it teaches. You only learn from your own, and what you dig while a friend two levels ahead of you is on teaches double.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
@@ -38,6 +38,8 @@ const MOST_SHOWN := 8
 const ON_BOARD := {Trades.COOK: "Which dish is yours?", Trades.BAKER: "Which bake is yours?", Trades.GROWER: "Which crop is yours?"}
 const NONE_KNOWN := {Trades.COOK: "Make something first.", Trades.BAKER: "Bake something first.", Trades.GROWER: "Plant something first."}
 const NOTHING := "None"
+const EGGS_TOO := "You also learn when a thunder egg you've split sells."
+const TO_POUR := "%s of your ore %s waiting to be poured."
 const NONE_DUG := "Nothing yet. Split a rock down the mine."
 const EGGS := "%d thunder %s"
 const BEST := "Your best split gave %s."
@@ -266,7 +268,13 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
 	# After what there is to do, as it's long enough to push that off the bottom in a small window.
+	var waits := Miners.waiting(state, me) if trade == Trades.MINER else 0
+	if waits > 0:
+		out.append(["words", TO_POUR % ["%d %s" % [waits, "lump" if waits == 1 else "lumps"], "is" if waits == 1 else "are"], Brush.LIGHT])
 	out.append(["words", HOW[trade], Brush.LIGHT])
+	# Not till somebody's come across one.
+	if trade == Trades.MINER and ThunderEggs.items().any(func(egg): return Discovered.knows(state, egg)):
+		out.append(["words", EGGS_TOO, Brush.LIGHT])
 	if order.size() > 1 and order[0] == trade:
 		out.append(["words", IS_FIRST, Chunky.FAINT])
 	elif Trades.can_be_first(state, me, trade):

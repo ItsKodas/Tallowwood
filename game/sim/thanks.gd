@@ -79,7 +79,7 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			if grade > had[same].get("grade", 0):
 				had[same].grade = grade
 		else:
-			if not had.any(func(one): return one.by == by and one.how in WORK):
+			if not had.any(func(one): return one.by == by and (one.how in WORK or one.how == "dug")):
 				_home().comers.note_missed(by, 1)
 			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh}.merged({"grade": grade} if grade > 0 else {}))
 			var of: Dictionary = customers.get_or_add(item, {})
@@ -106,7 +106,7 @@ func _note_part(had: Array, how: String, one: Dictionary) -> void:
 	var by := Whose.now(_home().state, one.get("by", ""))
 	if by == "" or had.any(func(other): return other.by == by and other.how == how and other.item == one.what):
 		return
-	if not had.any(func(other): return other.by == by and other.how in WORK):
+	if not had.any(func(other): return other.by == by and (other.how in WORK or other.how == "dug")):
 		_home().comers.note_missed(by, 1)
 	had.append({"by": by, "how": how, "item": one.what, "many": 1, "is_fresh": false, "grade": one.grade})
 	_did[by] = true

@@ -5,7 +5,7 @@ extends RefCounted
 # and how good each split was. Bars and tools use it up as they're poured (Furnaces), and a thunder egg as it sells (Thanks): players take
 # turns, a lump each, and everyone's oldest goes first. Whoever's it was gets better at mining, and only them. A friend's teaches nobody else.
 #
-# state.miners is {player's id (Whose): {left: {item: [[grade, how many], ...], oldest first}, all: {item: every one since they started},
+# state.miners is {player's id (Whose): {left: {item: [[grade, how many, how many times as much each teaches (Learning.digs_for)], ...], oldest first}, all: {item: every one since they started},
 # best: their best split, {what, many, care}, sent: the day they last sent ore up (send_up)}}. A build can carry mark too, the id of the player
 # whose metal it is (put_mark), which goes where it goes.
 
@@ -17,13 +17,12 @@ const SENDS := ["copper_ore", "iron_ore", Smelting.COAL]
 const NOTHING_TO_SEND := "You've no ore or coal on you."
 const NO_FURNACE := "There's no furnace at the stop to send it to."
 const NO_ROOM := "There's no room by the furnace. Put a crate next to it."
-const SENT := "%s sent up %s. It's by the furnace"
+const SENT := "%s sent up %s. It's by the furnace."
 const MARKED := "%s's %s"
 const SHORT := "Plans want %s. "
 const ENOUGH := "There's enough here to pour them."
 const SOME_ORE := "What's here would pour %d."
 const NO_ORE := "There's nothing here to pour."
-const NOT_SHORT := "Nobody's plans are short of metal."
 
 # {player's id: how much of theirs has been used today}, and which turn they last had, from any day.
 var _used := {}
@@ -60,7 +59,7 @@ func dug(name: String, item: String, many: int, care: float) -> int:
 	var lots: Array = now.get_or_add("left", {}).get_or_add(item, [])
 	var room: int = MOST_LEFT - lots.reduce(func(sum, lot): return sum + lot[1], 0)
 	if room > 0:
-		_add(lots, grade, mini(many, room))
+		_add(lots, grade, mini(many, room), _home().learning.digs_for(player))
 	var all: Dictionary = now.get_or_add("all", {})
 	all[item] = all.get(item, 0) + many
 	var best: Dictionary = now.get("best", {})
@@ -70,14 +69,14 @@ func dug(name: String, item: String, many: int, care: float) -> int:
 	return grade
 
 
-static func _add(lots: Array, grade: int, many: int) -> void:
-	if not lots.is_empty() and lots[-1][0] == grade:
+static func _add(lots: Array, grade: int, many: int, times: int) -> void:
+	if not lots.is_empty() and lots[-1][0] == grade and lots[-1][2] == times:
 		lots[-1][1] += many
 	else:
-		lots.append([grade, many])
+		lots.append([grade, many, times])
 
 
-# This many have been used, so they come off the count, one at a time from whoever's next. Gives {player's id: [how good each of theirs was]}.
+# This many have been used, so they come off the count, one at a time from whoever's next. Gives {player's id: [[grade, times], for each of theirs]}.
 func use(item: String, many: int) -> Dictionary:
 	var out := {}
 	var changed_ones := {}
@@ -87,7 +86,7 @@ func use(item: String, many: int) -> Dictionary:
 			break
 		var now: Dictionary = changed_ones.get_or_add(by, of(_home().state, by).duplicate(true))
 		var lots: Array = now.left[item]
-		out.get_or_add(by, []).append(lots[0][0])
+		out.get_or_add(by, []).append([lots[0][0], lots[0][2]])
 		lots[0][1] -= 1
 		if lots[0][1] <= 0:
 			lots.pop_front()
@@ -113,8 +112,8 @@ func _next(item: String, now: Dictionary) -> String:
 	return out
 
 
-# Ore's gone into a bar or a tool: {item: how many lumps}.
-func melted(ore: Dictionary) -> void:
+# Ore's gone into a bar or a tool: {item: how many lumps}. Gives the ids of whoever dug it.
+func melted(ore: Dictionary) -> Array:
 	var worth := {}
 	for item: String in ore:
 		var used := use(item, ore[item])
@@ -122,6 +121,7 @@ func melted(ore: Dictionary) -> void:
 			worth[player] = worth.get(player, 0.0) + _worth(used[player]) / Smelting.NEEDS
 	for player: String in worth:
 		_home().learning.mined(player, worth[player])
+	return worth.keys()
 
 
 # A thunder egg's sold, and it teaches as much as a bar. Gives whose it was, as {by, what, grade}, or {} for nobody's.
@@ -129,12 +129,12 @@ func egg_sold(item: String) -> Dictionary:
 	var used := use(item, 1)
 	for player: String in used:
 		_home().learning.mined(player, _worth(used[player]))
-		return {"by": player, "what": item, "grade": used[player][0]}
+		return {"by": player, "what": item, "grade": used[player][0][0]}
 	return {}
 
 
-static func _worth(grades: Array) -> float:
-	return grades.reduce(func(sum, grade): return sum + Learning.TEACHES[grade], 0.0)
+static func _worth(used: Array) -> float:
+	return used.reduce(func(sum, one): return sum + Learning.TEACHES[one[0]] * one[1], 0.0)
 
 
 func _put(player: String, now: Dictionary) -> void:
@@ -154,13 +154,15 @@ func send_up(name: String, from: Vector2i) -> String:
 	var furnaces: Array = home.state.builds.keys().filter(func(id): return Smelting.is_furnace(home.state.builds[id]))
 	if furnaces.is_empty():
 		return NO_FURNACE
-	var over := goods
+	# All of it at once, so a crate that isn't for ore is only used once the rest are full.
+	var by_them := []
 	for id: int in furnaces:
-		var crates := Pockets.new(home, "", 0, null, Homestead.storage_for(home.state, Plot.middle_of(home.state.builds[id]), true))
-		over = crates.give_what_fits(over)
-		crates.keep()
-		if over.is_empty():
-			break
+		for crate: int in Homestead.storage_for(home.state, Plot.middle_of(home.state.builds[id]), true):
+			if not crate in by_them:
+				by_them.append(crate)
+	var crates := Pockets.new(home, "", 0, null, by_them)
+	var over := crates.give_what_fits(goods)
+	crates.keep()
 	var went := {}
 	for item: String in goods:
 		var many: int = goods[item] - over.get(item, 0)
@@ -198,17 +200,17 @@ func put_mark(name: String, what: String) -> String:
 	var player := Whose.id_of(state, name)
 	if not Perks.has(state, player, Trades.MINER, Perks.YOUR_MARK) or what != "" and not what in can_mark(state, player):
 		return Homestead.NONSENSE
-	var was := marked_by(state, player)
-	if was != 0 and state.builds[was].what == what or was == 0 and what == "":
-		return ""
+	var on := 0
 	if what != "":
 		var spot := home.spot_of(name) if Homestead.where_of(state, name) == Town.STOP else Plot.START_SPOTS[0]
 		var free: Array = state.builds.keys().filter(func(id): return state.builds[id].what == what and is_free(state, state.builds[id], player))
 		free.sort_custom(func(a, b): return Plot.far_from(spot, Plot.area(state.builds[a])) < Plot.far_from(spot, Plot.area(state.builds[b])))
-		home.set_build(free[0], {"mark": player})
-	# After, as an id that's changed can have left more than one.
+		on = free[0]
+		if Whose.now(state, state.builds[on].get("mark", "")) != player:
+			home.set_build(on, {"mark": player})
+	# All of them, as an id that's changed can have left more than one.
 	for id: int in state.builds.keys():
-		if state.builds[id].has("mark") and Whose.now(state, state.builds[id].mark) == player and (what == "" or state.builds[id].what != what):
+		if id != on and state.builds[id].has("mark") and Whose.now(state, state.builds[id].mark) == player:
 			var build: Dictionary = state.builds[id].duplicate(true)
 			build.erase("mark")
 			home.change({"do": "build", "id": id, "build": build})
@@ -248,13 +250,25 @@ static func marked_by(state: Dictionary, player: String) -> int:
 	return 0
 
 
+# How many lumps of theirs haven't been poured yet.
+static func waiting(state: Dictionary, player: String) -> int:
+	var left: Dictionary = of(state, player).get("left", {})
+	return Deposits.ORES.values().reduce(func(sum, ore): return sum + left.get(ore, []).reduce(func(all, lot): return all + lot[1], 0), 0)
+
+
+# "Kit's copper", for what somebody else has just poured, or "" when it's all their own.
+static func poured_words(state: Dictionary, change: Dictionary) -> String:
+	var others: Array = change.get("from", []).map(func(player): return Whose.name_of(state, player)).filter(func(name): return not name in ["", change.by])
+	return "" if others.is_empty() else MARKED % [Things.names(others), change.item.trim_suffix("_bars")]
+
+
 # "Kit's copper", for a build with somebody's mark on it, or "".
 static func mark_words(state: Dictionary, build: Dictionary) -> String:
 	var by := Whose.name_of(state, build.mark) if build.has("mark") else ""
 	return MARKED % [by, metal_in(build.what)] if by != "" else ""
 
 
-# Perks.SHORT: a line for the morning card on each metal anyone's plans are short of, or one to say none is. Never one the stop hasn't come across.
+# Perks.SHORT: a line for the morning card on each metal anyone's plans are short of. Never one the stop hasn't come across.
 static func short_lines(state: Dictionary) -> Array:
 	var needs := {}
 	for want: Dictionary in state.get("wanted", {}).values():
@@ -267,13 +281,23 @@ static func short_lines(state: Dictionary) -> Array:
 		if bars == Smelting.BARS:
 			var each: int = Things.RECIPES[Roofs.COPPER].gives
 			wants += ceili(maxi(needs.get(Roofs.COPPER, 0) - Tutorial.have(state, Roofs.COPPER), 0) / float(each))
-		var short := wants - Tutorial.have(state, bars)
+		var short := wants - Tutorial.have(state, bars) - _at_furnaces(state, bars)
 		var melts: Array = Smelting.MAKES[bars]
 		if short <= 0 or not ([bars] + melts).any(func(item): return Discovered.knows(state, item)):
 			continue
 		var makes: int = melts.reduce(func(sum, item): return sum + Tutorial.have(state, item), 0) / Smelting.NEEDS
 		out.append(SHORT % Things.some(bars, short, "more ") + (ENOUGH if makes >= short else NO_ORE if makes == 0 else SOME_ORE % makes))
-	return out if not out.is_empty() else [NOT_SHORT]
+	return out
+
+
+# How many bars of it are cooling, or still to be poured.
+static func _at_furnaces(state: Dictionary, bars: String) -> int:
+	var out := 0
+	for build: Dictionary in state.builds.values():
+		if Smelting.is_furnace(build):
+			out += Smelting.moulds(build).size() if Smelting.bars_of(build) == bars else 0
+			out += Smelting.pot(build).bars if Smelting.pot(build).get("item", "") == bars else 0
+	return out
 
 
 static func _add_up(needs: Dictionary, cost: Dictionary) -> void:
@@ -297,7 +321,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 		# Theirs from before is the older.
 		var lots: Array = was.left[item].duplicate(true)
 		for lot: Array in now.get("left", {}).get(item, []):
-			_add(lots, lot[0], lot[1])
+			_add(lots, lot[0], lot[1], lot[2])
 		now.get_or_add("left", {})[item] = lots
 	for item: String in was.get("all", {}):
 		now.get_or_add("all", {})[item] = now.all.get(item, 0) + was.all[item]
@@ -331,8 +355,8 @@ static func drop_bad(state: Dictionary) -> void:
 			var lots := []
 			var room := MOST_LEFT
 			for lot: Variant in left[item] if counts(item) and left[item] is Array else []:
-				if lot is Array and lot.size() == 2 and lot[0] is int and Trades.WORDS.has(lot[0]) and lot[1] is int and lot[1] > 0 and room > 0:
-					_add(lots, lot[0], mini(lot[1], room))
+				if lot is Array and lot.size() == 3 and lot[0] is int and Trades.WORDS.has(lot[0]) and lot[1] is int and lot[1] > 0 and lot[2] is int and lot[2] in [1, int(Learning.FROM_AHEAD)] and room > 0:
+					_add(lots, lot[0], mini(lot[1], room), lot[2])
 					room -= mini(lot[1], room)
 			if not lots.is_empty():
 				now.get_or_add("left", {})[item] = lots

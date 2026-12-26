@@ -2046,6 +2046,10 @@ func _on_changed(change: Dictionary) -> void:
 			"furnace":
 				if change.did in ["load", "take", "break"]:
 					folks.reach_for(change.by)
+				elif change.did == "pour":
+					var whose := Miners.poured_words(Session.state, change)
+					if whose != "":
+						_overlay.float_up(change.item, whose, change.at)
 				if change.by == Session.me:
 					if change.did in ["take", "break"]:
 						_overlay.float_up(change.item, "+%d" % change.many, change.at)

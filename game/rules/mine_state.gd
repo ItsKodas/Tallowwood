@@ -50,6 +50,22 @@ static func taker(state: Dictionary, name: String) -> String:
 	return player if player != "" else name
 
 
+# A player goes by a new id (Whose.changed), and what they've had today goes with them.
+static func changed(to: Dictionary, from: String, player: String) -> void:
+	var took: Dictionary = to.get("mine", {}).get("took", {})
+	if from == player or not took.has(from):
+		return
+	var was: Dictionary = took[from]
+	took.erase(from)
+	if not took.has(player) or took[player].day < was.day:
+		took[player] = was
+	elif took[player].day == was.day:
+		var had: Dictionary = took[player].had.duplicate()
+		for ore: String in was.had:
+			had[ore] = had.get(ore, 0) + was.had[ore]
+		took[player] = {"day": was.day, "had": had}
+
+
 # How many lumps of one ore someone's had today.
 static func had_today(state: Dictionary, name: String, ore: String) -> int:
 	var took: Dictionary = state.mine.took.get(taker(state, name), {})

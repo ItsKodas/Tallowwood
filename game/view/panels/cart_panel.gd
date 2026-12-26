@@ -57,7 +57,7 @@ func refresh() -> void:
 		var send := ChunkyButton.new([{"words": SEND}], func(): sent.emit())
 		send.size_flags_horizontal = Control.SIZE_FILL
 		_rows.add_child(send)
-		_rows.add_child(Chunky.label(", ".join(goods.keys().map(func(item: String) -> String: return "%d %s" % [goods[item], Things.ITEMS[item].name.to_lower()])) + ", once a day", Brush.WORDS, Chunky.FAINT))
+		_rows.add_child(Chunky.label(Things.names(goods.keys().map(func(item: String) -> String: return "%d %s" % [goods[item], Things.ITEMS[item].name.to_lower()])) + ". Once a day", Brush.WORDS, Chunky.FAINT))
 
 
 # Whether I've ore on me to send up from here.

@@ -146,6 +146,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	Perks.changed(to, from, player)
 	Ingredients.changed(to, from, player)
 	Miners.changed(to, from, player)
+	MineState.changed(to, from, player)
 
 
 # A broken save's are mended.

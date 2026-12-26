@@ -14,7 +14,9 @@ extends RefCounted
 # and the cook clock it's cool at. Bars can be made while one cools.
 
 const FURNACE := "furnace"
-# What goes in, NEEDS of them to a bar in any mix, the last used up first, so somebody's ore never waits behind a pile of bits, with WOOD burnt for each bar. Ore goes in as it's dug.
+# What goes in, NEEDS of them to a bar in any mix, with WOOD burnt for each bar. Ore goes in as it's dug.
+# Copper ore's used up before bits, so nobody's waits behind a pile of them to teach them anything (Miners). Iron bits go before ore, as only ore
+# makes a pickaxe (Bronze.IRON_NEEDS).
 const MELTS: Array[String] = ["copper_bits", "copper_ore"]
 const BARS := "copper_bars"
 const NEEDS := 3
@@ -127,10 +129,10 @@ static func cast_takes(mould: String, has: Callable) -> Dictionary:
 
 static func _some_of(items: Array, left: int, has: Callable) -> Dictionary:
 	var out := {}
-	# The ore's last.
-	var last_first := items.duplicate()
-	last_first.reverse()
-	for item: String in last_first:
+	var in_order := items.duplicate()
+	if items == MELTS:
+		in_order.reverse()
+	for item: String in in_order:
 		var some := mini(left, has.call(item))
 		if some > 0:
 			out[item] = some

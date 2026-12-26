@@ -133,8 +133,7 @@ func pour(name: String, id: int) -> String:
 	if Smelting.is_for_tool(build):
 		home.set_build(id, {"pot": {}, "casting": {"item": pot.item, "by": pot.by, "at": cool_at}})
 		home.still_at_it(name)
-		_tell(name, id, "pour", 1)
-		home.miners.melted(pot.get("ore", {}))
+		_tell(name, id, "pour", 1, Metals.BARS if Bronze.metal_of(pot.item) == "iron" else Smelting.BARS, home.miners.melted(pot.get("ore", {})))
 		return ""
 	# Whoever's have gone cool since has been told.
 	var whose := Smelting.whose(build)
@@ -153,8 +152,7 @@ func pour(name: String, id: int) -> String:
 	})
 	home.still_at_it(name)
 	home.today.poured = home.today.get("poured", 0) + 1
-	_tell(name, id, "pour", 1)
-	home.miners.melted(ore[0])
+	_tell(name, id, "pour", 1, Smelting.bars_of(home.state.builds[id]), home.miners.melted(ore[0]))
 	return ""
 
 
@@ -201,9 +199,10 @@ func take_cast(name: String, id: int, sure: bool) -> String:
 	return ""
 
 
-func _tell(name: String, id: int, did: String, many: int, item := Smelting.BARS) -> void:
+# from is the ids of whoever dug what was poured.
+func _tell(name: String, id: int, did: String, many: int, item := Smelting.BARS, from := []) -> void:
 	var home := _home()
-	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "item": item, "at": Plot.middle_of(home.state.builds[id])})
+	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "item": item, "at": Plot.middle_of(home.state.builds[id])}.merged({"from": from} if not from.is_empty() else {}))
 
 
 # Every bar and tool's cool by dawn. The pot stays as it is.
