@@ -41,6 +41,8 @@ var _blows := Chunky.label("", Brush.WORDS - 1)
 var _lumps := Lumps.new()
 var _egg := Chunky.label("", Brush.WORDS - 1)
 var _titles := {}
+# How I'm going as a Miner, at the end of the step titles.
+var miner := TradeBar.new(Trades.MINER)
 # Whether I've got hold of it, and how long I've waited to hear.
 var _is_mine := false
 var _waited := 0.0
@@ -60,6 +62,7 @@ func _init(on_first: Vector2i, play := Callable(), people := Callable()) -> void
 	for part in TITLES:
 		_titles[part] = Chunky.label(TITLES[part], Brush.WORDS - 1, Chunky.FAINT)
 		titles.add_child(_titles[part])
+	titles.add_child(miner)
 	board.custom_minimum_size = ScrapStrip.BOARD_SIZE
 	board.rang.connect(func(name: String, loud: float, high: float):
 		if _play.is_valid():
@@ -156,8 +159,13 @@ func _show(did: Dictionary) -> void:
 	var blows := Splitting.blows_left(work, about)
 	_blows.text = "" if stage == Splitting.COLLECT else "%d %s left" % [blows, "blow" if blows == 1 else "blows"]
 	_blows.color = Brush.LIGHT if blows > about.wants or stage != Splitting.STRIKE else PlainLook.HIGHLIGHT
+	var me := Whose.id_of(Session.state, Session.me)
+	board.counts = Perks.has(Session.state, me, Trades.MINER, Perks.COUNTS)
 	# What it'd give as it is now, once there's anything to go by.
 	var share := Splitting.evenness(work, about)
+	miner.refresh()
+	# Gravel's nobody's work.
+	miner.lot = Trades.grade(Trades.level(Session.state, me, Trades.MINER), share, Trades.MINER) if stage != Splitting.WEDGE and not (is_egg and Splitting.gives(work, about) == Splitting.GRAVEL) else 0
 	_lumps.visible = not is_egg
 	_egg.visible = is_egg
 	if is_egg:

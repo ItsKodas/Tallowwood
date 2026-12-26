@@ -55,6 +55,8 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var state := _home().state
 	# Its wheat comes off the count whoever they are.
 	var wheat := _home().ingredients.sheaves_sold(item, took)
+	# And so does a thunder egg.
+	var egg := _home().miners.egg_sold(item) if Miners.counts(item) else {}
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty():
 		return
@@ -77,7 +79,7 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			if grade > had[same].get("grade", 0):
 				had[same].grade = grade
 		else:
-			if not had.any(func(one): return one.by == by and one.how in WORK):
+			if not had.any(func(one): return one.by == by and (one.how in WORK or one.how == "dug")):
 				_home().comers.note_missed(by, 1)
 			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh}.merged({"grade": grade} if grade > 0 else {}))
 			var of: Dictionary = customers.get_or_add(item, {})
@@ -87,6 +89,8 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			_note_part(had, part + "_in", Trades.part_of(record, part))
 	if not wheat.is_empty():
 		_note_part(had, "grew_in", wheat)
+	if not egg.is_empty():
+		_note_part(had, "dug", egg)
 	_home().learning.sold(who, item, took, wheat)
 	shopper.handed_by = Whose.now(state, Whose.id_of(state, servers[0])) if not servers.is_empty() else ""
 	for i in servers.size():
@@ -102,7 +106,7 @@ func _note_part(had: Array, how: String, one: Dictionary) -> void:
 	var by := Whose.now(_home().state, one.get("by", ""))
 	if by == "" or had.any(func(other): return other.by == by and other.how == how and other.item == one.what):
 		return
-	if not had.any(func(other): return other.by == by and other.how in WORK):
+	if not had.any(func(other): return other.by == by and (other.how in WORK or other.how == "dug")):
 		_home().comers.note_missed(by, 1)
 	had.append({"by": by, "how": how, "item": one.what, "many": 1, "is_fresh": false, "grade": one.grade})
 	_did[by] = true

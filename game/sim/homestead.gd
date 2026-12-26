@@ -161,6 +161,7 @@ var thanks: Thanks
 var comers: Regulars
 var learning: Learning
 var ingredients: Ingredients
+var miners: Miners
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -285,6 +286,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
 	Ingredients.drop_bad(state)
+	Miners.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -427,6 +429,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	comers = Regulars.new(self)
 	learning = Learning.new(self)
 	ingredients = Ingredients.new(self)
+	miners = Miners.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -848,6 +851,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.get_or_add("perks", {}).get_or_add(change.player, {})[change.trade] = change.perks
 		"sheaves":
 			Ingredients.apply(to, change)
+		"miner":
+			Miners.apply(to, change)
 		"last_on":
 			to.get_or_add("last_on", {}).merge(change.on, true)
 		"missed":
@@ -1323,6 +1328,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not _are(args, {"trade": TYPE_STRING}):
 			return NONSENSE
 		return learning.further(name, args.trade) if action == "further" else learning.first(name, args.trade)
+	if action == "metal_mark":
+		return miners.put_mark(name, args.what) if _are(args, {"what": TYPE_STRING}) else NONSENSE
 	if action == "signature":
 		return learning.sign(name, args.trade, args.dish) if _are(args, {"trade": TYPE_STRING, "dish": TYPE_STRING}) else NONSENSE
 	# While someone's being found, that's all there is.
@@ -3934,6 +3941,7 @@ func end_day() -> void:
 	_came_late.clear()
 	thanks.new_day()
 	ingredients.new_day()
+	miners.new_day()
 	comers.note_on(comers.connected())
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()

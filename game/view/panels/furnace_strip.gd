@@ -296,7 +296,7 @@ func _show() -> void:
 	elif Smelting.is_for_tool(build):
 		_in_it.text = "%s for %s %s" % [Bronze.metal_of(pot.item).capitalize(), "your" if pot.by == Session.me else pot.by + "'s", board.tool]
 	elif board.part == FurnaceBoard.LOAD and board.bars > 0:
-		_in_it.text = "Takes " + takes_words(Smelting.takes(board.bars, has.bind(build)))
+		_in_it.text = "Takes " + takes_words(Smelting.takes(board.bars, has.bind(build), board.makes))
 	elif not pot.is_empty():
 		_in_it.text = "%s to pour" % _bars(pot.bars) if pot.melted >= Smelting.QUARTERS else "%s for %s" % [FurnaceBoard.metal_word(pot.item).capitalize(), _bars(pot.bars)]
 	else:

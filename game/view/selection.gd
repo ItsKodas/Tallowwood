@@ -261,9 +261,10 @@ static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> v
 		out.name = Things.BUILDS[out.what].name
 		# Who found a find, or who a town pallet's from.
 		out.line = TownWords.pallet(build.from_town) if build.get("from_town") is Array else TownWords.found_by(state, out.what)
-		# Or what a bench or storage works with from there, as Hands marks out on the land.
-		if out.line == "" and StorageReach.shows(out.what):
-			out.line = StorageReach.of(state, build, held.builds[0]).words
+		# Or a miner's mark, and what a bench or storage works with from there, as Hands marks out on the land.
+		if out.line == "":
+			var reaches: String = StorageReach.of(state, build, held.builds[0]).words if StorageReach.shows(out.what) else ""
+			out.line = "\n".join([Miners.mark_words(state, build), reaches].filter(func(words: String) -> bool: return words != ""))
 	elif not held.pieces.is_empty():
 		out.what = Carpentry.piece_at(state, held.pieces[0]).what
 		out.name = Things.PIECES[out.what].name

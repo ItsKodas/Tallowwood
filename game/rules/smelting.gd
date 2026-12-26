@@ -5,15 +5,18 @@ extends RefCounted
 # FurnaceStrip for the work itself. Like an oven's tray, whether a bar's cool is worked out from the cook clock (Ages.cook_now),
 # so every PC gets the same and nothing's sent while they cool.
 #
-# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, what it'll make (one of MAKES, or one of Things.ROUGH), how many
-# are still in it, and how many of its QUARTERS have melted. bars_of is the last metal loaded for bars, copper's if it isn't there: every mould that's full is that, as another's never loaded while any are. One for a tool has "by" too, whoever put its mould in. moulds is the cook clock each full mould is cool at, first poured
+# A furnace build carries pot, {} when empty: {"item", "bars", "melted", "ore"}, what it'll make (one of MAKES, or one of Things.ROUGH), how many
+# are still in it, and how many of its QUARTERS have melted. bars_of is the last metal loaded for bars, copper's if it isn't there: every mould that's full is that, as another's never loaded while any are. One for a tool has "by" too, whoever put its mould in. ore is
+# how many lumps of it in there came out of the mine, {item: many}, and not there for none: it goes on the count of whoever dug it as it's poured (Miners). moulds is the cook clock each full mould is cool at, first poured
 # first, up to MOST. Both stay as they are for as long as nobody touches them. cools_for is the cook clock the last bar each
 # person poured is cool at, {name: when}, so theirs can be said to them wherever they've got to.
 # casting is the tool in Bert's mould, one at a time, {} for none: {"item", "by", "at"}, which rough tool, whose it is, as by the pot,
 # and the cook clock it's cool at. Bars can be made while one cools.
 
 const FURNACE := "furnace"
-# What goes in, NEEDS of them to a bar in any mix, the first used up first, with WOOD burnt for each bar. Ore goes in as it's dug.
+# What goes in, NEEDS of them to a bar in any mix, with WOOD burnt for each bar. Ore goes in as it's dug.
+# Copper ore's used up before bits, so nobody's waits behind a pile of them to teach them anything (Miners). Iron bits go before ore, as only ore
+# makes a pickaxe (Bronze.IRON_NEEDS).
 const MELTS: Array[String] = ["copper_bits", "copper_ore"]
 const BARS := "copper_bars"
 const NEEDS := 3
@@ -126,7 +129,10 @@ static func cast_takes(mould: String, has: Callable) -> Dictionary:
 
 static func _some_of(items: Array, left: int, has: Callable) -> Dictionary:
 	var out := {}
-	for item: String in items:
+	var in_order := items.duplicate()
+	if items == MELTS:
+		in_order.reverse()
+	for item: String in in_order:
 		var some := mini(left, has.call(item))
 		if some > 0:
 			out[item] = some
@@ -276,6 +282,8 @@ static func drop_bad(state: Dictionary) -> void:
 			if build.what != FURNACE or not one is Dictionary or not (MAKES.has(one.get("item")) or _is_someones_tool(one) and one.get("bars") == 1) or not one.get("bars") is int \
 					or not one.get("melted") is int or one.bars < 1 or one.bars > MOST or one.melted < 0 or one.melted > QUARTERS:
 				build.erase("pot")
+			elif one.has("ore"):
+				_mend_ore(one)
 		if build.has("bars_of") and (build.what != FURNACE or not MAKES.has(build.bars_of)):
 			build.erase("bars_of")
 		if build.has("casting"):
@@ -290,6 +298,45 @@ static func drop_bad(state: Dictionary) -> void:
 			else:
 				build.moulds = build.moulds.filter(func(at): return at is float or at is int).slice(0, MOST).map(func(at): return minf(at, longest))
 				build.moulds.sort()
+
+
+# No more ore in a pot than it takes, and only what's ore.
+static func _mend_ore(in_pot: Dictionary) -> void:
+	var room: int = in_pot.bars * NEEDS if MAKES.has(in_pot.item) else maxi(Bronze.COPPER_NEEDS, Bronze.IRON_NEEDS)
+	var ore := {}
+	for item in in_pot.ore if in_pot.ore is Dictionary else {}:
+		if item in Deposits.ORES.values() and in_pot.ore[item] is int and in_pot.ore[item] > 0 and room > 0:
+			ore[item] = mini(in_pot.ore[item], room)
+			room -= ore[item]
+	if ore.is_empty():
+		in_pot.erase("ore")
+	else:
+		in_pot.ore = ore
+
+
+# The ore in what a pot takes, as pot.ore has it: {"ore": {item: many}}, or {} for none.
+static func ore_in(takes: Dictionary) -> Dictionary:
+	var ore := {}
+	for item: String in takes:
+		if item in Deposits.ORES.values() and takes[item] > 0:
+			ore[item] = takes[item]
+	return {"ore": ore} if not ore.is_empty() else {}
+
+
+# What a bar takes of the ore in a pot, and what's left there, as [{item: many}, the same]. Ore's what goes into the first ones.
+static func ore_out(in_pot: Dictionary) -> Array:
+	var out := {}
+	var left: Dictionary = in_pot.get("ore", {}).duplicate()
+	var wants := NEEDS
+	for item: String in left.keys():
+		var some := mini(left[item], wants)
+		if some > 0:
+			out[item] = some
+			wants -= some
+			left[item] -= some
+		if left[item] <= 0:
+			left.erase(item)
+	return [out, left]
 
 
 static func _is_someones_tool(one: Dictionary) -> bool:

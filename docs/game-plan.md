@@ -110,7 +110,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 - **The people.** Locals, farmers, tradies, truckers and travellers, each with their own clothes, walk and talk. You can have a yarn with whoever's resting, and swap numbers with a few.
 - **They know who did it.** Food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 - **They come back.** Some customers return a day to three later in the same vehicle. They get to know each friend separately, say who they are, use your name the third time and have a usual by the fifth. Everyone gets at least one, cook or not. When you join, a card tells you what people had of yours while you were away.
-- **Cooks, Bakers and Growers get better.** Prep, frying, baking and crops come out Plain, Good or Ripper, by how careful you were and your level in the trade. A crop's care is whether it went dry and how long it stood ripe, and it belongs to whoever planted it. Whoever grew what's in a meal, or baked its bread, learns from it and gets thanked too, and wheat counts when what's baked from it sells. One thing sold only teaches you one trade. People tip for Good and Ripper and are likelier to come back, and you learn as they buy, from friends' customers too. At six of the levels you pick a perk in the Trades app on your phone, such as hearing when your basket wants a shake, knowing the moment your tray's done, or your name on a menu board. Anyone can get to level 5 in all three. Past that you say which you're taking further, and each after the first costs more.
+- **Cooks, Bakers, Growers and Miners get better.** Prep, frying, baking and crops come out Plain, Good or Ripper, by how careful you were and your level in the trade. A crop's care is whether it went dry and how long it stood ripe, and it belongs to whoever planted it. Whoever grew what's in a meal, or baked its bread, learns from it and gets thanked too, and wheat counts when what's baked from it sells. One thing sold only teaches you one trade. People tip for Good and Ripper and are likelier to come back, and you learn as they buy, from friends' customers too. At six of the levels you pick a perk in the Trades app on your phone, such as hearing when your basket wants a shake, knowing the moment your tray's done, or your name on a menu board. A Miner's is how evenly the wedges went in, and they learn when ore they dug is poured into bars or a tool, whoever pours it, or when a thunder egg they split sells. Anyone can get to level 5 in all four. Past that you say which you're taking further, and each after the first costs more.
 
 ### Playing together
 
@@ -126,7 +126,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to the Baker are built, and the Grower after them: drivers know who made or grew what they bought, some of them come back, and Cooks, Bakers and Growers get better and pick perks. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to the Baker are built, and the Grower and Miner after them: drivers know who made or grew what they bought, some of them come back, and Cooks, Bakers, Growers and Miners get better and pick perks. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
@@ -184,7 +184,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. The Grower's built, and the Miner's next |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. Both are built |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |

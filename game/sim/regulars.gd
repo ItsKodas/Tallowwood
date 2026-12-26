@@ -94,11 +94,12 @@ func _is_free(id: int) -> bool:
 		and not home.state.get("staff", {}).values().any(func(one): return one.get("look") == id)
 
 
-# Every player who made, grew or served what this customer had, or built where they sat, and which: {player's id: {what they did: true}}.
+# Every player who made, grew or served what this customer had, or built where they sat, and which: {player's id: {what they did: true}}. Nobody
+# comes back for whoever dug a thunder egg.
 static func players_of(shopper: Dictionary) -> Dictionary:
 	var out := {}
 	for one: Dictionary in shopper.get("had", []):
-		if not Whose.is_staff(one.by):
+		if not Whose.is_staff(one.by) and one.how != "dug":
 			out.get_or_add(one.by, {})["made" if one.how in Thanks.WORK else "served"] = true
 	if shopper.get("sat_by", "") != "":
 		out.get_or_add(shopper.sat_by, {}).built = true

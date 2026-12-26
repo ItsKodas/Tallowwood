@@ -48,7 +48,8 @@ func _look_at(name: String, seconds: float) -> void:
 		return
 	var spot := home.digging.spot_in(name) if is_there else Vector2.ZERO
 	var is_in_light := not is_there or Gloom.is_lit(home.state, spot)
-	_put(name, Gloom.after(_levels.get(name, 0.0), seconds, is_in_light, not is_in_light and _has_light(name, spot)))
+	var lasts := Gloom.LASTS if Perks.has(home.state, Whose.id_of(home.state, name), Trades.MINER, Perks.DARK_EYES) else 1.0
+	_put(name, Gloom.after(_levels.get(name, 0.0), seconds, is_in_light, not is_in_light and _has_light(name, spot), lasts))
 	if _levels.get(name, 0.0) >= 1.0:
 		_pass_out(name)
 

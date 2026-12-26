@@ -1752,6 +1752,9 @@ func _step_working(seconds: float) -> void:
 		var unused := car_park_why(Session.state.builds[parked]) if parked != 0 else ""
 		if unused != "":
 			note = unused
+		if note == "":
+			var marked := _build_at_pointer(func(build: Dictionary) -> bool: return build.has("mark"))
+			note = Miners.mark_words(Session.state, Session.state.builds[marked]) if marked != 0 else ""
 	if door == null:
 		cursor = _cursor_for(tool)
 	var opening := _wait_line_at_pointer() if door == null and target.is_empty() and not is_off_hand else {}
