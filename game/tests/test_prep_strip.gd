@@ -13,7 +13,6 @@ var _was := []
 
 
 func _start(tree: SceneTree, plenty := true) -> void:
-	CookTrial.reset()
 	kitchen = KitchenLand.new()
 	kitchen.kitchen()
 	if not plenty:
@@ -41,8 +40,6 @@ func _end(tree: SceneTree) -> void:
 	Session.me = _was[1]
 	Session.world = _was[2]
 	Session.folder = _was[3]
-	CookTrial.reset()
-	CookTrial.forced = -1
 
 
 # Time passes on the host, and the strip hears what changed, and settles at the end of the frame.
@@ -59,7 +56,7 @@ func _pass(seconds: float) -> void:
 func _tell_strip(changes: Array) -> void:
 	for change in changes:
 		if change.get("do", "") == "made_dish" and change.by == SAM and change.id == strip.id:
-			strip.made(change.dish, change.many)
+			strip.made(change.dish, change.many, change.get("grade", 0))
 
 
 func _salads() -> int:
@@ -404,51 +401,26 @@ func _chop_on_the_marks() -> void:
 			board.feed_release(at)
 
 
-func test_a_rated_cut_fills_the_cook_bar(t):
+func test_careful_cuts_say_how_good_it_will_be(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
-	CookTrial.reset()
-	strip.pick("garden_salad")
-	await _pass(0.1)
-	strip.board.measure_food()
-	var at := Vector2(strip.board.steps.marks_of(0)[0], 0.6)
-	strip.board.feed_press(at)
-	t.eq(CookTrial.xp, CookTrial.XP.spot_on, "")
-	t.ok(strip.cook != null and strip.cook.is_inside_tree(), "the bar's in the strip")
-	await _end(tree)
-
-
-func test_the_cook_bar_keeps_its_xp_across_visits(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	await _start(tree)
-	CookTrial.reset()
 	strip.pick("garden_salad")
 	await _pass(0.1)
 	_chop_on_the_marks()
-	var xp := CookTrial.xp
-	t.eq(xp, 9 * CookTrial.XP.spot_on, "nine cuts, all spot on")
-	t.eq(CookTrial.level(), 2, "")
-	strip.queue_free()
-	await tree.process_frame
-	strip = PrepStrip.new(kitchen.table)
-	tree.root.add_child(strip)
-	await tree.process_frame
-	t.eq(CookTrial.xp, xp, "the same XP on the next visit")
+	t.eq(strip.steps.care(), 1.0, "")
+	t.eq(strip.cook.lot, Trades.GOOD, "as good as it gets at level 1")
+	t.ok(strip.cook.is_inside_tree(), "the bar's in the strip")
 	await _end(tree)
 
 
-func test_a_level_up_shows_on_the_bar(t):
+func test_the_cook_bar_goes_by_my_level(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	await _start(tree)
-	CookTrial.reset()
-	CookTrial.xp = CookTrial.FIRST - 1
-	strip.pick("garden_salad")
-	await _pass(0.1)
-	strip.board.measure_food()
-	var at := Vector2(strip.board.steps.marks_of(0)[0], 0.6)
-	strip.board.feed_press(at)
-	t.eq(CookTrial.level(), 2, "")
-	t.ok(strip.cook._shout > 0.0, "it says so")
+	Session.state.people[SAM].whose = "sam"
+	t.near(strip.cook.share(), 0.0, "")
+	kitchen.land.change({"do": "trade", "player": "sam", "trade": Trades.COOK, "learnt": 200.0})
+	strip.refresh()
+	t.near(strip.cook.share(), 0.5, "half way from level 2 to 3")
 	await _end(tree)
 
 
@@ -461,18 +433,6 @@ func test_chopping_asks_the_host_nothing_new(t):
 	_chop_on_the_marks()
 	var changes := kitchen.land.take_changes()
 	t.eq(changes, [], "chopping is all on my screen")
-	t.eq(Session.state.get("cook_xp", null), null, "")
 	await _end(tree)
 
 
-func test_no_bar_when_the_trial_is_off(t):
-	var tree: SceneTree = Engine.get_main_loop()
-	CookTrial.forced = 0
-	await _start(tree)
-	t.eq(strip.cook, null, "")
-	strip.pick("garden_salad")
-	await _pass(0.1)
-	var at := Vector2(strip.board.steps.marks_of(0)[0], 0.6)
-	strip.board.feed_press(at)
-	t.eq(CookTrial.xp, 0, "no XP either")
-	await _end(tree)

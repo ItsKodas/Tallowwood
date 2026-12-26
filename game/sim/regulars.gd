@@ -5,9 +5,9 @@ extends RefCounted
 # later they take the place of a car that was coming for the same thing (take_place), so they change who comes and never what the stop
 # earns. Each time, they get to know whoever made, grew or served what they had, or built where they sat. The rules are in FamiliarFaces.
 
-# How likely a new customer's remembered, and somebody who comes back keeps on. All food's the same until there are levels.
-const REMEMBERED := 0.05
-const KEEPS_ON := 0.75
+# How likely a new customer's remembered, and somebody who comes back keeps on, by the best of what they had (_best_of).
+const REMEMBERED := {Trades.PLAIN: 0.02, Trades.GOOD: 0.05, Trades.RIPPER: 0.1}
+const KEEPS_ON := {Trades.PLAIN: 0.5, Trades.GOOD: 0.75, Trades.RIPPER: 0.9}
 # Whoever has nobody of their own gets this customer of theirs today.
 const PROMISED := 3
 # With nobody wanting their usual for this long after they were due, they take any of the same sort of customer's place.
@@ -105,6 +105,35 @@ static func players_of(shopper: Dictionary) -> Dictionary:
 	return out
 
 
+# How good the best thing they had was. Staff's dishes are plain, and whatever else has nothing to say so is as if it were good.
+static func _best_of(shopper: Dictionary) -> int:
+	var best := 0
+	for one: Dictionary in shopper.get("had", []):
+		if one.how in ["made", "grew"]:
+			var grade := Trades.grade_of(one)
+			if grade == 0:
+				grade = Trades.PLAIN if Whose.is_staff(one.by) and Trades.of_item(one.item) != "" else Trades.GOOD
+			best = maxi(best, grade)
+	return best if best > 0 else Trades.GOOD
+
+
+# What says whether they keep on: how good what they had was. But for whoever's only served them or built where they sit, plain food
+# isn't their doing, and doesn't lose them anybody.
+static func _keeps_by(shopper: Dictionary, face: Dictionary, best: Array) -> int:
+	var grade := _best_of(shopper)
+	return grade if best.any(func(player): return FamiliarFaces.knows(face, player).made > 0) else maxi(grade, Trades.GOOD)
+
+
+# Whether half of all there's room for know this player best already, and no fewer than there'd be room for if they played alone. With
+# friends playing too, the rest is left for theirs, however good one cook is.
+func _has_plenty(player: String) -> bool:
+	var state := _home().state
+	if state.get("last_on", {}).keys().filter(func(one): return FamiliarFaces.is_lately(state, one)).size() < 2:
+		return false
+	var theirs: int = state.get("faces", {}).values().filter(func(face): return not FamiliarFaces.is_lost(state, face) and player in FamiliarFaces.best(state, face)).size()
+	return theirs >= maxi(FamiliarFaces.ROOM + FamiliarFaces.EACH, FamiliarFaces.room(state) / 2)
+
+
 # They're back in their car, so it's settled whether they'll be here again.
 func left(shopper: Dictionary, kind: String) -> void:
 	var home := _home()
@@ -121,7 +150,7 @@ func left(shopper: Dictionary, kind: String) -> void:
 		# They only stop coming on a day whoever they know best has played.
 		var best := FamiliarFaces.best(state, face)
 		var today := _players_today()
-		if not best.is_empty() and best.all(func(player): return player in today) and (keep_roll if keep_roll >= 0.0 else _luck.randf()) >= KEEPS_ON:
+		if not best.is_empty() and best.all(func(player): return player in today) and (keep_roll if keep_roll >= 0.0 else _luck.randf()) >= KEEPS_ON[_keeps_by(shopper, face, best)]:
 			face = {}
 		home.change({"do": "face", "id": shopper.id, "face": face})
 		return
@@ -129,8 +158,8 @@ func left(shopper: Dictionary, kind: String) -> void:
 		return
 	var own := _promised(who)
 	# Not for friends who've stopped playing, or what they left behind would bring them more every day.
-	var is_remembered: bool = who.keys().any(func(player): return who[player].has("made") and FamiliarFaces.is_lately(state, player)) and FamiliarFaces.count(state) < FamiliarFaces.room(state) \
-		and (new_roll if new_roll >= 0.0 else _luck.randf()) < REMEMBERED
+	var is_remembered: bool = who.keys().any(func(player): return who[player].has("made") and FamiliarFaces.is_lately(state, player) and not _has_plenty(player)) and FamiliarFaces.count(state) < FamiliarFaces.room(state) \
+		and (new_roll if new_roll >= 0.0 else _luck.randf()) < REMEMBERED[_best_of(shopper)]
 	if own == "" and not is_remembered:
 		return
 	face = {"kind": kind, "visits": 1, "knows": {}, "own": own, "had": {}, "due": FamiliarFaces.due_in(state, _luck)}
@@ -194,6 +223,16 @@ func note_missed(player: String, more: int, who := 0, words := "") -> void:
 	missed.many += more
 	if words != "":
 		missed.said = (missed.said + [{"who": RestTalk.name_of(home.state, who), "words": words}]).slice(-FamiliarFaces.MOST_SAID)
+	home.change({"do": "missed", "player": player, "missed": missed})
+
+
+# Somebody away got better at a trade: {trade: the level they're on now}.
+func note_level(player: String, trade: String, level: int) -> void:
+	var home := _home()
+	if player in connected() or Whose.name_of(home.state, player) == "":
+		return
+	var missed: Dictionary = home.state.get("missed", {}).get(player, {"many": 0, "said": []}).duplicate(true)
+	missed.get_or_add("up", {})[trade] = level
 	home.change({"do": "missed", "player": player, "missed": missed})
 
 

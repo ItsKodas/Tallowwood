@@ -6,8 +6,9 @@ extends RefCounted
 # and built: how many they made or grew something for them, served them, or built where they sat}}. own is whoever was promised them,
 # or "". had is {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them
 # one of these is their first.
-# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said}}: how many
-# people had something of theirs while they were away, and the last few things said about them, as {who, words}.
+# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up}}: how many
+# people had something of theirs while they were away, the last few things said about them, as {who, words}, and any levels they got to,
+# as {trade: level}.
 
 # A friend who's played in this long counts as one of who plays here.
 const LATELY := 14.0 * 24.0 * 60.0 * 60.0
@@ -133,7 +134,12 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	var missed: Dictionary = to.get("missed", {})
 	if missed.has(from):
 		var more: Dictionary = missed.get(player, {"many": 0, "said": []})
+		var up := _ups(missed[from])
+		for trade: String in _ups(more):
+			up[trade] = maxi(more.up[trade], up.get(trade, 0))
 		missed[player] = {"many": more.many + missed[from].many, "said": (missed[from].said + more.said).slice(-MOST_SAID)}
+		if not up.is_empty():
+			missed[player].up = up
 		missed.erase(from)
 
 
@@ -170,7 +176,20 @@ static func drop_bad(state: Dictionary) -> void:
 		if player is String and all[player] is Dictionary:
 			var said: Variant = all[player].get("said")
 			missed[player] = {"many": _whole(all[player].get("many")), "said": (said if said is Array else []).filter(func(one): return one is Dictionary and one.get("who") is String and one.get("words") is String).slice(-MOST_SAID)}
+			var up := _ups(all[player])
+			if not up.is_empty():
+				missed[player].up = up
 	state.missed = missed
+
+
+# The levels somebody reached while they were away (Regulars.note_level), {trade: level}, whatever isn't one left out.
+static func _ups(missed: Dictionary) -> Dictionary:
+	var out := {}
+	var up: Variant = missed.get("up")
+	for trade in up if up is Dictionary else {}:
+		if Trades.NAMES.has(trade) and up[trade] is int and up[trade] > 1 and up[trade] <= Trades.MOST:
+			out[trade] = up[trade]
+	return out
 
 
 static func _whole(value: Variant) -> int:

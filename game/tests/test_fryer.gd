@@ -299,7 +299,7 @@ func test_a_late_click_still_counts(t):
 	four_in()
 	_clock(65.8)
 	t.eq(fry(SAM, "lift", false, 0, 0, -1, 64.5), "", "")
-	t.eq(land.today.fried[0].well, 1.0, "judged at 64.5: not overcooked")
+	t.near(land.today.fried[0].well, 1.0 - 0.5 * 13.5 / 14.0, "judged at 64.5: not overcooked")
 	t.eq(the().hanging.cold_at, 124.5, "")
 	# Too late is judged at the furthest it's trusted back.
 	land.set_build(fryer, {"hanging": {}})
@@ -308,14 +308,14 @@ func test_a_late_click_still_counts(t):
 	_clock(267.0)
 	t.eq(fry(SAM, "lift", false, 0, 0, -1, 260.0), "", "")
 	t.eq(the().hanging.cold_at, 265.5 + Hot.HANDS_SECONDS, "1.5 s back")
-	t.near(land.today.fried[1].well, 0.6, "overcooked")
+	t.near(land.today.fried[1].well, 0.25, "overcooked")
 	# A now ahead of the host's is judged at the host's.
 	land.set_build(fryer, {"hanging": {}})
 	_clock(300.0)
 	four_in(true, JO)
 	_clock(364.0)
 	t.eq(fry(JO, "lift", false, 0, 0, -1, 370.0), "", "")
-	t.eq(land.today.fried[2].well, 1.0, "not at 70 s")
+	t.near(land.today.fried[2].well, 1.0 - 0.5 * 13.0 / 14.0, "not at 70 s")
 	t.eq(the().hanging.cold_at, 364.0 + Hot.HANDS_SECONDS, "")
 	_reset()
 

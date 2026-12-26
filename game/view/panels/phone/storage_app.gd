@@ -457,6 +457,8 @@ func _fill() -> void:
 	stacks.slots = counts.keys().map(func(item):
 		var sum := {"item": item, "count": counts[item]}
 		sum.merge(Bag.oldest(held[item]))
+		# That's how good the first to go is, not all of them.
+		sum.erase("grade")
 		return sum)
 	_goes_off.visible = soon > 0
 	_goes_off.text = GOES_OFF_ONE if soon == 1 else (GOES_OFF % soon if soon > 1 else " ")

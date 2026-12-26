@@ -1,5 +1,8 @@
 # Cut quality at the prep table: a first taste of trade levels
 
+*Since 26 December 2026 the trial's over: the rated cuts are in the game for everyone, and its make-believe level bar became the real
+Cook level ([plan](../plans/2026-12-26-cooks-learn.md)).*
+
 **Status:** approved by the owner on 18 December 2026 ("Approve and build"), after a builder check and three critics, whose
 fixes are in, and the owner answered the four questions the reviews raised. Their choices are
 marked *(owner)*; the rest are mine, marked *(my call)*, for them to change. It builds on the hands-on prep design,

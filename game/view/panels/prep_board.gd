@@ -30,12 +30,13 @@ const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "
 const STILL_TAKES := 0.3
 # How long a pile shakes when the bowl won't take a piece from it.
 const SHAKE := 0.25
-# For the cook trial (see CookTrial): whole foods are drawn this much bigger, so their marks are easy to aim at, and how a
+# Whole foods are drawn this much bigger than their pieces, so their marks are easy to aim at, and how a
 # cut went shows over the food this long.
 const FOOD_BIG := 2.0
 const POP := 0.5
+const RATINGS := {"spot_on": "Spot on", "near_enough": "Near enough", "bit_off": "Bit off"}
 const POP_COLORS := {"spot_on": Color("ffd45c"), "near_enough": PlainLook.CREAM, "bit_off": PlainLook.FAINT}
-# The knife's edge in the cook trial, and the dotted line down through the food that says where it'll cut.
+# The knife's edge, and the dotted line down through the food that says where it'll cut.
 const EDGE := Color("ffd45c")
 # What a click sends hops to where it goes this long, this high (of the board's height), and squashes as it lands this long.
 const GLIDE := 0.25
@@ -63,7 +64,7 @@ var _mouse := Vector2(-1.0, -1.0)
 var _knife := 0.0
 # The food whose piece last went back to its pile, and how long it still shakes.
 var refused := ""
-# How each food's last cut went, for the cook trial: food index to {word, t}.
+# How each food's last cut went: food index to {word, t}.
 var popups := {}
 # The board size the foods' marks were last measured at.
 var _measured := Vector2.ZERO
@@ -76,7 +77,7 @@ var glides: Array = []
 var hush := false
 # How far the wrap looks rolled: clicks roll it over a moment, drags right under the mouse.
 var shown_roll := 0.0
-# For the cook trial's knife: each food's left edge and how wide its columns are, in board spots, as last measured.
+# For the knife: each food's left edge and how wide its columns are, in board spots, as last measured.
 var _lefts: Array = []
 var _column := 0.0
 
@@ -84,7 +85,7 @@ var _column := 0.0
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# Not clipped: the cook trial's knife reaches up past the board's top, as the pointer would.
+	# Not clipped: the knife reaches up past the board's top, as the pointer would.
 	clip_contents = false
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -111,17 +112,15 @@ func feed_press(at: Vector2) -> void:
 	_mouse = at
 	if size.x > 0.0:
 		steps.shape = Vector2(1.0, size.y / size.x)
-	var is_trial := CookTrial.is_on()
-	if is_trial:
-		_measure()
-		# The cut lands on the food's columns, right where the knife's edge shows.
-		var over := steps.food_at(at)
-		if steps.step == PrepSteps.CHOP and over >= 0 and not steps.is_cut(over):
-			at.x = cut_x(over, at.x)
+	_measure()
+	# The cut lands on the food's columns, right where the knife's edge shows.
+	var over := steps.food_at(at)
+	if steps.step == PrepSteps.CHOP and over >= 0 and not steps.is_cut(over):
+		at.x = cut_x(over, at.x)
 	var said := steps.press(at)
-	if is_trial and steps.last_cut >= 0:
+	if steps.last_cut >= 0:
 		for word in said:
-			if CookTrial.XP.has(word):
+			if RATINGS.has(word):
 				popups[steps.last_cut] = {"word": word, "t": 0.0}
 	_tell(said)
 	_from = steps.held
@@ -235,7 +234,7 @@ func _follow_roll() -> void:
 		shown_roll = steps.rolled
 
 
-# Where a cut at x on food i lands in the cook trial: on the nearest line between its columns, on the food.
+# Where a cut at x on food i lands: on the nearest line between its columns, on the food.
 func cut_x(i: int, x: float) -> float:
 	_measure()
 	if i >= _lefts.size() or _column <= 0.0:
@@ -245,10 +244,10 @@ func cut_x(i: int, x: float) -> float:
 	return clampf(left + roundf((x - left) / _column) * _column, span.x, span.y)
 
 
-# Where the knife's edge is, in the cook trial's chop: over the food under the mouse, where a click would cut it. INF when
+# Where the knife's edge is, while there's chopping: over the food under the mouse, where a click would cut it. INF when
 # there's no knife.
 func knife_edge() -> float:
-	if steps == null or steps.step != PrepSteps.CHOP or not CookTrial.is_on() or _mouse.y < 0.0:
+	if steps == null or steps.step != PrepSteps.CHOP or _mouse.y < 0.0:
 		return INF
 	var over := steps.food_at(_mouse)
 	if over < 0 or steps.is_cut(over):
@@ -256,7 +255,7 @@ func knife_edge() -> float:
 	return cut_x(over, _mouse.x)
 
 
-# Over a food to chop in the cook trial, the knife is the pointer, so the mouse's own arrow hides.
+# Over a food to chop, the knife is the pointer, so the mouse's own arrow hides.
 func hides_pointer() -> bool:
 	return knife_edge() != INF
 
@@ -407,7 +406,7 @@ func _draw_heap(food: String, spot: Vector2) -> void:
 		_picture(PrepPictures.piece_of(food), _heap_spot(food, spot, k))
 
 
-# Where each food's cuts should go and how far across it reaches, from its picture as drawn, for the cook trial. Each mark
+# Where each food's cuts should go and how far across it reaches, from its picture as drawn. Each mark
 # is on a whole column of the picture, across the part you can see. Done again only when the board's size changes.
 func measure_food() -> void:
 	if steps == null or size.x <= 0.0:
@@ -445,7 +444,7 @@ func measure_food() -> void:
 	_measured = size
 
 
-# How big a pixel of a whole food is drawn in the cook trial: FOOD_BIG times the usual, or less if that wouldn't fit its slot
+# How big a pixel of a whole food is drawn: FOOD_BIG times the usual, or less if that wouldn't fit its slot
 # or under the top of the board with its ticks. Always whole pixels of the screen.
 func _food_px() -> float:
 	var dot := _dot()
@@ -463,39 +462,21 @@ func _measure() -> void:
 
 
 func _draw_food() -> void:
-	var dot := _dot()
-	var is_trial := CookTrial.is_on()
-	if is_trial:
-		_measure()
+	_measure()
 	for i in steps.foods.size():
 		var spot := Vector2(steps.food_x(i), 0.6)
 		if steps.is_cut(i):
 			_draw_heap(steps.foods[i], spot)
 			continue
-		var icon := Icons.texture(steps.foods[i])
-		if is_trial:
-			_draw_big_food(i, icon, spot)
-			continue
-		_texture(icon, spot)
-		# Each cut so far is a gap across it.
-		var wide := icon.get_size().x * dot
-		for j in steps.cuts[i]:
-			var x := roundf(_at(spot).x - wide * 0.5 + wide * (j + 1) / (PrepSteps.CUTS + 1.0))
-			draw_rect(Rect2(Vector2(x, size.y * 0.3), Vector2(dot * 0.5, size.y * 0.55)), WOOD)
+		_draw_big_food(i, Icons.texture(steps.foods[i]), spot)
 	if steps.step != PrepSteps.CHOP:
 		return
 	# The knife hangs over the food under the mouse, and comes down when it cuts.
-	var over := steps.food_at(_mouse) if _mouse.y >= 0.0 else -1
-	if over < 0 or steps.is_cut(over):
-		return
-	var lift := 0.0 if _knife > 0.0 else 0.12
-	if is_trial:
-		_draw_knife(over, knife_edge())
-	else:
-		_picture("knife", Vector2(clampf(_mouse.x, steps.food_x(over) - 0.04, steps.food_x(over) + 0.04), 0.4 - lift))
+	if knife_edge() != INF:
+		_draw_knife(steps.food_at(_mouse), knife_edge())
 
 
-# A whole food in the cook trial: bigger, with pencil ticks at its top and bottom edges where its cuts should go, and a gap
+# A whole food: bigger than its pieces, with pencil ticks at its top and bottom edges where its cuts should go, and a gap
 # where each cut really landed.
 func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
 	var dot := _dot()
@@ -516,7 +497,7 @@ func _draw_big_food(i: int, icon: Texture2D, spot: Vector2) -> void:
 		draw_rect(Rect2(Vector2(x, bottom), Vector2(dot, px)), ink)
 
 
-# The cook trial's knife: the pointer, sliding across above food i with its edge at edge, on a line between the food's
+# The knife: the pointer, sliding across above food i with its edge at edge, on a line between the food's
 # columns, and a dotted line down through the food from it. It comes down into the food when it cuts.
 func _draw_knife(i: int, edge: float) -> void:
 	var dot := _dot()
@@ -546,7 +527,7 @@ func _draw_popups() -> void:
 	for i in popups:
 		var along: float = clampf(popups[i].t / POP, 0.0, 1.0)
 		var word: String = popups[i].word
-		var text: String = CookTrial.WORDS[word]
+		var text: String = RATINGS[word]
 		var ink: Color = POP_COLORS[word]
 		ink.a = 1.0 - along * along
 		var font_size := Brush.WORDS - 2

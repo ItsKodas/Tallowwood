@@ -459,7 +459,8 @@ func bring(name: String, id: int) -> String:
 		if which == -1:
 			return Kitchen.COLD_PLATE
 		plate = plates.pop_at(which)
-	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if Ages.is_home(plate) else 0)
+	var tip := home.learning.tip_for(id, dish, [plate])
+	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if Ages.is_home(plate) else 0) + tip
 	if order.seated:
 		home.today.tips = home.today.get("tips", 0) + MealOrders.TIP
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
@@ -475,6 +476,8 @@ func bring(name: String, id: int) -> String:
 	var sale := {"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}
 	if took != name:
 		sale.took = took
+	if tip > 0:
+		sale.tip = tip
 	# They paid for goods first, so they're counted already.
 	if home.traffic.has_bought(id):
 		sale.extra = true

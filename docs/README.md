@@ -1,13 +1,13 @@
 # What's in the docs folder
 
-*Brought up to date on 25 December 2026. When a design's own first lines disagree with this page about whether it's built, this page is right.*
+*Brought up to date on 26 December 2026. When a design's own first lines disagree with this page about whether it's built, this page is right.*
 
 **Start here**
 
 | | |
 |---|---|
 | [The game plan](game-plan.md) | What the game is, what's decided, what's in it, and where it's going |
-| [The trades](trades.md) | Each friend's own craft. A direction, not built |
+| [The trades](trades.md) | Each friend's own craft. A direction. Only the Cook's levels are built |
 | [The code map](code-map.md) | How the code, saves and co-op work, and how to run the tests |
 | [The changelog](../game/CHANGELOG.md) | What came out in each version, and how to make a release |
 | [The website's README](../website/README.md) | How tallowwood.dev is kept up to date |
@@ -23,7 +23,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 
 | Design | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Two steps are built and came out in 0.17.0: food knows who made it and drivers say so ([plan](superpowers/plans/2026-12-25-they-know-who-did-it.md)), and some of them come back, with a card for what you missed ([plan](superpowers/plans/2026-12-25-they-come-back.md)). Next, cooks learn |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first two steps came out in 0.17.0: food knows who made it and drivers say so ([plan](superpowers/plans/2026-12-25-they-know-who-did-it.md)), and some of them come back, with a card for what you missed ([plan](superpowers/plans/2026-12-25-they-come-back.md)). Cook levels are built and not released: food comes out Plain, Good or Ripper, and Cooks learn as it sells ([plan](superpowers/plans/2026-12-26-cooks-learn.md)). Next, the Trades app and the Cook's tree |
 | [Rubble, crushing and gold](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | A proposal. Gold is only for jewellery in The General Store, so panning waits till then |
 | [Building materials by chapter](superpowers/specs/2026-12-25-building-materials-design.md) | Not approved |
 | [Land, mailbox and newspaper](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | The mailbox and paper are built. Buying land and the agency aren't approved |
@@ -33,7 +33,6 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 | [Deeper cooking](superpowers/specs/2026-12-19-deeper-cooking-design.md) | Food that keeps, the fryer and the hotbox are built. The stove, freezer, frozen meals and microwave moved to The Café |
 | [Car parks](superpowers/specs/2026-12-17-car-parks-design.md) | Laying them out and lots of cars at once are built. The last two steps aren't |
 | [The tech tree](superpowers/specs/2026-12-21-tech-tree-design.md) | Built as Research, apart from the last step (phone shops, goods and recipes). The nine chapters' trees will replace it |
-| [Cut quality](superpowers/specs/2026-12-18-cut-quality-design.md) | Built as a trial, with a level bar that isn't saved. It only shows when the game's run from the project folder, not in the download |
 
 ### Built
 
@@ -42,7 +41,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 | The land and the look | [map and camera](superpowers/specs/2026-12-15-map-and-camera-design.md), [dark nights](superpowers/specs/2026-12-16-dark-nights-design.md), [smoother hitboxes](superpowers/specs/2026-12-17-smoother-hitboxes-design.md), [string lights](superpowers/specs/2026-12-17-string-lights-design.md), [sleep moves](superpowers/specs/2026-12-19-sleep-moves-design.md), [walk to bed](superpowers/specs/2026-12-16-walk-to-bed-design.md) |
 | Building | [buildings](superpowers/specs/2026-12-15-buildings-design.md), [build mode](superpowers/specs/2026-12-17-build-mode-design.md) *(its Plan side is gone)*, [the build tray](superpowers/specs/2026-12-18-build-tray-kinds-design.md), [select in build mode](superpowers/specs/2026-12-19-select-in-build-mode-design.md), [cosier buildings](superpowers/specs/2026-12-25-cosy-buildings-design.md) |
 | Selling and staff | [counter and staff](superpowers/specs/2026-12-15-kitchen-and-staff-design.md), [service bell](superpowers/specs/2026-12-16-service-bell-design.md), [storage app and shop zones](superpowers/specs/2026-12-18-storage-app-and-zones-design.md), [Business Management](superpowers/specs/2026-12-19-business-management-design.md), [storage markers](superpowers/specs/2026-12-19-storage-markers-design.md) |
-| Food and farming | [barbecue](superpowers/specs/2026-12-16-bbq-cooking-design.md), [prep by hand](superpowers/specs/2026-12-18-hands-on-prep-design.md), [pastries](superpowers/specs/2026-12-21-pastries-design.md), [staff planting and fields](superpowers/specs/2026-12-24-staff-planting-and-fields-design.md), [one water tank, gutters and pipes](superpowers/specs/2026-12-25-water-tank-and-pipes-design.md) |
+| Food and farming | [barbecue](superpowers/specs/2026-12-16-bbq-cooking-design.md), [prep by hand](superpowers/specs/2026-12-18-hands-on-prep-design.md), [cut quality](superpowers/specs/2026-12-18-cut-quality-design.md), [pastries](superpowers/specs/2026-12-21-pastries-design.md), [staff planting and fields](superpowers/specs/2026-12-24-staff-planting-and-fields-design.md), [one water tank, gutters and pipes](superpowers/specs/2026-12-25-water-tank-and-pipes-design.md) |
 | The road | [rest area](superpowers/specs/2026-12-15-rest-area-design.md), [parking bays](superpowers/specs/2026-12-16-parking-design.md), [parking app](superpowers/specs/2026-12-16-parking-app-design.md), [roads](superpowers/specs/2026-12-25-roads-design.md) |
 | People and the town | [livelier people](superpowers/specs/2026-12-17-livelier-people-design.md), [characters](superpowers/specs/2026-12-19-characters-design.md), [the town](superpowers/specs/2026-12-16-town-design.md), [the late taxi and 3 am](superpowers/specs/2026-12-23-late-taxi-and-3am-design.md) |
 | The mine and metal | [the mine and metal](superpowers/specs/2026-12-22-mine-and-metal-design.md), [a mine you dig yourselves](superpowers/specs/2026-12-22-dig-your-own-mine-design.md), [a mine with no edge](superpowers/specs/2026-12-23-endless-mine-design.md), [the blocked mine and bronze](superpowers/specs/2026-12-23-blocked-mine-and-bronze-design.md), [its music](superpowers/specs/2026-12-22-mine-music-brief.md) |

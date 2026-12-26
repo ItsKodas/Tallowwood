@@ -117,7 +117,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 		return out
 	var dish: String = Frying.FOODS[food].makes
 	var record := {"dish": dish, "many": count, "in_by": basket.get("in_by", []).duplicate(), "down_by": basket.get("down_by", ""),
-		"shaken_by": basket.get("shaken_by", ""), "lifted_by": name, "well": Frying.how_well(basket, at)}
+		"shaken_by": basket.get("shaken_by", ""), "lifted_by": name, "well": Frying.how_well(basket, at, name != basket.get("down_by", ""))}
 	if Frying.stage(basket, at) == Frying.BURNT:
 		record.well = 0.0
 		out.hanging = {"item": Ages.BURNT, "count": count, "cold_at": 0.0}
@@ -126,7 +126,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 		return out
 	home.staff.worth.turned({food: count}, dish, count)
 	# It's whoever lowered it's, whoever lifts it.
-	var whose := Whose.mark(state, record.down_by)
+	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well)
 	var left := count
 	for box in Frying.hotboxes_for(state, fryer):
 		var slots: Array = state.builds[box].get("slots", []).duplicate(true)
@@ -141,6 +141,8 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 	home.today.fried.append(record)
 	# A copy, so the news never shares in_by with the day's record.
 	out.news = record.duplicate(true).merged({"do": "fried", "to_hotbox": count - left, "id": id, "at": Plot.middle_of(fryer)})
+	if whose.has("grade"):
+		out.news.grade = whose.grade
 	return out
 
 

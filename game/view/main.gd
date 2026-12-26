@@ -2061,8 +2061,11 @@ func _on_changed(change: Dictionary) -> void:
 					hands.string_hung(change)
 			"sale":
 				# Someone who put nothing in the honesty box gets no coin.
-				if change.paid > 0:
-					_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+				var tip: int = change.get("tip", 0)
+				if change.paid > tip:
+					_overlay.float_up("coin", "+$%d" % (change.paid - tip), change.at)
+				if tip > 0:
+					_overlay.float_up("coin", "+$%d tip" % tip, change.at)
 				if is_here:
 					folks.please_near(change.at)
 			"says":
@@ -2099,9 +2102,15 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say(change.why, 5.0, News.WARNING)
 			"made_dish":
 				if change.by == Session.me:
-					_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
+					_overlay.float_up(change.dish, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
 					if panel is PrepStrip and change.id == panel.id:
-						panel.made(change.dish, change.many)
+						panel.made(change.dish, change.many, change.get("grade", 0))
+			"fried":
+				if Session.me in [change.down_by, change.lifted_by] and change.has("grade"):
+					_overlay.float_up(change.dish, "+%d%s" % [change.many, Trades.after(change.grade)], change.at)
+			"trade":
+				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
+					around.news.say(Trades.up_words(change.trade, change.up), 7.0, News.INFO)
 			"emptied":
 				var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 				if change.money > 0:
@@ -2136,7 +2145,7 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
 
 

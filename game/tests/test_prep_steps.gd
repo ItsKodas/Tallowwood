@@ -197,7 +197,7 @@ func test_a_whole_lot_of_every_dish(t):
 
 func test_the_words_say_what_to_do(t):
 	var steps := PrepSteps.new("salad_sandwich", 6)
-	t.eq(steps.words(), "Click each one to chop it", "")
+	t.eq(steps.words(), "Cut on the marks. The closer, the better", "")
 	chop_all(steps)
 	t.eq(steps.words(), "Click or drag in a slice of bread", "")
 	drag(steps, "loaves")

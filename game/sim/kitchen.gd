@@ -5,7 +5,7 @@ extends RefCounted
 #
 # state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
 # many. That's staff, who wait out a bar. Players make a lot by hand on their own PC instead: {id, dish, by_hand, took, lot},
-# with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's
+# with how long it's taken so far and which lot in a row it is, and done, again and care once they've said it's packed. A person's
 # plates are what's in their hands, a record each: see Plates. Missing is []. A counter's ticket is {id, dish}: who's at the front
 # and what they want, with order at a till that takes orders only, or for a goods buyer {id, item, many}.
 #
@@ -100,16 +100,17 @@ func prep(name: String, id: int, dish: String) -> String:
 
 
 # A player's lot is packed. Never refused for being quick: it's held till the host's floor, then made. With again, the same
-# dish starts over straight after, if there's enough, so staff at the table don't step back in between lots.
-func prep_done(name: String, id: int, dish: String, again: bool) -> String:
+# dish starts over straight after, if there's enough, so staff at the table don't step back in between lots. care is how careful the
+# cuts were, from 0 to 1, or under 0 when nobody says.
+func prep_done(name: String, id: int, dish: String, again: bool, care := -1.0) -> String:
 	var home := _home()
 	var job: Dictionary = home.state.get("prepping", {}).get(name, {})
 	if not job.get("by_hand", false) or job.id != id or job.dish != dish or job.get("done", false):
 		return Homestead.NONSENSE
 	if job.took < Dishes.HAND_SECONDS:
-		home.change({"do": "prepping", "name": name, "job": job.merged({"done": true, "again": again}, true)})
+		home.change({"do": "prepping", "name": name, "job": job.merged({"done": true, "again": again, "care": care}, true)})
 		return ""
-	_finish_by_hand(name, job.merged({"again": again}, true))
+	_finish_by_hand(name, job.merged({"again": again, "care": care}, true))
 	return ""
 
 
@@ -146,7 +147,8 @@ func _finish(name: String, job: Dictionary) -> void:
 	home.staff.worth.turned(recipe.takes, job.dish, recipe.gives)
 	home.staff.worth.made(name, job.dish, recipe.gives)
 	var left: int = recipe.gives
-	var like := Ages.stamp(job.dish, "fridge").merged(Whose.mark(home.state, name))
+	var whose := Trades.mark(home.state, name, Trades.of_item(job.dish), job.get("care", -1.0)) if Trades.of_item(job.dish) != "" else Whose.mark(home.state, name)
+	var like := Ages.stamp(job.dish, "fridge").merged(whose)
 	if is_home_batch(took):
 		like[Ages.HOME] = true
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
@@ -156,7 +158,7 @@ func _finish(name: String, job: Dictionary) -> void:
 		if left == 0:
 			break
 	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
-	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
+	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)}.merged({"grade": whose.grade} if whose.has("grade") else {}))
 
 
 # Whether a lot made from what Pockets.take took ({item: records}) is made here: only if it took something that could be made
@@ -415,15 +417,18 @@ func hand_over(name: String, id: int, plate: Dictionary) -> void:
 	var dish: String = plate.dish
 	var state := home.state
 	var counter: Dictionary = state.builds[id]
-	var paid := Dishes.price(dish) + (Ages.HOME_TIP if Ages.is_home(plate) else 0)
+	var who: int = counter.ticket.id
+	var tip := home.learning.tip_for(who, dish, [plate])
+	var paid := Dishes.price(dish) + (Ages.HOME_TIP if Ages.is_home(plate) else 0) + tip
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid
-	var who: int = counter.ticket.id
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.change({"do": "money", "money": state.money + paid})
 	# Someone who's paid for something already is one customer, not two.
 	var again := {"extra": true} if home.traffic.has_bought(who) else {}
+	if tip > 0:
+		again.tip = tip
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name}.merged(again))
 	home.thanks.sold(who, dish, [plate], [name])
 	home.traffic.count_fed(who)
