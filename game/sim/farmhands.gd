@@ -430,7 +430,7 @@ func _look() -> bool:
 	var blocked := home.in_the_way()
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if Water.fills_cans(state, id):
+		if Water.fills_farmhands(state, id):
 			var from := {}
 			for cell: Vector2i in Trips.beside(build, blocked):
 				from[part_at(cell)] = true
@@ -742,7 +742,7 @@ func _takes_off(walker: Dictionary, zone: int, id: int) -> Dictionary:
 func _fill(walker: Dictionary, needed: int) -> bool:
 	var home := _home()
 	var state := home.state
-	var ids: Array = state.builds.keys().filter(func(id: int) -> bool: return Water.fills_cans(state, id) and not _is_skipped(walker, id))
+	var ids: Array = state.builds.keys().filter(func(id: int) -> bool: return Water.fills_farmhands(state, id) and not _is_skipped(walker, id))
 	_by_distance(state, ids, walker.at)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]

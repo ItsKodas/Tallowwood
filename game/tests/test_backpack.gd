@@ -62,7 +62,7 @@ func test_takes_from_the_backpack_first(t):
 
 func test_a_new_arrival_has_a_small_pack(t):
 	open_up()
-	t.eq([land.state.people[SAM].back, land.state.people[SAM].pack], ["small_pack", Bag.empty(8)], "")
+	t.eq([land.state.people[SAM].back, land.state.people[SAM].pack], ["small_pack", [{"item": Things.BOTTLE, "count": 1}] + Bag.empty(7)], "with their water bottle in it")
 
 
 func test_chopping_spills_into_the_backpack(t):
@@ -108,7 +108,7 @@ func test_fetching_and_storing_use_the_backpack(t):
 	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, {"item": "stone", "count": 5}, null, null]})
 	t.eq(land.request(SAM, "fetch", {"id": crate, "slot": 0, "many": 20}), "", "")
 	t.eq(pack_count(SAM, "wood"), 20, "into the backpack")
-	t.eq(land.request(SAM, "store", {"id": crate, "slot": 0, "many": 5, "list": "pack"}), "", "")
+	t.eq(land.request(SAM, "store", {"id": crate, "slot": 1, "many": 5, "list": "pack"}), "", "")
 	t.eq([pack_count(SAM, "wood"), Bag.count(land.state.builds[crate].slots, "wood")], [15, 5], "and back from it")
 	t.eq(land.request(SAM, "store", {"id": crate, "slot": 0, "many": 5, "list": "pockets"}), Homestead.NONSENSE, "")
 	t.eq(land.request(SAM, "store", {"id": crate, "slot": 8, "many": 5, "list": "pack"}), Homestead.NONSENSE, "")
