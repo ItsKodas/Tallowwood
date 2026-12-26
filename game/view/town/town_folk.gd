@@ -196,6 +196,14 @@ func drawn_at(who: int) -> Variant:
 
 
 # Where all of those drawn now are. Doors open for them.
+# {who: where they are}.
+func walkers() -> Dictionary:
+	var out := {}
+	for who in _drawn:
+		out[who] = _drawn[who].pose.at
+	return out
+
+
 func spots() -> Array:
 	return _drawn.values().map(func(one): return one.pose.at)
 

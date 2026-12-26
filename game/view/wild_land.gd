@@ -21,7 +21,7 @@ var _wild := {}
 var _pieces := {}
 var _around := []
 var _changed := {}
-# Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D, "is_fine": bool}}
+# Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D, "what": String, "is_fine": bool}}
 var _drawn := {}
 # The same, for the bush around it.
 var _drawn_around := {}
@@ -114,6 +114,21 @@ func before(spot: Vector2) -> Array:
 	return out
 
 
+# The trees that drop leaves near here, for BlownLeaves.
+func trees_near(middle: Vector2, reach: Vector2) -> Array:
+	var out := []
+	for cell in Plot.cells(Rect2i(Vector2i((middle - reach).floor()), Vector2i((reach * 2.0).ceil()))):
+		var one: Dictionary = _drawn.get(cell, _drawn_around.get(cell, {}))
+		if not one.is_empty() and one.what in WildLook.SHEDS:
+			out.append([Vector2(one.stands.origin.x, one.stands.origin.z), one.what, 0.0])
+	return out
+
+
+# Of all the trees in one of the other places, [[spot, what, how high its foot is]].
+static func only_near(trees: Array, middle: Vector2, reach: Vector2) -> Array:
+	return trees.filter(func(tree: Array) -> bool: return absf(tree[0].x - middle.x) < reach.x and absf(tree[0].y - middle.y) < reach.y)
+
+
 func change(cell: Vector2i) -> void:
 	_changed[_piece_of(cell)] = true
 	_shaking.erase(cell)
@@ -201,7 +216,7 @@ static func _make(cells: Dictionary, drawn: Dictionary) -> Node3D:
 		many.instance_count = alike[key].size()
 		for i in alike[key].size():
 			many.set_instance_transform(i, alike[key][i][1])
-			drawn[alike[key][i][0]] = {"many": many, "number": i, "stands": alike[key][i][1], "is_fine": key[0] in WildLook.FINE}
+			drawn[alike[key][i][0]] = {"many": many, "number": i, "stands": alike[key][i][1], "what": key[0], "is_fine": key[0] in WildLook.FINE}
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		if key[0] in WildLook.FINE:

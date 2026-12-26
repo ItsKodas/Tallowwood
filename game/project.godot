@@ -38,6 +38,14 @@ wind={
 "type": "vec4",
 "value": Vector4(0.94, 0.34, 0, 0)
 }
+trodden={
+"type": "sampler2D",
+"value": ""
+}
+trodden_from={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 blades_spared={
 "type": "float",
 "value": 0.0

@@ -28,6 +28,9 @@ const FINE := ["grass", "weeds", "flowers"]
 const GROWS := ["grass", "weeds"]
 # What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
 const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}, "jacaranda": {"low": 2.5, "high": 3.4, "wide": 2.1}}
+const PETALS := Color("a680db")
+# What drops leaves on the wind.
+const SHEDS := ["gum", "wattle", "jacaranda"]
 # How high the top of each that moves in the wind is. See wind.gdshaderinc.
 const TALL := {"gum": 3.9, "wattle": 2.3, "jacaranda": 3.4, "bush": 1.1, "sapling": 1.1}
 # Which of tree.gdshader's blooms each has. A gum has none, and is green all year.

@@ -39,6 +39,10 @@ const YEAR := {5: AUTUMN, 18: AUTUMN, 30: LATE_AUTUMN, 35: WINTER, 60: WINTER, 6
 const FIFTHS := [0.0, 0.34, 0.455, 0.565, 0.68, 1.0]
 
 
+# How far out wattles and jacarandas are, as the shaders have it.
+static var _blooms := Vector2(-1.0, 0.0)
+
+
 # Everything in TODAY for that day, and was, next and share: the two looks it's between, and how much of the ground has turned. began is
 # from Seasons.began: before it the land's as it always was, and it takes as long as a season does to come on from there.
 static func of(day: int, began := 1) -> Dictionary:
@@ -65,7 +69,13 @@ static func show(look: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("season_next", _ground(next, -1.0 if is_greener else 1.0))
 	RenderingServer.global_shader_parameter_set("season_dry", _of(look.dry, look.flowers))
 	RenderingServer.global_shader_parameter_set("season_blades", _of(look.blades, look.turns))
-	RenderingServer.global_shader_parameter_set("season_blooms", Vector2(look.wattle, look.jacarandas))
+	_blooms = Vector2(look.wattle, look.jacarandas)
+	RenderingServer.global_shader_parameter_set("season_blooms", _blooms)
+
+
+# How much blossom there is on one of these now, from 0 to 1, for what blows off it.
+static func blossom_on(what: String) -> float:
+	return _blooms.x + 1.0 if what == "wattle" else _blooms.y if what == "jacaranda" else 0.0
 
 
 static func _in_year(day: int) -> Dictionary:

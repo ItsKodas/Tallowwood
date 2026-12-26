@@ -580,6 +580,16 @@ func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))
 
 
+# {who: where they are} for everyone who's here.
+func walkers() -> Dictionary:
+	var out := {}
+	for player in _people:
+		var person: Person = _people[player]
+		if person.visible:
+			out[player] = Vector2(person.position.x, person.position.z)
+	return out
+
+
 # Where everyone else does.
 func others() -> Array:
 	return _people.keys().filter(func(name): return name != Session.me).map(spot_of)

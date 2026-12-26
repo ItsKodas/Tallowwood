@@ -5,14 +5,18 @@ extends Node3D
 # everything that moves by itself, in wind.gdshaderinc. Nothing's sent, and nothing depends on it.
 
 # How much of it I want to see, from Settings.
-const FULL := "full"
-const LESS := "less"
-const STILL := "still"
-const CHOICES := [FULL, LESS, STILL]
+const FULL: String = ViewSettings.BREEZES[0]
+const LESS: String = ViewSettings.BREEZES[1]
+const STILL: String = ViewSettings.BREEZES[2]
 # How hard it looks to blow on each, next to how hard it does.
 const LOOKS := {FULL: 1.0, LESS: 0.6, STILL: 0.0}
 # How fast it changes: from still to a gale in about four seconds.
 const CHANGES := 0.25
+
+# How often the smoke hears which way to go, and how hard it's pushed: hardly on a still day, and more in the wind and the gusts.
+const SMOKE_EVERY := 0.2
+const SMOKE_DRIFTS := 0.06
+const SMOKE_BLOWS := Vector2(0.5, 0.6)
 
 static var choice := FULL
 
@@ -22,17 +26,32 @@ var way: Vector2 = Wind.WAYS[0].normalized()
 # In seconds. It only ever stops with the game, and never goes round.
 var clock := 0.0
 
+var leaves := BlownLeaves.new()
+
 var _snaps := true
+var _trodden := Trodden.new()
+var _until_smoke := 0.0
+var _place := ""
+
+
+func _init() -> void:
+	add_child(leaves)
 
 
 # The next step goes straight to how it is, on land or a day just come to.
 func clear() -> void:
 	_snaps = true
 	force = 0.0
+	leaves.clear()
+	_trodden.clear()
 	_show()
 
 
-func step(seconds: float, state: Dictionary) -> void:
+# place is where I am, as Folks.place has it: every place has its own trails. middle is the middle of the view, walkers everyone who's about, {who: where}, and trees_near what BlownLeaves.step() calls.
+func step(seconds: float, state: Dictionary, place: String, middle: Vector2, walkers: Dictionary, trees_near: Callable) -> void:
+	if place != _place:
+		_place = place
+		clear()
 	var now := Wind.at(state, state.hour)
 	clock += seconds
 	# It only turns overnight, while nobody's looking.
@@ -40,6 +59,19 @@ func step(seconds: float, state: Dictionary) -> void:
 	force = now.force if _snaps else move_toward(force, now.force, seconds * CHANGES)
 	_snaps = false
 	_show()
+	if choice == STILL:
+		_trodden.clear()
+	else:
+		_trodden.step(seconds, clock, middle, walkers)
+	leaves.step(seconds, self, middle, trees_near)
+	_until_smoke -= seconds
+	if _until_smoke <= 0.0:
+		_until_smoke = SMOKE_EVERY
+		for smoke: CPUParticles3D in get_tree().get_nodes_in_group(Sparks.SMOKE):
+			if smoke.emitting:
+				var at := smoke.global_position
+				var hard: float = SMOKE_DRIFTS + LOOKS[choice] * (force * SMOKE_BLOWS.x + gust_at(Vector2(at.x, at.z)) * SMOKE_BLOWS.y)
+				smoke.gravity = Vector3(way.x * hard, Sparks.SMOKE_LIFTS, way.y * hard)
 
 
 func _show() -> void:

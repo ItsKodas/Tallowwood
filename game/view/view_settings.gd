@@ -3,6 +3,7 @@ extends RefCounted
 
 # What's kept about how this PC looks at the world. It's the same on every game, so it's not in a save.
 
+const BREEZES := ["full", "less", "still"]
 const SETTINGS_FILE := "user://view.cfg"
 const PART := "view"
 
@@ -119,13 +120,13 @@ static func save_console(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("console", on, path)
 
 
-# How much the grass and trees move, one of Breeze.CHOICES. All of it unless it's been turned down.
+# How much the grass and trees move, one of BREEZES, which Breeze explains. All of it unless it's been turned down.
 static func load_breeze(path := SETTINGS_FILE) -> String:
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
-		return Breeze.FULL
-	var kept: Variant = file.get_value(PART, "breeze", Breeze.FULL)
-	return kept if kept is String and kept in Breeze.CHOICES else Breeze.FULL
+		return BREEZES[0]
+	var kept: Variant = file.get_value(PART, "breeze", BREEZES[0])
+	return kept if kept is String and kept in BREEZES else BREEZES[0]
 
 
 static func save_breeze(choice: String, path := SETTINGS_FILE) -> void:

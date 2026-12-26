@@ -3,6 +3,9 @@ extends RefCounted
 
 # Small moving things made of little cubes: flames, embers, smoke, steam and chips. And the soft glow around a light.
 
+const SMOKE := "smoke"
+const SMOKE_LIFTS := 0.05
+
 
 static func flames(width: float) -> CPUParticles3D:
 	var out := _cubes(26, 0.55, 0.26, width)
@@ -24,14 +27,15 @@ static func embers(width: float) -> CPUParticles3D:
 	return out
 
 
-# Grey and slow, drifting off with the breeze, from a barbecue.
+# Grey and slow, drifting off with the breeze, from a barbecue. Breeze has it lean the way the wind blows.
 static func smoke(width: float) -> CPUParticles3D:
 	var out := _cubes(16, 2.6, 0.16, width)
 	out.direction = Vector3.UP
 	out.spread = 12.0
 	out.initial_velocity_min = 0.3
 	out.initial_velocity_max = 0.6
-	out.gravity = Vector3(0.14, 0.05, 0.06)
+	out.gravity = Vector3(0.14, SMOKE_LIFTS, 0.06)
+	out.add_to_group(SMOKE)
 	out.scale_amount_curve = _curve(0.6, 1.7)
 	out.color_ramp = _ramp([Color(0.86, 0.85, 0.83, 0.75), Color(0.74, 0.74, 0.76, 0.4), Color(0.7, 0.7, 0.72, 0.0)])
 	return out

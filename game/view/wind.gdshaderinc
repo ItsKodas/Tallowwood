@@ -5,6 +5,12 @@
 #define WIND_INCLUDED
 // The way it blows on the map, how hard, from 0 to 1, and its own clock in seconds.
 global uniform vec4 wind;
+// Where people have just walked, from trodden.gd: which way the grass is pushed and how hard, then when, in minutes and seconds of the
+// wind's clock. And the cell at its corner.
+global uniform sampler2D trodden : filter_nearest, repeat_disable;
+global uniform vec2 trodden_from;
+const float TROD_DOTS = 6.0;
+const float RECOVERS = 26.0;
 
 // How gusty it is here now, from 0 to 1. Gusts are fronts that roll across the land.
 float gust_at(vec2 at) {
@@ -22,6 +28,16 @@ float lean_at(float gust) {
 // Whether there's any wind at all, for the small stirring there is on the calmest day. There's none on Still.
 float stirs() {
 	return step(0.001, wind.z);
+}
+
+// How far grass at this foot is pushed over by whoever's just walked there, less as it stands back up.
+vec2 pushed_at(vec2 foot) {
+	ivec2 dot_at = ivec2(floor((foot - trodden_from) * TROD_DOTS));
+	if (any(lessThan(dot_at, ivec2(0))) || any(greaterThanEqual(dot_at, textureSize(trodden, 0)))) {
+		return vec2(0.0);
+	}
+	vec4 trod = texelFetch(trodden, dot_at, 0);
+	return trod.rg * (1.0 - smoothstep(RECOVERS * 0.3, RECOVERS, wind.w - trod.b * 60.0 - trod.a));
 }
 
 float luck_of(vec2 at) {

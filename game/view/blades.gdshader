@@ -35,6 +35,11 @@ void vertex() {
 	float lean = lean_at(gust);
 	float shiver = sin(wind.w * (4.0 + luck * 4.0) + luck * 40.0) * (0.03 * stirs() + lean * 0.16);
 	vec2 over = wind.xy * (lean * (0.75 + luck * 0.5) + shiver) + vec2(-wind.y, wind.x) * shiver * 0.6;
+	// Where someone's walked it's pushed out of the way, and lying flat it hides less of them.
+	vec2 pushed = pushed_at(foot.xz);
+	float press = min(length(pushed), 1.0);
+	over = over * (1.0 - press * 0.85) + pushed * 1.25;
+	high *= 1.0 - smoothstep(0.12, 0.8, press) * 0.78;
 	float far = length(over);
 	// Tall grass goes over further than short.
 	float bend = min(far * mix(0.7, 1.2, smoothstep(0.1, 0.6, high)), 1.42) * pow(UV2.x, 0.7);
@@ -47,6 +52,8 @@ void vertex() {
 	// Its pale side shows as a gust rolls over it. Straw's as pale as it can be already.
 	float pales = 0.45 * (1.0 - smoothstep(0.25, 0.6, color.g));
 	COLOR.rgb = color * (1.0 + (gust * pales - 0.04) * UV2.x);
+	// Flat grass is pale, with a dark edge where the rest is pushed aside.
+	COLOR.rgb *= mix(1.0 - press * 0.7, 1.7, smoothstep(0.5, 0.85, press));
 	spot = VERTEX;
 }
 

@@ -13,7 +13,7 @@ const NIGHT := 21.0
 const ACROSS := 6
 
 
-static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fields, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands, wanted_turn := Callable()) -> Array:
+static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fields, builds: Builds, houses: Houses, highway: Highway, folks: Folks, hands: Hands, wanted_turn := Callable(), leaves: BlownLeaves = null) -> Array:
 	var corner := Vector2i(Plot.START) - Vector2i.ONE * 3
 	var plants := {}
 	var built := {}
@@ -59,6 +59,8 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		highway.hear(traffic)
 		highway.visible = true)
 	out.append(func():
+		if leaves != null:
+			leaves.show_paints(Vector3(Plot.START.x, 1.0, Plot.START.y))
 		folks.visible = true
 		hands.visible = true
 		hands.show_paints(true))

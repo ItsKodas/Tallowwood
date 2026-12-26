@@ -834,7 +834,14 @@ func _hold_still(delta: float) -> void:
 
 # The wind goes on behind a panel, as the rain does.
 func _step_breeze(delta: float) -> void:
-	_breeze.step(delta, Session.state)
+	var is_here := folks.place == Town.STOP
+	var in_mine := folks.place == Mine.IN_MINE
+	var walkers := folks.walkers()
+	if is_here:
+		walkers.merge(_highway.walkers())
+	elif not in_mine:
+		walkers.merge(_town_folk.walkers())
+	_breeze.step(delta, Session.state, folks.place, _middle(), walkers, _wild.trees_near if is_here else _mine_look.trees_near if in_mine else _town.trees_near)
 	_land_sounds.breeze = _breeze.force
 	_land_sounds.gust = _breeze.gust_at(folks.spot)
 
@@ -1075,7 +1082,7 @@ func load_land(words: String, last: Callable) -> void:
 	_is_drawing_land = true
 	# Drawn with the rest of it, with none of it there yet, so the first misty morning doesn't stop for it. empty() puts it away.
 	_mist.visible = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn, _breeze.leaves), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
