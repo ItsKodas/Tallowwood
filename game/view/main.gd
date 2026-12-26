@@ -265,6 +265,7 @@ var guide_card := GuideCard.new()
 var deeds_card := DeedsCard.new()
 var alerts := PhoneAlerts.new()
 var _alerts_are_old := true
+var _was_looking_at := ""
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
 # What takes the food I'm holding.
@@ -705,8 +706,9 @@ func _process(delta: float) -> void:
 		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
 		hud.energy.step(delta, Energy.of(state, Session.me), Energy.is_on(state) and not folks.is_asleep())
 		var looking_at: String = panel.app if panel is PhonePanel else ""
-		if _alerts_are_old or alerts.is_news_in(state, looking_at):
+		if _alerts_are_old or looking_at != _was_looking_at:
 			_alerts_are_old = false
+			_was_looking_at = looking_at
 			alerts.count(state, looking_at)
 			hud.show_new(alerts.total())
 		# The arrow to the way out shows through a blink in the mine. Everywhere else what's over the land goes under the lids.

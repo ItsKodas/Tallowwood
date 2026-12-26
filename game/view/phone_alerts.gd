@@ -29,11 +29,6 @@ func total() -> int:
 	return numbers.values().reduce(func(sum, many): return sum + many, 0)
 
 
-# Whether the app I've got open has something in it I hadn't seen.
-func is_news_in(state: Dictionary, looking_at: String) -> bool:
-	return numbers.has(looking_at) or looking_at == PhonePanel.TREE and Unlocks.is_on(state) and _paid != Unlocks.earned(state)
-
-
 # Counts them again. looking_at is the app I've got open, or "", which has nothing new in it for me.
 func count(state: Dictionary, looking_at: String) -> void:
 	var now := {}

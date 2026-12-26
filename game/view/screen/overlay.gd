@@ -129,8 +129,8 @@ func forget(id: Variant) -> void:
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
 # it starts instead, for a few that start close together.
 # at is a spot at the stop unless is_stop is false. What rises at the stop isn't seen from town.
-# is_mine is for what I just picked up: how many I have on me now goes after it, in brackets, unless some of it
-# went in storage for want of room.
+# is_mine is for what I just picked up: how many I have on me now goes after it, in brackets, unless that's
+# fewer than I picked up, as when some went in storage.
 func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := true, is_mine := false) -> void:
 	if is_stop and not _main.is_at_stop():
 		return

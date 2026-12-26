@@ -341,7 +341,7 @@ func _still_fits() -> void:
 	if confirm.visible:
 		var words := OPENS_IT if change > 0 and shown_in(changing) >= nodes[changing].cost else PUT % change if change > 0 else TAKE % -change
 		# Where the node's too small to say it all, this does.
-		if not "/" in _number_in(changing) and Unlocks.branch_of(changing) != "":
+		if words != OPENS_IT and not "/" in _number_in(changing) and Unlocks.branch_of(changing) != "":
 			words = FULL % ["+" if change > 0 else "-", absi(change), shown_in(changing), nodes[changing].cost]
 		if confirm.parts != [{"words": words, "size": WORDS}]:
 			confirm.parts = [{"words": words, "size": WORDS}]
