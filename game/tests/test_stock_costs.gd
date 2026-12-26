@@ -45,6 +45,11 @@ func page() -> Dictionary:
 	return land.state.books.today
 
 
+# After something's really been sold: what the page says it made is what the wallet and the honesty boxes took.
+func paid_for(t) -> void:
+	t.eq(Books.profit(page(), Staff.cost_so_far(land.state)), Homestead.profit_today(land.state), "the page has the money that came in")
+
+
 # Out of Sam's hotbar, as if they went somewhere nothing hears of.
 func lose(item: String, many: int) -> void:
 	var bar: Array = land.state.people[SAM].bar.duplicate(true)
@@ -87,10 +92,28 @@ func test_never_more_than_a_bought_one(t):
 	t.eq(land.costs.sold("lettuces", 1, true), 2000, "ten of them carry a cost and there's one, but it's still $20")
 
 
+# Goods somewhere that isn't counted would be charged too much when some are sold, and called wasted at night.
+func test_goods_are_counted_wherever_they_are(t):
+	begin({"stone": 1})
+	fill(put("crate", Vector2i(30, 12)), {"wood": 2})
+	put("bin", Vector2i(32, 12), {"rubbish": [{"item": "tomatoes", "count": 3}, null]})
+	put("oven", Vector2i(34, 12), {"tray": {"food": "flour", "count": 4, "in_at": 0.0, "in_by": SAM}})
+	put("fryer", Vector2i(36, 12), {"basket": {"food": "wings", "count": 5}, "hanging": {"item": "hot_chips", "count": 6, "cold_at": 60.0}})
+	land.set_person(SAM, {"pack": [{"item": "gravel", "count": 7}], "off_hand": {"item": "flowers", "count": 8}, "plates": Plates.of(["garden_salad", "garden_salad"])})
+	land.state.work = {SAM: {"jobs": [{"item": "planks", "many": 9, "by": SAM}], "ready": {"bricks": 10}, "left": 1.0}}
+	land.staff.walkers.append({"name": "Kim", "carries": "fruit_cup", "loads": [{"item": "pumpkins", "many": 11}]})
+	var there := land.costs._there()
+	there.erase("")
+	var for_planks: int = Things.RECIPES.planks.takes.wood * 9
+	t.eq(there, {"stone": 1, "wood": 2 + for_planks, "tomatoes": 3, "loaves": 4, "wings": 5, "hot_chips": 6, "gravel": 7, "flowers": 8, "garden_salad": 2,
+		"bricks": 10, "fruit_cup": 1, "pumpkins": 11}, "")
+
+
 func test_what_was_grown_costs_nothing(t):
 	begin({"lettuces": 5})
 	lose("lettuces", 1)
 	t.eq([land.costs.sold("lettuces", 1), land.state.stock_costs], [0, {}], "")
+	_reset()
 
 
 func test_delivery_is_shared_by_price(t):
@@ -168,6 +191,22 @@ func test_the_mill_moves_the_cost(t):
 	t.eq([left("wheat"), left("flour")], [600, 400], "two sheaves a bag")
 
 
+func test_pastries_carry_the_dough_and_filling(t):
+	begin()
+	var prep := put("prep_table", OVEN_AT)
+	by(prep)
+	var filling: int = Pastries.SHAPES.roll.uses
+	give(SAM, {"flour": 2, "butter": 1, "wings": filling})
+	cost("flour", 2, 300)
+	cost("butter", 1, 200)
+	cost("wings", filling, 1000)
+	t.eq(land.request(SAM, "dough", {"id": prep, "kind": Pastries.BUTTER}), "", "")
+	t.eq([left("flour"), left("butter"), left(Pastries.BUTTER)], [0, 0, 500], "a ball of dough")
+	t.eq(land.request(SAM, "shape", {"id": prep, "shape": "roll", "fillings": ["wings"], "dough": Pastries.BUTTER}), "", "")
+	var raw := Pastries.raw_of(Pastries.id_of("roll", ["wings"], false))
+	t.eq([left("wings"), left(Pastries.BUTTER), left(raw), carrying(raw)], [0, 0, 1500, float(Pastries.SHAPES.roll.tray)], "over the tray")
+
+
 func test_bread_carries_the_flour(t):
 	begin()
 	var oven := put("oven", OVEN_AT)
@@ -234,6 +273,7 @@ func test_the_last_plate_is_charged_in_full(t):
 	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
 	t.eq([page().sold.garden_salad, land.state.stock_costs], [[1, Dishes.price("garden_salad"), 400], {}], "")
+	paid_for(t)
 
 
 func test_the_last_plate_staff_serve_is_too(t):
@@ -248,6 +288,7 @@ func test_the_last_plate_staff_serve_is_too(t):
 		if page().sold.has("garden_salad"):
 			break
 	t.eq([page().sold.get("garden_salad"), land.state.stock_costs], [[1, Dishes.price("garden_salad"), 400], {}], "")
+	paid_for(t)
 
 
 # A café with one salad in the fridge that cost $4, and somebody waiting for it.
@@ -280,6 +321,7 @@ func test_a_plate_brought_out_is_charged_in_full(t):
 	land._spots[SAM] = one.at + Vector2(0.7, 0.0)
 	t.eq(land.request(SAM, "bring", {"id": one.id}), "", "")
 	t.eq([page().sold.garden_salad[2], land.state.stock_costs], [400, {}], "")
+	paid_for(t)
 
 
 func test_a_plate_staff_bring_out_is_too(t):
@@ -291,6 +333,7 @@ func test_a_plate_staff_bring_out_is_too(t):
 		if page().sold.has("garden_salad"):
 			break
 	t.eq([page().sold.get("garden_salad", [0, 0, 0])[2], land.state.stock_costs], [400, {}], "")
+	paid_for(t)
 
 
 func test_goods_over_the_counter_carry_their_cost(t):
@@ -305,8 +348,20 @@ func test_goods_over_the_counter_carry_their_cost(t):
 	car.many = 4
 	t.ok(drive_until(func(): return land.state.builds[counter].get("ticket") != null), "")
 	t.eq(land.kitchen.serve(SAM, counter), "", "")
-	t.eq(page().sold.wood, [4, 16, 1000], "four of twenty, half of them bought at $5")
+	t.eq(page().sold.wood, [4, 4 * Things.ITEMS.wood.price, 1000], "four of twenty, half of them bought at $5")
 	t.eq(left("wood"), 4000, "")
+	paid_for(t)
+
+
+func test_an_honesty_box_goes_by_what_was_paid(t):
+	shop()
+	fill(crate_in, {"wood": 20})
+	cost("wood", 20, 6000)
+	var box := put(Tills.BOX, Vector2i(24, 11), {"till": Tills.only(["wood"]), "coins": 0, "notes": []})
+	t.eq(Zones.zone_of(land.state, box), zone, "in the shop")
+	t.eq(land.box_sale("wood", 4, box, 0.5), 4, "")
+	t.eq(page().sold.wood, [4, 2 * Things.ITEMS.wood.price, 1200], "half paid for, and all of it cost something")
+	paid_for(t)
 
 
 # Gone to waste.
@@ -414,7 +469,7 @@ func test_a_damaged_save_keeps_only_whats_good(t):
 
 
 # The strongest check: a whole truck stop with staff cooking, carrying and selling, and every bit of food on it costing $1. However
-# it's sold, eaten, burnt, binned or left to rot, no cost may be lost, and none may be made up.
+# it's cooked, sold, binned or left to rot, no cost may be lost, and none may be made up. Its luck is different every run.
 
 func _sold_cents(of_page: Dictionary) -> int:
 	return of_page.sold.values().reduce(func(sum, line): return sum + line[2], 0)
@@ -436,17 +491,25 @@ func _adrift() -> Dictionary:
 
 func test_a_busy_day_loses_no_cost(t):
 	var save: Dictionary = bytes_to_var(var_to_bytes(Presets.save_of("everything", SAM)))
-	seed(3)
 	land = Homestead.new(save.state, save.today)
-	land._luck.seed = 3
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, Vector2(44, 9))
 	land.set_person(SAM, {"asleep": false})
 	# Nothing's picked, as what's grown costs nothing.
 	for cell in land.state.soil.keys():
 		land.change({"do": "soil", "cell": cell, "soil": null})
+	# The fridges and hotboxes are empty and there are makings for salads, so staff have to cook, and there's good food in a bin.
+	for id: int in land.state.builds:
+		if land.state.builds[id].what in ["fridge", "hotbox"]:
+			fill(id, {})
+	for one: Dictionary in land.state.staff.values():
+		if one.job == "prep":
+			var storage := Kitchen.cooks_from(land.state, land.state.builds[one.post]).filter(func(id): return land.state.builds[id].what in ["crate", "shelves"])
+			fill(storage[0], {"lettuces": 10, "tomatoes": 10, "radishes": 10})
+	put("bin", Vector2i(60, 40), {"rubbish": [{"item": "tomatoes", "count": 3}]})
 	land.state.stock_costs = {}
 	var there := land.costs._there()
+	t.ok(Dishes.MADE.keys().all(func(dish): return dish == "cut_chips" or there.get(dish, 0) == 0), "no plates yet")
 	var began := 0
 	for item: String in there:
 		if Books.is_food(item) and there[item] > 0:
@@ -454,16 +517,20 @@ func test_a_busy_day_loses_no_cost(t):
 			began += there[item] * 100
 	land.state.awaits_start = false
 	land.state.hour = 11.0
-	for i in 1500:
+	# Till a meal they've cooked is sold.
+	for i in 5000:
 		land.tick(0.1)
+		if page().sold.keys().any(func(item): return Dishes.MADE.has(item)):
+			break
 	var sold := _sold_cents(page())
-	t.ok(sold > 0, "some of it's sold")
+	t.ok(page().sold.keys().any(func(item): return Dishes.MADE.has(item) and page().sold[item][2] > 0), "staff cooked something and sold it, with what it cost")
+	paid_for(t)
 	t.eq(_adrift(), {}, "during the day")
 	# Each sale and each loss is rounded to a cent.
 	t.ok(absf(_left_cents() + sold + page().wasted - began) < 30.0, "during the day, out by %.1f" % (_left_cents() + sold + page().wasted - began))
 	land.end_day()
 	var closed: Dictionary = land.state.books.days[-1]
-	t.ok(closed.wasted > 0, "some goes off")
+	t.ok(closed.wasted >= 300, "with the bin's")
 	t.eq(_adrift(), {}, "in the morning")
 	var out_by: float = _left_cents() + _sold_cents(closed) + closed.wasted - began
 	t.ok(absf(out_by) < 30.0, "in the morning, out by %.1f" % out_by)

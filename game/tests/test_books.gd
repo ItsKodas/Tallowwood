@@ -69,8 +69,10 @@ func agrees(t, note: String) -> void:
 
 
 func night_agrees(t, note: String) -> void:
+	var dawn: int = land.state.money_at_dawn
 	land.end_day()
 	tell_friend()
+	t.eq(land.state.money - dawn, land.state.report.profit, note + ": it's what the wallet gained")
 	var closed: Dictionary = land.state.books.days[-1]
 	t.eq(Books.profit(closed), land.state.report.profit, note + ": as the morning card has it")
 	t.eq(lines_come_to(closed), land.state.report.profit, note + ": the lines come to it")
@@ -153,6 +155,28 @@ func test_water_is_on_the_books(t):
 	agrees(t, "after a bigger tank")
 
 
+func test_water_there_was_no_room_for_comes_off(t):
+	begin()
+	var tank := put(Water.TANK, Vector2i(40, 20), {"water": 0})
+	t.eq(land.request(SAM, "order_water", {"many": Pages.BY * 2}), "", "")
+	land.set_build(tank, {"water": Water.holds(land.state.builds[tank]) - Pages.BY})
+	land.orders._pour(land.state.orders.keys()[0])
+	t.eq(page().spent, {Books.WATER: Pages.water_price(Pages.BY)}, "only what went in")
+	agrees(t, "after the water came")
+	_reset()
+
+
+func test_shopping_in_town_says_what_it_was(t):
+	begin()
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
+	var display: int = Town.displays("dots").filter(func(id): return Town.layout().builds[id].get("shows", "") == "radish_seeds")[0]
+	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Vector2(Town.front_cells(Town.layout().builds[display])[0]) + Vector2.ONE * 0.5))
+	t.eq(land.request(SAM, "buy", {"display": display, "deliver": false, "many": 5}), "", "")
+	t.eq(page().spent, {Books.SEEDS: START_MONEY - land.state.money}, "seeds, not a cab")
+	agrees(t, "after shopping")
+	_reset()
+
+
 # Orders.
 
 func test_an_order_is_split_by_what_it_buys(t):
@@ -160,9 +184,7 @@ func test_an_order_is_split_by_what_it_buys(t):
 	t.eq(Books.split("seeds", {"radish_seeds": 10}, 18), {Books.SEEDS: 18}, "")
 	t.eq(Books.split("timber", {"wood": 3}, 33), {Books.SUPPLIES: 33}, "")
 	t.eq(Books.split(Pages.WATER, {}, 40), {Books.WATER: 40}, "")
-	for paid in [1, 7, 60, 101]:
-		var parts := Books.split("veg", {"lettuces": 1, "wood": 3, "radish_seeds": 2}, paid)
-		t.eq(parts.values().reduce(func(sum, one): return sum + one, 0), paid, "$%d is all there" % paid)
+	t.eq(Books.split("veg", {"wood": 10}, 60), {Books.SUPPLIES: 60}, "a shop that no longer sells it")
 	t.eq(["wheat", "flour", "loaves", "wood", "radish_seeds"].map(Books.kind_of), [Books.STOCK, Books.STOCK, Books.STOCK, Books.SUPPLIES, Books.SEEDS], "")
 
 
