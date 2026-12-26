@@ -20,7 +20,7 @@ const NO_ROOM := "There's no room by the furnace. Put a crate next to it."
 const SENT := "%s sent up %s. It's by the furnace."
 const MARKED := "%s's %s"
 const SHORT := "Plans want %s. "
-const ENOUGH := "There's enough here to pour them."
+const ENOUGH := "There's enough here for that."
 const SOME_ORE := "What's here would pour %d."
 const NO_ORE := "There's nothing here to pour."
 

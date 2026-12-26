@@ -80,7 +80,7 @@ const OF := {
 	},
 	Trades.MINER: {
 		SHORT: {"name": "What's short", "icon": "copper_bars", "branch": 0,
-			"words": "Your morning card says when everyone's plans are short of a metal, and how much what's here would pour."},
+			"words": "Your morning card says when everyone's plans are short of a metal, and how many bars you could pour with what's here."},
 		COUNTS: {"name": "Count the blows", "icon": "hammer", "branch": 0, "after": SHORT,
 			"words": "Each wedge says how many more light taps it wants."},
 		SEND_UP: {"name": "Send it up", "icon": "copper_ore", "branch": 1,
