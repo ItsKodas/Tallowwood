@@ -142,7 +142,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     slower they are for it (`slowness` and `pace`, which each PC and the host both ask). `Resting` (`sim/resting.gd`) is the host's side. It counts by the
     clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
     for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
-    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar beside the dark's, and the T key goes through `Main._eat_or_drink`.
+    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar at the very bottom left, under who's here (`Main._place_people` puts that corner together, and moves the hint line off it), and the T key goes through `Main._eat_or_drink`.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.

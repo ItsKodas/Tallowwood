@@ -798,8 +798,9 @@ func _hold_still(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
 
 
-# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
+# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
 func _place_people(delta: float) -> void:
+	hud.place_energy()
 	var bar := hud.bar_room()
 	var is_shown := hud.visible and not build_mode.is_on and not map.visible
 	var highest := maxf(hud.corner().end.y, _guide.bottom())
@@ -808,8 +809,13 @@ func _place_people(delta: float) -> void:
 	if deeds_card.visible:
 		highest = maxf(highest, deeds_card.get_global_rect().end.y)
 	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
-	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
-	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
+	people_list.step(delta, folks, is_shown, bar, hud.lowest_left(), highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
+	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else hud.lowest_left())
+	var corners: Array[Rect2] = []
+	for one: Control in [people_list, orders_list, hud.energy]:
+		if one.is_visible_in_tree():
+			corners.append(one.get_global_rect())
+	hud.keep_line_clear(corners)
 
 
 # Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading

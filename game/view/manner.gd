@@ -135,7 +135,7 @@ func _stand_about(seconds: float, is_free: bool, hands: String) -> void:
 func _pick(hands: String) -> String:
 	var could := ["look", "shift", "hips", "scratch", "stretch"]
 	if is_tired():
-		could = ["wipe", "wipe", "hips", "yawn"] if is_worn else ["shift", "yawn", "yawn", "stretch"]
+		could = ["wipe", "wipe", "hips", "yawn", "shift", "look"] if is_worn else ["shift", "yawn", "yawn", "stretch", "look"]
 	return could.filter(func(one): return one != _last and Idles.suits(one, hands)).pick_random()
 
 
