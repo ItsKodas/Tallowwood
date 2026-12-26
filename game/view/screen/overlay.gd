@@ -129,12 +129,18 @@ func forget(id: Variant) -> void:
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
 # it starts instead, for a few that start close together.
 # at is a spot at the stop unless is_stop is false. What rises at the stop isn't seen from town.
-func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := true) -> void:
+# is_mine is for what I just picked up: how many I have on me now goes after it, in brackets.
+func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := true, is_mine := false) -> void:
 	if is_stop and not _main.is_at_stop():
 		return
 	var same := _floating.filter(func(one): return one.at.distance_to(at) < 1.0 and one.left > SECONDS * 0.6)
 	var up := step if step >= 0 else same.size()
-	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": up * STACKED * Pixels.of(self)})
+	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": up * STACKED * Pixels.of(self), "is_mine": is_mine})
+
+
+# How many of it I have on me, in my hands and my backpack.
+func _on_me(item: String) -> int:
+	return Carry.count(Session.state.people[Session.me], item) if Session.state.get("people", {}).has(Session.me) else 0
 
 
 func _process(delta: float) -> void:
@@ -208,6 +214,9 @@ func _draw() -> void:
 		var gone: float = 1.0 - one.left / SECONDS
 		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)
 		var parts := [{"icon": one.icon}, {"words": one.text}]
+		var many := _on_me(one.icon) if one.is_mine else 0
+		if many > 0:
+			parts.append({"words": "(%d)" % many, "tint": PlainLook.FAINT})
 		modulate.a = 1.0
 		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
 	# Up over any order pinned at a counter and whatever someone else is saying, so it covers neither.

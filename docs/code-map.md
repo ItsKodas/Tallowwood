@@ -109,12 +109,13 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `state.books` is today's and the last 13. Every PC adds them up from the same changes (`sale`, `money` with its `got` or
   `spent`, `donated`, `wasted`, `morning`), so a new way to earn or spend says what kind it is, or it isn't on the page. A
   day's lines always come to its profit, which is the morning card's and the one at the top of the screen.
-- `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay each player points, the
-  stop's tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
-  `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `spent`, `chipped`, `share` and `seen` hold it, and each person's
+- `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay the stop points, the
+  stop's tree (`NODES`) those points are put into, and the build menu's open, next and later cards. `state.open`,
+  `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `points_used`, `chipped` and `seen` hold it, and each person's
   `player` is who plays them (a Steam ID, `local` or `pc:<code>`). Land without `open` has everything open, as tests
-  have. The host's side is `Progress` in `sim/`: tiers, chipping in, and `meet`, which `Session` calls as each player
-  comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the nodes and links. The build tray's "Tree:"
+  have. The host's side is `Progress` in `sim/`: tiers, `chip` (many is below 0 to take some back), and `meet`, which `Session` calls as each player
+  comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the nodes and links and the − and + inside them. `PhoneAlerts` (`view/`) counts what's new
+  for the red numbers on the phone and its button. The build tray's "Tree:"
   cards open it at their node.
 - `Paper` is the town's paper in the mailbox: its name, the big stories that light the "!" (`BIG`, one entry each), the kinds of
   good moment, and each person's page, worked out from `state.paper` and their own `paper`. `PaperStories` has the local stories.
@@ -197,7 +198,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
 - `DeedsCard` (`panels/`) takes the guide's place once it's over: the next deed for each branch, nearest done first
-  (`TreeApp.nearest`), and the points there are to spend. Hiding it is kept in `ViewSettings`.
+  (`TreeApp.nearest`), and the points the stop has to spend. Hiding it is kept in `ViewSettings`.
 - `ServePulse` is the warm edge that breathes round what takes the food in my hands: the counter or bell it's ordered at, or whoever's
   waiting for it. `ServePulse.wanted()` says which, by the host's own rule for a plate (`Service.in_hand`), so a new way to hand food
   over goes in there too. It's drawn by `serve_fill.gdshader` and `serve_edge.gdshader`, put over the thing's own shapes.

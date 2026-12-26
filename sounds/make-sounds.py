@@ -752,6 +752,19 @@ def knock():
     return mix(*[(board(.8, f * vary(1, .03)), at, g) for at, g in ((0, .8), (R(.13, .15), 1), (R(.3, .33), .75))])
 
 
+@sound(3, -29)
+def buzz():
+    """A phone going off on a timber table, twice: a little motor, and the case chattering on the boards."""
+    def once():
+        t = R(.17, .19)
+        f = R(158, 172) * drift(t, 9, .02)
+        turns = 2 * np.pi * np.cumsum(f) / SR
+        motor = sum(np.sin(turns * n + n) * a for n, a in ((1, .6), (2, 1), (3, .7), (4, .35), (5, .2)))
+        chatter = band(noise(t), 700, 2600, 1) * np.maximum(np.sin(turns), 0) ** 3
+        return (motor + peak(chatter) * .7) * np.minimum(1, np.minimum(np.arange(samples(t)) / samples(.012), (samples(t) - np.arange(samples(t))) / samples(.03)))
+    return mix((peak(once()), 0, 1), (peak(once()), .3, .85))
+
+
 # The fryer.
 
 def bubble():

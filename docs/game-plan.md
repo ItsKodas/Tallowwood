@@ -116,7 +116,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 
 ### Playing together
 
-One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. Everyone earns research points for what the stop does, and chips them in together. A character is the same person in every save. A new stop comes with a guide to the first few days, which the crew does together. The first person's tools and seeds are in a crate by the old shack, and friends come with their own tools.
+One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. What the stop does earns it research points, and anyone can spend them. A character is the same person in every save. A new stop comes with a guide to the first few days, which the crew does together. The first person's tools and seeds are in a crate by the old shack, and friends come with their own tools.
 
 ### Research today
 
@@ -292,7 +292,7 @@ The two complaints it found most often about games like these: it turns into cho
 - How much of each branch should finishing a chapter need?
 - **Does the game need a calendar?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. Either the game gets a year, or the crew chooses when those happen. Choosing fits better with friends who can't all be on.
 - How the staff limits of one to four spread over the nine chapters.
-- How someone who joins a late save catches up on trades and tools. (They already get a fair share of research points.)
+- How someone who joins a late save catches up on trades and tools. (Research points are the whole stop's, so they can spend those straight away.)
 - **The free download.** Steam's rules don't allow a higher price there than anywhere else, so it can't stay free on GitHub and cost $5 on Steam. This needs settling before 1 February 2027. ([The Steam page](steam-page.md#before-1-february-2027) has the detail.)
 - **Country.** The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples, and Beerwah and Tibrogargan are sacred. You can't climb, mine or build on them in the game, we name the peoples, and we don't retell or invent their stories. The owner chose to keep the peaks in the title art without asking first. It's still worth asking those communities before the game's sold, which means before 1 February 2027. Any natural caves or glow-worms in the mine belong in the same conversation.
 - The official place-names and business-name checks for "Tallowwood" and "Wal's Cabs".

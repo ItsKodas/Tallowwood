@@ -21,11 +21,10 @@ const LIST := {
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
 	"money": {"says": "Gives the stop money, which everyone shares", "takes": [COUNT], "most": 100000, "hint": "<how much>"},
 	"unlock": {"says": "Opens everything to build, for good", "takes": []},
-	"points": {"says": "Shows your points for research, or gives you more", "takes": [COUNT], "needs": 0, "hint": "<how many>"},
+	"points": {"says": "Shows the stop's points for research, or gives it more", "takes": [COUNT], "needs": 0, "hint": "<how many>"},
 	"research": {"says": "Lists the stop's research, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
-	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
-	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
-	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
+	"chip": {"says": "Puts points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
+	"unchip": {"says": "Takes points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"mine": {"says": "Takes you to the mine. Open clears the rocks from the way in, and fresh puts them back on a new hill nobody's dug", "takes": [["everyone", "open", "fresh"]], "needs": 0, "hint": "<everyone, open or fresh>"},
 	"town": {"says": "Takes you to Tallowwood", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 	"home": {"says": "Brings you back to the stop from town or the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
@@ -67,12 +66,10 @@ const NOBODY := "You need to be in the game for that."
 const GAVE_MONEY := "Gave the stop $%d. It has $%d now."
 const ALL_OPEN := "Everything's open to build."
 const NO_TREE := "This game has everything open, so there's nothing to research."
-const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and research costs %d times its base. The crew %s spend yours."
-const GOT_POINTS := "Gave you %d. You have %d to spend."
+const POINTS := "The stop has %d points to spend. Its deeds have paid %d."
+const GOT_POINTS := "Gave the stop %d. It has %d to spend."
 const NODE_OPEN := "%s is open."
 const NODE_IN := "%s has %d of %d points in it."
-const SHARED := "Whoever's playing may spend your points now."
-const NOT_SHARED := "Only you spend your points now."
 const TO_MINE := "You're in the mine's yard."
 const TO_TOWN := "You're in Tallowwood."
 const SHOPS_SHUT := "The shops are open %s to %s."
@@ -214,12 +211,10 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 	var state := world.state
 	match name:
 		"points":
-			var player := Unlocks.player_of(state, me)
 			if words.size() > 1:
-				var why := world.progress.gift(me, int(words[1]))
-				return why if why != "" else GOT_POINTS % [int(words[1]), Unlocks.balance(state, player)]
-			var points := Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
-			return POINTS % [points, Unlocks.earned(state), Unlocks.crew(state), Unlocks.cost_crew(state), "may" if state.share.has(player) else "may not"]
+				var why := world.progress.gift(int(words[1]))
+				return why if why != "" else GOT_POINTS % [int(words[1]), Unlocks.balance(state)]
+			return POINTS % [Unlocks.balance(state), Unlocks.earned(state)]
 		"research":
 			if words.size() > 1:
 				return "\n".join(Unlocks.NODES.keys().filter(func(node): return node.begins_with(words[1])).map(func(node): return node_line(state, node)))
@@ -238,10 +233,7 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 				return why
 			if state.nodes.has(node):
 				return NODE_OPEN % Unlocks.node_name(node)
-			return NODE_IN % [Unlocks.node_name(node), Unlocks.chipped_in(state, node), Unlocks.cost(state, node)]
-		"share":
-			var why := world.progress.share(me, words[1] == "on")
-			return why if why != "" else SHARED if words[1] == "on" else NOT_SHARED
+			return NODE_IN % [Unlocks.node_name(node), Unlocks.chipped_in(state, node), Unlocks.cost(node)]
 	return UNKNOWN % name
 
 
@@ -334,7 +326,7 @@ static func node_line(state: Dictionary, node: String) -> String:
 	var why := Unlocks.why_not(state, node, Unlocks.standing(state))
 	var inside := Unlocks.things_in(node).map(func(what): return Unlocks.thing_name(what))
 	var named := "?" if why != "" and not state.nodes.has(node) else "nothing yet" if inside.is_empty() else Things.names(inside)
-	var at := "open" if state.nodes.has(node) else "%d points, %d in" % [Unlocks.cost(state, node), Unlocks.chipped_in(state, node)] if why == "" else why
+	var at := "open" if state.nodes.has(node) else "%d points, %d in" % [Unlocks.cost(node), Unlocks.chipped_in(state, node)] if why == "" else why
 	return "%s: %s. %s" % [node, named, at]
 
 

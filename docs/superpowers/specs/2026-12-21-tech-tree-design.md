@@ -48,6 +48,10 @@ picks must be able to progress.
 
 ### The tree
 
+**Changed on 26 December 2026:** points are the whole stop's now, nodes have one price, and the screen has − and + in each node. See
+[shared points](2026-12-26-shared-points-and-phone-alerts-design.md). What's here about each player's own points, sharing them and costs
+that grow with the crew is how it was.
+
 - **Branches**, one per way of running a stop: **Shop** (shopfront, storage), **Kitchen**, **Garden**, **Making**,
   **Yard** (land, parking), **Comfort** (seats, looks, sleep). Each branch is a chain of **nodes** with a few
   cross-links (the hotbox needs a Kitchen node and a Shop node). Each node opens one to three things: builds, phone
