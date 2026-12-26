@@ -42,10 +42,10 @@ func test_new_items_are_whole(t):
 
 
 func test_dish_lists(t):
-	t.eq(Dishes.COLD, ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"], "the cold four")
-	t.eq(Dishes.HOT, ["hot_chips", "chicken_wings"], "the hot two")
-	t.eq(Dishes.ALL, Dishes.COLD + Dishes.HOT, "cold first")
-	t.eq(Dishes.ALL.slice(0, 4), ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"], "the four are where they were")
+	t.eq(Dishes.COLD, ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup", "beetroot_salad", "corn_salad", "beetroot_sandwich", "melon_cup"], "the cold ones")
+	t.eq(Dishes.HOT, ["hot_chips", "chicken_wings", "sweet_chips"], "the hot ones")
+	t.eq(Dishes.ALL.slice(0, 6), ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup", "hot_chips", "chicken_wings"], "the first six are where they were")
+	t.eq(Dishes.ALL.size(), Dishes.COLD.size() + Dishes.HOT.size(), "all of them")
 	t.ok(not Dishes.is_dish("cut_chips"), "cut chips aren't a dish")
 	t.ok(Dishes.is_dish("hot_chips") and Dishes.is_dish("garden_salad"), "plates are")
 	t.ok(Dishes.is_hot("hot_chips") and Dishes.is_hot("chicken_wings"), "hot")
@@ -80,7 +80,7 @@ func test_takes(t):
 
 func test_prices_and_crop(t):
 	t.eq([Dishes.price("hot_chips"), Dishes.price("chicken_wings"), Things.ITEMS.potatoes.price], [6, 8, 3], "")
-	t.eq(Things.CROPS.potatoes, {"seed": "seed_potatoes", "days": 5, "gives": 4}, "")
+	t.eq(Things.CROPS.potatoes, {"seed": "seed_potatoes", "days": 5, "gives": 4, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]}, "")
 
 
 func test_lives_and_best_places(t):
@@ -265,7 +265,10 @@ func test_prep_strip_lists_lots(t):
 	tree.root.add_child(strip)
 	await tree.process_frame
 	var listed: Array = strip._buttons.keys()
-	t.eq(listed, Dishes.COLD + ["cut_chips"], "the four cold dishes and cut chips")
+	var wanted: Array = Dishes.COLD + Dishes.CUT
+	wanted.sort()
+	listed.sort()
+	t.eq(listed, wanted, "the cold dishes and what's cut for the fryer")
 	t.ok(not strip._buttons.has("hot_chips"), "no hot dish")
 	t.ok(not strip._buttons.cut_chips.tooltip_text.contains("$"), "no price on cut chips: %s" % strip._buttons.cut_chips.tooltip_text)
 	t.ok(strip._buttons.garden_salad.tooltip_text.contains("$8"), "a dish still has one")

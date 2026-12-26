@@ -12,14 +12,27 @@ const RECIPES := {
 	"fruit_cup": {"takes": {"strawberries": 4, "pineapples": 1}, "gives": 8},
 	# Not sold: a lot of it is what the fryer cooks into hot chips.
 	"cut_chips": {"takes": {"potatoes": 4}, "gives": 4},
+	"beetroot_salad": {"takes": {"lettuces": 1, "radishes": 1, "beetroot": 1}, "gives": 5},
+	"corn_salad": {"takes": {"sweet_corn": 4, "tomatoes": 1}, "gives": 5},
+	"beetroot_sandwich": {"takes": {"loaves": 1, "lettuces": 1, "beetroot": 2}, "gives": 6},
+	"melon_cup": {"takes": {"watermelons": 1, "pineapples": 1}, "gives": 8},
+	"cut_sweet_chips": {"takes": {"sweet_potatoes": 4}, "gives": 4},
 }
-# Sold on a plate, cold ones first: drivers' orders are packed by place in ALL, so new dishes are only ever added at the end.
-const COLD := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
-const HOT := ["hot_chips", "chicken_wings"]
-const ALL := COLD + HOT
-# Everything a kitchen makes: each dish, and each prep-table lot (cut chips). Staff and the Stocker never move these.
+# Sold on a plate, cold ones first, then those that came with the seasons: drivers' orders are packed by place in ALL, so new dishes are
+# only ever added at the end.
+const _FIRST_COLD := ["garden_salad", "salad_sandwich", "pumpkin_wrap", "fruit_cup"]
+const _FIRST_HOT := ["hot_chips", "chicken_wings"]
+const _LATER_COLD := ["beetroot_salad", "corn_salad", "beetroot_sandwich", "melon_cup"]
+const _LATER_HOT := ["sweet_chips"]
+const COLD := _FIRST_COLD + _LATER_COLD
+const HOT := _FIRST_HOT + _LATER_HOT
+const ALL := _FIRST_COLD + _FIRST_HOT + _LATER_COLD + _LATER_HOT
+# What's cut at a prep table for the fryer. Not sold.
+const CUT := ["cut_chips", "cut_sweet_chips"]
+# Everything a kitchen makes: each dish, and each prep-table lot (CUT). Staff and the Stocker never move these.
 const MADE := {"garden_salad": true, "salad_sandwich": true, "pumpkin_wrap": true, "fruit_cup": true, "hot_chips": true,
-	"chicken_wings": true, "cut_chips": true}
+	"chicken_wings": true, "cut_chips": true, "beetroot_salad": true, "corn_salad": true, "beetroot_sandwich": true, "melon_cup": true,
+	"sweet_chips": true, "cut_sweet_chips": true}
 # Where a dish's plates are kept, and where it's made. A fried dish also says what goes in the fryer for it.
 const ORDERS := {
 	"garden_salad": {"plates_in": ["fridge"], "made_at": "prep_table"},
@@ -28,6 +41,11 @@ const ORDERS := {
 	"fruit_cup": {"plates_in": ["fridge"], "made_at": "prep_table"},
 	"hot_chips": {"plates_in": ["hotbox"], "made_at": "fryer", "fried_from": "cut_chips"},
 	"chicken_wings": {"plates_in": ["hotbox"], "made_at": "fryer", "fried_from": "wings"},
+	"beetroot_salad": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"corn_salad": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"beetroot_sandwich": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"melon_cup": {"plates_in": ["fridge"], "made_at": "prep_table"},
+	"sweet_chips": {"plates_in": ["hotbox"], "made_at": "fryer", "fried_from": "cut_sweet_chips"},
 }
 # How many of what goes in the fryer one batch of a fried dish takes from storage.
 const BATCH := 4
@@ -126,6 +144,14 @@ static func takes(dish: String) -> Dictionary:
 	if from == "":
 		return {}
 	return RECIPES[from].takes if RECIPES.has(from) else {from: BATCH}
+
+
+# How many a lot of what it takes makes.
+static func gives(dish: String) -> int:
+	if RECIPES.has(dish):
+		return RECIPES[dish].gives
+	var from := fried_from(dish)
+	return RECIPES[from].gives if RECIPES.has(from) else BATCH
 
 
 static func price(dish: String) -> int:

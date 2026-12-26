@@ -3,11 +3,21 @@ extends RefCounted
 
 # Each day's weather, worked out from the save's number and the day, so every PC agrees and nothing is sent or saved.
 # Change the recipe and RECIPE has to change with it, or old saves get different weather.
+# Recipe 2 goes by the season. began is the first day it's used, from Seasons.began: every day before that keeps recipe 1's weather,
+# so rain that's already fallen on an old save stays as it was.
 
-const RECIPE := 1
+const RECIPE := 2
 const WEATHER_SALT := 52361
 # How many days in a hundred get each kind.
 const KINDS := {"clear": 78, "showers": 10, "wet": 6, "storm": 6}
+const IN_SEASON := {
+	Seasons.AUTUMN: {"clear": 76, "showers": 13, "wet": 7, "storm": 4},
+	Seasons.WINTER: {"clear": 87, "showers": 10, "wet": 3, "storm": 0},
+	Seasons.SPRING: {"clear": 76, "showers": 8, "wet": 3, "storm": 13},
+	Seasons.SUMMER: {"clear": 84, "showers": 4, "wet": 0, "storm": 12},
+}
+# Summer once the rain's broken.
+const THE_WET := {"clear": 52, "showers": 14, "wet": 13, "storm": 21}
 const FIRST_CLEAR_DAYS := 2
 const SHORTEST := 2.0
 const LONGEST := 4.0
@@ -45,16 +55,29 @@ static func clear_cache() -> void:
 
 
 # {kind, spells: [{from, to, heavy}]}. Callers mustn't change what this returns.
-static func day_of(number: int, day: int) -> Dictionary:
-	var key := [number, day]
+static func day_of(number: int, day: int, began := Seasons.NEVER) -> Dictionary:
+	var has_seasons := day >= began
+	var key := [number, day, has_seasons]
 	if _cache.has(key):
 		return _cache[key]
-	var made := _make(number, day)
+	var made := _make(number, day, has_seasons)
 	_cache[key] = made
 	return made
 
 
-static func _make(number: int, day: int) -> Dictionary:
+# How many days in a hundred get each kind, around that day.
+static func kinds_on(day: int, has_seasons: bool) -> Dictionary:
+	if not has_seasons:
+		return KINDS
+	return THE_WET if Seasons.is_the_wet(day) else IN_SEASON[Seasons.of(day)]
+
+
+# The weather on any day of this land's.
+static func on(state: Dictionary, day: int) -> Dictionary:
+	return day_of(state.number, day, Seasons.began(state))
+
+
+static func _make(number: int, day: int, has_seasons: bool) -> Dictionary:
 	if day <= FIRST_CLEAR_DAYS:
 		return {"kind": "clear", "spells": []}
 	var rng := RandomNumberGenerator.new()
@@ -62,8 +85,9 @@ static func _make(number: int, day: int) -> Dictionary:
 	var roll := rng.randi_range(0, 99)
 	var kind := "clear"
 	var total := 0
-	for k in KINDS:
-		total += KINDS[k]
+	var kinds := kinds_on(day, has_seasons)
+	for k: String in kinds:
+		total += kinds[k]
 		if roll < total:
 			kind = k
 			break
@@ -112,7 +136,7 @@ static func now(state: Dictionary, hour: float) -> Dictionary:
 		var how: Dictionary = FORCED[forced.what]
 		var wet := 0.0 if how.what == "clear" else 1.0
 		return {"what": how.what, "strength": wet, "cloud": wet, "kind": how.kind, "spell": -1 if wet == 0.0 else 0}
-	return at(state.number, state.day, hour)
+	return at(state.number, state.day, hour, Seasons.began(state))
 
 
 # Today's forced weather, or null if there's none or it's from another day.
@@ -127,9 +151,9 @@ static func forced_in(state: Dictionary) -> Variant:
 
 # When rain can be seen falling that day: [{from, to}], in hours, earliest first. forced is from forced_in: from its hour on, that's
 # the weather instead.
-static func rains(number: int, day: int, forced: Variant = null) -> Array[Dictionary]:
+static func rains(number: int, day: int, forced: Variant = null, began := Seasons.NEVER) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for spell: Dictionary in day_of(number, day).spells:
+	for spell: Dictionary in day_of(number, day, began).spells:
 		if not out.is_empty() and spell.from <= out[-1].to + 0.0001:
 			out[-1].to = spell.to
 		else:
@@ -147,8 +171,8 @@ static func rains(number: int, day: int, forced: Variant = null) -> Array[Dictio
 
 
 # How the sky is at an hour: {what, strength (the rain), cloud, kind, spell}
-static func at(number: int, day: int, hour: float) -> Dictionary:
-	var today := day_of(number, day)
+static func at(number: int, day: int, hour: float, began := Seasons.NEVER) -> Dictionary:
+	var today := day_of(number, day, began)
 	var spells: Array = today.spells
 	var out := {"what": "clear", "strength": 0.0, "cloud": 0.0, "kind": today.kind, "spell": -1}
 	if spells.is_empty():

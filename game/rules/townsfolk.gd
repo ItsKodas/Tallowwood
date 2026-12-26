@@ -41,10 +41,10 @@ const WINDOW_Y := 16.7
 # Where someone browses in each shop: clear of its door and of the row in front of every display, facing one.
 const BROWSE := {
 	"lornas": {"at": Vector2(20.5, 13.5), "facing": -PI / 2.0},
-	"berts": {"at": Vector2(30.5, 12.5), "facing": -PI / 2.0},
+	"berts": {"at": Vector2(32.5, 13.2), "facing": -PI / 2.0},
 	"rays": {"at": Vector2(42.5, 13.5), "facing": -PI / 2.0},
 	"cols": {"at": Vector2(6.5, 13.5), "facing": -PI / 2.0},
-	"dots": {"at": Vector2(52.5, 13.5), "facing": -PI / 2.0},
+	"dots": {"at": Vector2(54.7, 13.6), "facing": -PI / 2.0},
 }
 # Where the second of a pair walks, off the first: always the same way, so a corner never makes them jump. It's to the left of
 # them from where the town's first seen (Main.TOWN_TURN), so neither hides the other, and near enough to the kerb that the
@@ -361,14 +361,14 @@ static func speed_of(who: int, walked: float) -> float:
 # - starts and ends are hours of the day. high is how high they sit, or -1.
 # - with is where the follower of a pair stops, out the back too: {at, facing, high, from}. It's {} on a walk, and for anyone
 #   on their own.
-# A follower's legs are their leader's. number is the save's, for the day's weather, and forced is from Weather.forced_in. The same
+# A follower's legs are their leader's. number is the save's, for the day's weather, forced is from Weather.forced_in, and began from Seasons.began. The same
 # person, day and weather always give the same legs, whoever works them out.
 # Each choice goes by the weather as it's made, never by what's coming, so if the host changes the weather partway through a day,
 # everything up to then stays as it was. Only their last change of the day is kept, so a second one can put people somewhere else.
-static func day_of(who: int, day: int, number: int, forced: Variant = null) -> Array[Dictionary]:
+static func day_of(who: int, day: int, number: int, forced: Variant = null, began := Seasons.NEVER) -> Array[Dictionary]:
 	var lead := lead_of(who)
 	var role := role_of(lead)
-	var rains := Weather.rains(number, day, forced)
+	var rains := Weather.rains(number, day, forced, began)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([id_of(lead), day, "day"])
 	var first := _stop("away", lead, day, 0.0, Vector2.ZERO, 1.0, luck)

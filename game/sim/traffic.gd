@@ -5,6 +5,12 @@ extends RefCounted
 # gets packed(), a few times a second.
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
+# How many of each in 28 at some times of year, instead: more caravans heading north for the winter, and more cars on their holidays in summer.
+# The same number of vehicles, and as many semis.
+const IN_SEASON := {
+	Seasons.WINTER: {"car": 12, "ute": 6, "caravan": 6, "semi": 4},
+	Seasons.SUMMER: {"car": 14, "ute": 6, "caravan": 4, "semi": 4},
+}
 # In cells, as Highway draws them. A truck only comes with something that's been ordered.
 const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0, "tanker": 4.8}
 # Vehicles come and go well past the edge of what anyone can see.
@@ -61,6 +67,8 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
+# How many crops there were before the seasons. See _crop_wants.
+const USUAL_CROPS := 7
 # About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
 # is one we have for sale, any of them.
 const WANTS_PANTRY := 0.33
@@ -545,7 +553,7 @@ func _maybe_somebody_back(car: Dictionary) -> void:
 
 func add_hungry(wants := []) -> Dictionary:
 	var vehicle := add(true, "car")
-	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck)
+	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck, Seasons.now(_home().state))
 	vehicle.merge({"wants": [], "rests": false, "hungry": drawn}, true)
 	return vehicle
 
@@ -1314,7 +1322,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
 	_skip_known()
 	var vehicle := {
-		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
+		"rests": rests, "id": _next_id, "kind": kind if kind != "" else _passing_kind(), "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
 		"doing": DRIVING, "spot": NO_SPOT, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
@@ -1344,9 +1352,11 @@ func _skip_known() -> void:
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
-	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-		for i in WANTS:
-			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var gathered: Array = Things.GATHERED.duplicate()
+	for i in WANTS:
+		wanted.insert(_luck.randi() % (wanted.size() + 1), gathered.pop_at(_luck.randi() % gathered.size()))
+	for crop: String in _crop_wants(WANTS):
+		wanted.insert(_luck.randi() % (wanted.size() + 1), crop)
 	var pantry := _pantry_want()
 	if pantry != "":
 		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
@@ -1354,6 +1364,26 @@ func _pick_wants() -> Array:
 	if egg != "":
 		wanted.insert(_luck.randi() % (wanted.size() + 1), egg)
 	return wanted
+
+
+# This many different crops someone would like: what's in season, and whatever's for sale. With more than USUAL_CROPS to choose from they lean
+# towards what's for sale, just enough that each of those is wanted as often as when there were that many in all.
+func _crop_wants(many: int) -> Array:
+	var state := _home().state
+	var on_sale := Homestead.on_offer(state, carried_goods())
+	var crops: Array = Things.PRODUCE.filter(func(crop: String) -> bool: return on_sale.has(crop) or Seasons.can_plant_now(state, crop))
+	var sold := crops.filter(func(crop: String) -> bool: return on_sale.has(crop)).size()
+	var lean := maxf(1.0, float(crops.size() - sold) / maxi(USUAL_CROPS - sold, 1))
+	var out := []
+	while out.size() < many and not crops.is_empty():
+		var odds := crops.map(func(crop: String) -> float: return lean if on_sale.has(crop) else 1.0)
+		var roll: float = _luck.randf() * odds.reduce(func(sum, one): return sum + one, 0.0)
+		var i := 0
+		while i < crops.size() - 1 and roll >= odds[i]:
+			roll -= odds[i]
+			i += 1
+		out.append(crops.pop_at(i))
+	return out
 
 
 # Something from the pantry, about one time in three, or "".
@@ -1382,7 +1412,7 @@ func _pastry_want() -> String:
 
 # Every kind of pastry for sale now.
 func _pastries_sold() -> Array:
-	return Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_a_bake)
 
 
 # Any thunder egg for sale now, now and then, or "".
@@ -3182,7 +3212,7 @@ func _find_goods(shopper: Dictionary, wants: Array, in_zone := 0) -> void:
 			if way != null:
 				var others := wants.filter(func(want): return want != item)
 				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
-				if item == came_for and Pastries.is_baked(item) and not shopper.has("lunch"):
+				if item == came_for and Pastries.is_a_bake(item) and not shopper.has("lunch"):
 					var drawn: int = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
 					shopper.many = Promotion.pastries_for_sign(drawn, _home().more_hands())
 				return
@@ -3562,6 +3592,20 @@ func _seat_again(shopper: Dictionary) -> void:
 		_head_back(shopper)
 
 
+# What the next one along is.
+func _passing_kind() -> String:
+	var state := _home().state
+	var mix: Dictionary = IN_SEASON.get(Seasons.of(int(state.day)), {}) if int(state.day) >= Seasons.began(state) else {}
+	if mix.is_empty():
+		return KINDS[_luck.randi() % KINDS.size()]
+	var roll := _luck.randi() % 28
+	for kind: String in mix:
+		roll -= mix[kind]
+		if roll < 0:
+			return kind
+	return KINDS[0]
+
+
 func _rest_chance(hour: float) -> float:
 	if hour >= LATE.x or hour < LATE.y:
 		return RESTS.late
@@ -3739,9 +3783,7 @@ func _get_up(shopper: Dictionary) -> void:
 		_donate(shopper, seat.at)
 	# Someone a menu board stopped has had what they stayed for.
 	if shopper.rests and not shopper.get("tempted", false) and _luck.randf() < SHOPS_AFTER:
-		var wanted := []
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-			wanted.append(goods.pick_random())
+		var wanted := [Things.GATHERED.pick_random()] + _crop_wants(1)
 		var pantry := _pantry_want()
 		if pantry != "":
 			wanted.append(pantry)

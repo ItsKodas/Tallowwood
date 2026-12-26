@@ -136,6 +136,8 @@ func _there() -> Dictionary:
 			_add_some(out, build.basket.get("food", ""), build.basket.get("count", 0))
 		if build.has("hanging"):
 			_add_some(out, build.hanging.get("item", ""), build.hanging.get("count", 0))
+	for present: Dictionary in Christmas.of(state).get("presents", {}).values():
+		_add_row(out, [present.slot])
 	for person: Dictionary in state.people.values():
 		_add_row(out, person.get("bar", []))
 		_add_row(out, person.get("pack", []))

@@ -16,6 +16,10 @@ const COLORS := {
 	"d": Color("5d6c8c"), "D": Color("39445f"), "h": Color("b4c4e6"), "a": Color("c4542a"), "A": Color("6b2718"),
 	# Coal and charcoal, pale enough to see on a dark slot.
 	"j": Color("454d68"), "v": Color("6a5a5c"), "V": Color("453a40"),
+	# Jacaranda, and its pale middle.
+	"J": Color("8f74d1"), "P": Color("cbb8f5"),
+	# Beetroot: its body, then its shade, then its shine.
+	"C": Color("8a2550"), "K": Color("5a183a"), "L": Color("c04a7a"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
 	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
@@ -308,6 +312,78 @@ bbbbbbbbbbb
 ...uuuuuu..
 ....uuuu...
 ...........
+...........""",
+	"beetroot_salad": """
+...........
+...L.g.w...
+..CLgCwrw..
+.gLCCLCwCg.
+.CKwrCgCKL.
+.swwwwwwws.
+..swwwwws..
+...sssss...
+...........
+...........
+...........""",
+	"corn_salad": """
+...........
+...y.r.y...
+..yxrrYyx..
+.xYyyYxrry.
+.yrrxyYrYx.
+.swwwwwwws.
+..swwwwws..
+...sssss...
+...........
+...........
+...........""",
+	"beetroot_sandwich": """
+...........
+..tttttttt.
+.tcccccccct
+.LCCLLCCLLC
+.CCCCCCCCCK
+.KKKKKKKKK.
+.gglgglggl.
+.tcccccccct
+..tttttttt.
+...........
+...........""",
+	"melon_cup": """
+...rr......
+..rrkr.y.y.
+.rkrrrryYy.
+.wwwwwwyyY.
+.ggggggyYy.
+.uuuuuuuuu.
+.uwryyrkru.
+..urkryyu..
+..uyrryru..
+...uuuuu...
+...........""",
+	"cut_sweet_chips": """
+...........
+..o.o..o...
+.fofofofo..
+.fofofofo..
+.ooooooooo.
+bbbbbbbbbbb
+bttttttttb.
+btttttttttb
+bbbbbbbbbbb
+...........
+...........""",
+	"sweet_chips": """
+.o.oo.o.o..
+.oaooaooao.
+.ooooooooo.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.ggggggggg.
 ...........""",
 	"water_bottle": """
 ...........
@@ -718,6 +794,102 @@ oooYoooYooY
 ....YyY....
 .....b.....
 ....b.b....""",
+	"beetroot": """
+..g.g...g..
+.ggLg..ggg.
+.gLg.g.Lgg.
+..gL.L.Lg..
+...L.LL....
+...CCCCC...
+..CLCCCCK..
+..LCCCCCK..
+..CCCCCCK..
+...CCCKK...
+.....K.....""",
+	"beetroot_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwgwgwgwc.
+.cwwLgLwwc.
+.cwwCLCwwc.
+.cwwCCCwwc.
+.cwwwKwwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"sweet_corn": """
+....t.t....
+....xyx....
+...yYyYy...
+...YyYyY...
+.g.yYyYy.g.
+.ggYyYyYgg.
+.gGgYyYgGg.
+..gGgygGg..
+..gGGgGGg..
+...gGGGg...
+....gGg....""",
+	"corn_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwyYywwc.
+.cwwYyYwwc.
+.cwgyYygwc.
+.cwgGyGgwc.
+.cwwgGgwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"sweet_potatoes": """
+........eE.
+.....eeeeE.
+...effeeeE.
+..effeeeEE.
+.eeeeEeeE..
+.eeeeeeEoo.
+eeEeeeEoyyo
+eeeeeEoyyoo
+EeeeE.EyooE
+.EE....EEE.
+...........""",
+	"sweet_potato_slips": """
+.g.g...g.g.
+.ggg.g.ggg.
+..g.ggg.g..
+..G.ggg.G..
+...G.g.G...
+...G.G.G...
+....GGG....
+...ccccc...
+....GGG....
+...b.b.b...
+..b..b..b..""",
+	"watermelons": """
+...lGlGl...
+..GlGlGlG..
+.lGlGlGlGl.
+.lGlGlGlGl.
+GlGlGlGlGlG
+.lGlGlGrGl.
+.lGlGlrrrl.
+..GlGrrkrr.
+...lrkrrrkr
+....wwwwwww
+.....ggggg.""",
+	"watermelon_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwGlGwwc.
+.cwGlGlGwc.
+.cwGlGlGwc.
+.cwGlGlGwc.
+.cwwGlGwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
 	"phone": """
 ...........
 ...kkkkk...
@@ -1450,6 +1622,225 @@ BBBBBBBBBBB
 .GgGGGGGgG.
 .GgggggggG.
 .GGGGGGGGG.""",
+	# The seasons: a leaf that's turned, wattle, a jacaranda flower, and the sun at its hottest.
+	"autumn": """
+...........
+.......oo..
+....oooyo..
+...ooyoyo..
+..ooyoyoo..
+..oyoyoor..
+..ooyooor..
+..ooooor...
+..boorr....
+.b.........
+...........""",
+	"winter": """
+...........
+....yy..yy.
+...yyYy.yYy
+.y..yy.gyy.
+yYy..gg....
+.yy.gg.yy..
+...gggyyYy.
+..gg.yy.yy.
+.gg.yYy....
+gg...y.....
+...........""",
+	"spring": """
+...........
+...JJ.JJ...
+..JJJJJJJ..
+..JJJPJJJ..
+.JJJPyPJJJ.
+.JJPyyyPJJ.
+..JJPyPJJ..
+..JJJPJJJ..
+...JJ.JJ...
+.....g.....
+....gg.....""",
+	# A mango, as the clock beside it has the sun.
+	"christmas_tree": """
+.....y.....
+....yyy....
+.....G.....
+....gGg....
+...grGGg...
+....GGg....
+...GGuGGg..
+..GrGGGyGg.
+.GGGGrGGGGG
+.....B.....
+....rrr....""",
+	"fire_danger": """
+...........
+...........
+....yyy....
+..ggyyyoo..
+.gggyyykoo.
+.gggyykyoo.
+ggggykyyooo
+ggggkyyyooo
+wwwwwwwwwww
+..s.....s..
+..s.....s..""",
+	"wreath": """
+...........
+...gGgGg...
+..GgbGgGg..
+.gG.....Gg.
+.Gb.....bG.
+.gG.....Gg.
+.Gg.....gG.
+..GgrrrGg..
+...rrRrr...
+...rr.rr...
+...........""",
+	"tinsel": """
+...........
+...........
+r.........r
+sy.......ys
+ys.......sy
+.sy.sys.ys.
+.ysys.sysy.
+..sy...ys..
+...........
+...........
+...........""",
+	"carved_kookaburra": """
+...........
+...BBB.....
+..BwwwB....
+SSSwkwwB...
+...wwwwB...
+....wwBB...
+...wwwBBB..
+...wwwBBb..
+....wwbbb..
+..bbbbbbb..
+..BBBBBBB..""",
+	"present": """
+...........
+..yy...yy..
+..yyy.yyy..
+....yyy....
+.rrrryrrrr.
+.rrrryrrrr.
+.RRRRyRRRR.
+.rrrryrrrr.
+.rrrryrrrr.
+.rrrryrrrr.
+...........""",
+	"fruit_mince": """
+...........
+...rwrwr...
+..rwrwrwr..
+...sssss...
+..sRRRRRs..
+..sRoRRRs..
+..swwwwRs..
+..swwwwRs..
+..sRRRoRs..
+..sRRRRRs..
+...sssss...""",
+	"mince_pies": """
+...........
+...........
+...........
+...ttttt...
+..ttRtRtt..
+.tRttttRtt.
+.ttttttttt.
+.tRtRtRttt.
+.YtttttttY.
+..YYYYYYY..
+...........""",
+	"raw_mince_pies": """
+...........
+...........
+...........
+...wwwww...
+..wwRwRww..
+.wRwwwwRww.
+.wwwwwwwww.
+.wRwRwRwww.
+.cwwwwwwwc.
+..ccccccc..
+...........""",
+	"summer": """
+......b....
+.....bGGG..
+...oob.GGG.
+..oyyoo.G..
+.oywyyoo...
+.oyyyyoor..
+.oyyyooorr.
+.ooyoooorr.
+..ooooorr..
+...ooorr...
+...........""",
+	# What's on the calendar, and the calendar itself, with today marked.
+	"calendar": """
+...........
+..s.....s..
+.rsrrrrrsr.
+.rrrrrrrrr.
+.wwwwwwwww.
+.wSwSwSwSw.
+.wwwwwwwww.
+.wSwowSwSw.
+.wwwwwwwww.
+.wSwSwSwww.
+.wwwwwwwww.""",
+	"christmas": """
+.....y.....
+.....g.....
+....gGg....
+...ggrgG...
+....ggG....
+...gyggG...
+..ggggrgG..
+...ggggG...
+..grggygG..
+.ggggggggG.
+.....b.....""",
+	"fireworks": """
+.....y.....
+.m...y...n.
+..m..y..n..
+...m...n...
+...........
+yyy..w..yyy
+...........
+...n...m...
+..n..y..m..
+.n...y...m.
+.....y.....""",
+	"rain": """
+...........
+....sss....
+..sssssss..
+.sssssssss.
+.SSSSSSSSS.
+...........
+..u..u..u..
+.u..u..u...
+...........
+...u..u..u.
+..u..u..u..""",
+	"storm": """
+....SSS....
+..SSSSSSS..
+.SSSSSSSSS.
+.ddddddddd.
+.....yy....
+....yy.....
+...yyyy.u..
+.u...yy.u..
+.u..yy.....
+...yy...u..
+...y....u..""",
 	"sun": """
 ....y....
 .y..y..y.

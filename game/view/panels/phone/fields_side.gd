@@ -22,6 +22,8 @@ const ADD_CROP := "+ Crop"
 const DOES := {Paddocks.ANYTHING: "Staff plant whatever's needed most.", Paddocks.LEAVE: "Staff water and pick, but never dig or plant."}
 const DOES_ONE := "Staff keep it all planted."
 const DOES_MIX := "Staff plant equal shares."
+const FILL_IN := "Grow %s till then"
+const JUST_WAIT := "Just wait instead"
 # How often what's worked out from the whole stop is looked at again, in ms. A new pick or a change to the field looks at once.
 const LOOK_EVERY := 500
 # How long what I last clicked counts over what the field has, in ms, while it's on its way to the host.
@@ -35,6 +37,10 @@ var _tiles: PixelLabel = null
 var _grows: VBoxContainer = null
 var _does: PixelLabel = null
 var _gives: PixelLabel = null
+# For a field with none of its crops in season: what it's doing, and a button for a crop to fill it with, or to stop.
+var _season: PixelLabel = null
+var _fill: ChunkyButton = null
+var _fill_with := ""
 # What's most in its way. It's where refusals show, out of the scroll, so it's always in sight, and a refusal goes over it.
 var _trouble := PhonePanel.words(" ", WORDS, News.COLORS[News.WARNING], INNER)
 # What the menu's missing, while none's picked.
@@ -91,6 +97,8 @@ func _show() -> void:
 	rows = {}
 	_about = null
 	_missing = null
+	_season = null
+	_fill = null
 	_made_of = null
 	_looked = null
 	_set_words(_trouble, " ")
@@ -117,7 +125,10 @@ func _add_about() -> void:
 	_grows = Chunky.stack([], 4)
 	_does = PhonePanel.words(" ", WORDS, Brush.LIGHT, INNER)
 	_gives = PhonePanel.words(" ", WORDS, Brush.LIGHT, INNER)
-	_about = Chunky.stack([Chunky.row([grow, _tiles], 6), _grows, _gives, _does], 6)
+	_season = PhonePanel.words(" ", WORDS, News.COLORS[News.WARNING], INNER)
+	_fill = ChunkyButton.new([{"words": JUST_WAIT, "size": WORDS}], func(): ask.call("field", {"do": "stand_in", "id": zone_id, "crop": _fill_with}))
+	_fill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_about = Chunky.stack([Chunky.row([grow, _tiles], 6), _grows, _season, _fill, _gives, _does], 6)
 	_parts.add_child(_about)
 
 
@@ -135,12 +146,23 @@ func _update_about(state: Dictionary) -> void:
 		_made_of = made_of
 		_make_grows(field, open)
 	_set_words(_does, DOES.get(field.how, DOES_ONE if field.crops.size() == 1 else DOES_MIX))
-	if not _is_time([zone_id, made_of, many]):
+	if not _is_time([zone_id, made_of, many, field.get("stand_in", ""), state.day]):
 		return
 	var seeds := Planting.seeds_in(state)
 	for crop: String in rows:
 		rows[crop].seeds = seeds.get(Things.CROPS[crop].seed, 0)
-	var gives := FieldNotes.gives_words(field)
+	for crop: String in rows:
+		rows[crop].waits_for = "" if Seasons.can_plant_now(state, crop) else Seasons.NAMES[Seasons.next_for([crop], state.day)]
+	var season := FieldNotes.season_words(state, field)
+	_season.visible = season != ""
+	_set_words(_season, season)
+	var filling := Paddocks.growing(state, field)
+	_fill_with = "" if season == "" or not filling.is_empty() else Paddocks.stand_in_for(state)
+	_fill.visible = season != "" and (not filling.is_empty() or _fill_with != "")
+	var says_on_it := JUST_WAIT if _fill_with == "" else FILL_IN % FieldNotes.name_of(_fill_with)
+	if _fill.parts[0].words != says_on_it:
+		_fill.parts = [{"words": says_on_it, "size": WORDS}]
+	var gives := FieldNotes.gives_words(field, state)
 	_gives.visible = gives != ""
 	_set_words(_gives, gives)
 	var trouble := FieldNotes.trouble(state, zone_id, seeds)
@@ -224,12 +246,20 @@ class CropRow extends ChunkyButton:
 	const SEED_WORDS := "%d seeds"
 	const ONE_SEED := "1 seed"
 	const NO_SEEDS := "no seeds"
+	const NONE := "none"
 
 	var is_in := false
 	var seeds := 0:
 		set(value):
 			if seeds != value:
 				seeds = value
+				queue_redraw()
+	const FROM := "from %s"
+	# When it's not its season, the next one it can go in, said in place of its seeds.
+	var waits_for := "":
+		set(value):
+			if waits_for != value:
+				waits_for = value
 				queue_redraw()
 	var _name := ""
 
@@ -256,6 +286,12 @@ class CropRow extends ChunkyButton:
 		var sign_words := "x" if is_in else "+"
 		var right := size.x - pad.x - Brush.words_size("x", -1.0, ZonesSide.WORDS).x / 2.0
 		brush.words(sign_words, Vector2(right, middle), ZonesSide.WORDS, ink)
-		var many := NO_SEEDS if seeds <= 0 else ONE_SEED if seeds == 1 else SEED_WORDS % seeds
+		var many := FROM % waits_for if waits_for != "" else NO_SEEDS if seeds <= 0 else ONE_SEED if seeds == 1 else SEED_WORDS % seeds
 		var wide := Brush.words_size(many, -1.0, ZonesSide.WORDS).x
-		brush.words(many, Vector2(right - GAP * 3.0 - wide / 2.0, middle), ZonesSide.WORDS, News.COLORS[News.WARNING] if seeds <= 0 and is_in else Chunky.FAINT)
+		# "Sweet potatoes" only leaves room for a word.
+		var end := right - GAP * 3.0
+		if end - wide < left + Brush.words_size(_name, -1.0, ZonesSide.WORDS).x + GAP:
+			many = waits_for if waits_for != "" else NONE if seeds <= 0 else str(seeds)
+			wide = Brush.words_size(many, -1.0, ZonesSide.WORDS).x
+			end = right - GAP * 2.0
+		brush.words(many, Vector2(end - wide / 2.0, middle), ZonesSide.WORDS, News.COLORS[News.WARNING] if (seeds <= 0 or waits_for != "") and is_in else Chunky.FAINT)

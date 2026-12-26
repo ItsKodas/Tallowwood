@@ -25,12 +25,15 @@ const FINDS: Array[String] = ["find_bowser", "find_enamel_sign", "find_mile_post
 # Bert's ordinary pieces, which fill his shelves when he's short of finds. There's always another.
 const ORDINARY: Array[String] = ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle",
 	"old_fishing_reel", "old_picture_frame"]
+# What Bert has in only for Christmas, and what the town gives and never sells. See Christmas.
+const CHRISTMAS: Array[String] = ["christmas_tree", "wreath", "tinsel"]
+const GIVEN: Array[String] = ["carved_kookaburra"]
 # Every town thing, in the order of Things.FROM_TOWN.
-const ALL: Array[String] = LORNAS + RAYS + COLS + DOTS + FINDS + ORDINARY
+const ALL: Array[String] = LORNAS + RAYS + COLS + DOTS + FINDS + ORDINARY + CHRISTMAS + GIVEN
 # The phone business behind each shop that has one, in Pages.BUSINESSES. What it sells on the phone it sells in person too.
 const BUSINESSES := {"rays": "radio", "cols": "camping", "dots": "seeds"}
 # Kinds whose names are plural: "some tomato seeds", "some bunting flags".
-const PLURAL := Things.SEEDS + ["bunting"]
+const PLURAL := Things.SEEDS + ["bunting", "tinsel"]
 
 # Bert's shelves: how many are on show, and every how many days how many change.
 const SHOWS := 6
@@ -95,6 +98,11 @@ const ABOUT := {
 	"old_cordial_bottle": {"price": 10, "line": "Green glass. Empty a long time.", "big": false},
 	"old_fishing_reel": {"price": 15, "line": "Caught a few in the creek, apparently.", "big": false},
 	"old_picture_frame": {"price": 10, "line": "The picture's long gone.", "big": false},
+	"christmas_tree": {"price": 40, "line": "Grown up the range. Bert picks them himself.", "big": true},
+	"wreath": {"price": 12, "line": "Gum leaves and gumnuts, wired up at Bert's counter.", "big": false},
+	"tinsel": {"price": 10, "line": "Out of a box marked GOOD TINSEL.", "big": false},
+	# Never for sale.
+	"carved_kookaburra": {"price": 0, "line": "Carved in town, one for everybody.", "big": false},
 }
 
 # When a town build lights up, from its kind's lit: while the place is open, after dark, or by day (bunting, which is only
@@ -125,7 +133,7 @@ static func is_find(item: String) -> bool:
 static func shop_of(item: String) -> String:
 	if item in LORNAS:
 		return "lornas"
-	if item in FINDS or item in ORDINARY:
+	if item in FINDS or item in ORDINARY or item in CHRISTMAS:
 		return "berts"
 	if item in RAYS:
 		return "rays"

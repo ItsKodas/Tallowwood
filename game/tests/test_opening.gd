@@ -290,7 +290,7 @@ func test_new_here_never_cuts_the_save_line(t):
 	t.eq(all.size(), Opening.MOST_SAVES + 1, "")
 	for n in all.size():
 		var stored := Saves.read(all[n].path)
-		stored.state.day = 999
+		stored.state.day = 990
 		stored.state.money = 9999999
 		stored.state.place_name = "Wwwwwwwwwwwwwwwwwwww"
 		# Three days ago at 12:59 pm and just before: the longest way of saying when.
@@ -321,7 +321,7 @@ func test_new_here_never_cuts_the_save_line(t):
 			await _frames()
 			t.eq(_save_buttons(screen).size(), Opening.MOST_SAVES, "a page of them")
 			for button: SaveButton in _save_buttons(screen):
-				t.ok(button._about.begins_with("Day 999, $9999999. ") and button._about.contains(", 12:5"), "the longest save line: %s" % button._about)
+				t.ok(button._about.begins_with("Autumn 30, $9999999. ") and button._about.contains(", 12:5"), "the longest save line: %s" % button._about)
 				t.ok(button.shown_new_here() in [Opening.NEW_HERE + ".", button._fuller], "%s: New here: %s" % [at, button.shown_new_here()])
 				for line: String in [button.shown_new_here(), button._about]:
 					t.ok(Brush.words_size(line, -1.0, SaveButton.SMALL).x <= button.about_room(), "%s: whole: %s" % [at, line])
@@ -370,13 +370,13 @@ func test_load_shows_the_name_youll_have(t):
 	var opening: Opening = around.screen
 	t.eq(opening.look_in(save).name, "Annie", "her new name")
 	var button: SaveButton = _save_buttons(opening)[0]
-	t.eq(button.tooltip_text, "With Annie, Bob", "")
+	t.eq(button.tooltip_text, "Year 1, Autumn 1, with Annie, Bob", "")
 	Characters.change(_folder, ann.id, "bob", Characters.look_of(ann))
 	around.open_way(Opening.LOAD)
 	await _frames()
 	opening = around.screen
 	t.eq(opening.look_in(save).name, "bob 2", "Bob's there already")
-	t.eq(_save_buttons(opening)[0].tooltip_text, "With bob 2, Bob", "")
+	t.eq(_save_buttons(opening)[0].tooltip_text, "Year 1, Autumn 1, with bob 2, Bob", "")
 	Characters.change(_folder, ann.id, "Ann", Characters.look_of(ann))
 	around.open_way(Opening.LOAD)
 	await _frames()

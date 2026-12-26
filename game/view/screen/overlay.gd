@@ -44,6 +44,7 @@ const TAG_PAD := Vector2(5.0, 3.0)
 const STORE_HIGH := 1.8
 # The "!" over the mailbox, and how long each hop takes.
 const NEWS_HIGH := 1.7
+const TREE_HIGH := 2.2
 const NEWS_HOPS := 0.8
 const STORE_EDGE := Color("8a7a5a")
 # A price tag's edge, in town.
@@ -60,6 +61,8 @@ const COUNTER_NEAR := 7.0
 # The sign's shows before F does anything there. A board's is only as near as its hint, as boards stand where we serve.
 const SIGN_NEAR := 5.5
 const BOARD_NEAR := 3.2
+# The fire danger sign's is read from this side of the highway.
+const FIRE_NEAR := 9.5
 # How high over the ground the tag's foot is, just clear of the top of each.
 const BOARD_HIGH := 1.05
 # How often a tag that's moved aside looks for a nearer place.
@@ -93,6 +96,8 @@ var _way_out_arrows := {}
 # Where I was and what was built when I last looked for something to read, and the sign or board that is, or 0.
 var _read_from := []
 var _reads := 0
+# As an id, for the fire danger sign, which nobody built.
+const FIRE_SIGN := -1
 # What the sign's tag keeps clear of, as drawn this frame.
 var _drawn: Array[Rect2] = []
 # How far the tag is from its place over the sign, when it last looked for a nearer place, and how far off the one it found was.
@@ -301,10 +306,10 @@ static func way_shown(way: Vector2, was := -1) -> int:
 	return posmod(roundi(on_screen / (PI / 4.0)), 8)
 
 
-# Where the "!" goes, over the mailbox, or null: only while there's real news in the paper that I haven't read. Not in build mode or
+# Where the "!" goes, over the mailbox, or null: only while there's real news in the paper that I haven't read, or a present for me. Not in build mode or
 # behind a panel.
 func news_at() -> Variant:
-	if _main.build_mode.is_on or _main.panel != null or not Paper.has_news_for(Session.state, Session.me):
+	if _main.build_mode.is_on or _main.panel != null or not Paper.has_news_for(Session.state, Session.me) and not Christmas.has_one(Session.state, Session.me):
 		return null
 	var id := Mailbox.id_in(Session.state)
 	if id == 0:
@@ -313,11 +318,26 @@ func news_at() -> Variant:
 	return Vector3(middle.x, NEWS_HIGH, middle.y) if _main.can_see(middle) else null
 
 
+# And over every tree here, while there's a present under it that I can open now.
+func presents_at() -> Array:
+	if _main.build_mode.is_on or _main.panel != null or not _main.is_at_stop() or not Christmas.has_one(Session.state, Session.me):
+		return []
+	var out := []
+	for build: Dictionary in Session.state.builds.values():
+		if build.what == Christmas.TREE and build.left <= 0 and _main.can_see(Plot.middle_of(build)):
+			var middle := Plot.middle_of(build)
+			out.append(Vector3(middle.x, TREE_HIGH, middle.y))
+	return out
+
+
 # It hops, a chunky pixel at a time.
 func _draw_news(brush: Brush) -> void:
-	var at: Variant = news_at()
-	if at == null:
-		return
+	var mailbox: Variant = news_at()
+	for at: Vector3 in ([] if mailbox == null else [mailbox]) + presents_at():
+		_draw_mark(brush, at)
+
+
+func _draw_mark(brush: Brush, at: Vector3) -> void:
 	var room := Vector2(8.0, 13.0) * brush.each
 	var hop := roundf(absf(sin(_time * PI / NEWS_HOPS)) * 3.0) * brush.each
 	var plate := Rect2((_main.screen.on_screen(at) - room * Vector2(0.5, 1.0) - Vector2(0.0, hop)).round(), room)
@@ -767,8 +787,9 @@ func _look_for_words() -> void:
 	else:
 		var lit: Dictionary = Session.state.get("promo_lit", Promotion.NOTHING_LIT)
 		var boards := Promotion.boards(Session.state)
-		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit):
-			_read_from = [_main.folks.spot, boards, lit]
+		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit) or _read_from[3] != FireDanger.is_on(Session.state) \
+				or _read_from[4] != Session.state.day:
+			_read_from = [_main.folks.spot, boards, lit, FireDanger.is_on(Session.state), Session.state.day]
 			_reads = to_read(Session.state, _main.folks.spot, _main.can_see)
 	if _reads != was:
 		_read_moved = Vector2.ZERO
@@ -778,7 +799,7 @@ func _look_for_words() -> void:
 		_read_tag.queue_redraw()
 
 
-# The road sign or the menu board near enough to someone at this spot to read, the nearest if there's more than one, or 0. Never a
+# The road sign, the fire danger sign or the menu board near enough to someone at this spot to read, the nearest if there's more than one, or 0. Never a
 # blank board: its hint says what to do.
 static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
 	var best := 0
@@ -795,12 +816,20 @@ static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
 		if far <= (SIGN_NEAR if id == sign else BOARD_NEAR) and far < least and can_see.call(Plot.middle_of(state.builds[id])):
 			best = id
 			least = far
+	var from_fire := spot.distance_to(FireDanger.AT)
+	if from_fire < minf(FIRE_NEAR, least) and FireDanger.is_on(state) and state.day >= Seasons.began(state):
+		return FIRE_SIGN
 	return best
 
 
 # What the tag over a sign or a board says, a line each, as Brush.line's parts. The sign's is its top line, then what it promotes:
 # bright when it's lit, or faint with why in brackets. Closed, it's all dim and CLOSED says why, as on the sign itself.
 static func words_on(state: Dictionary, id: int) -> Array:
+	if id == FIRE_SIGN:
+		var level := FireDanger.level(state, state.day)
+		if level == FireDanger.NONE:
+			return [[{"words": FireDanger.NO_RATING}]]
+		return [[{"words": FireDanger.TODAY, "size": Brush.WORDS - 1}], [{"words": FireDanger.NAMES[level], "tint": FireDanger.COLORS[level]}]]
 	if state.builds[id].what == "menu_board":
 		var on: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards.get(id, {})
 		return [] if on.is_empty() else [_read_line(on.meal, on.lit, Promotion.board_dim_words(state, id), on.get("by", ""))]
@@ -830,12 +859,14 @@ static func _read_line(item: String, is_lit: bool, why: String, by := "") -> Arr
 
 func _draw_words(on: CanvasItem) -> void:
 	# Taken down, or friends have come in, since I last looked.
-	if _reads == 0 or not Session.is_in() or not Session.state.builds.has(_reads):
+	if _reads == 0 or not Session.is_in() or _reads != FIRE_SIGN and not Session.state.builds.has(_reads):
 		return
-	var build: Dictionary = Session.state.builds[_reads]
+	var build: Dictionary = Session.state.builds.get(_reads, {})
 	var lines := words_on(Session.state, _reads)
-	var middle := Plot.middle_of(build)
-	var foot := _main.screen.on_screen(Vector3(middle.x, Builds.sign_high(Session.state) + 0.15 if build.what == "sign" else BOARD_HIGH, middle.y))
+	var is_fire := _reads == FIRE_SIGN
+	var middle := FireDanger.AT if is_fire else Plot.middle_of(build)
+	var high := FireSign.HIGH + 0.2 if is_fire else Builds.sign_high(Session.state) + 0.15 if build.what == "sign" else BOARD_HIGH
+	var foot := _main.screen.on_screen(Vector3(middle.x, high, middle.y))
 	var brush := Brush.new(on)
 	var gap := brush.each * 2.0
 	var land := Rect2(Vector2.ZERO, Vector2(size.x, _main.hud.bar_room().position.y)).grow(-gap)
@@ -851,7 +882,7 @@ func _draw_words(on: CanvasItem) -> void:
 	covers.append_array(_corners())
 	covers.append(_me())
 	# Nor over the very thing it's for.
-	var area := Rect2(Plot.area(build))
+	var area := Rect2(middle - Vector2(FireSign.WIDE, 0.5), Vector2(FireSign.WIDE * 2.0, 1.0)) if is_fire else Rect2(Plot.area(build))
 	var from := _main.screen.on_screen(Vector3(middle.x, 0.0, middle.y))
 	var wide := absf((_main.screen.on_screen(Vector3(area.end.x, 0.0, middle.y)) - from).x)
 	covers.append(Rect2(from.x - wide, foot.y + gap + 1.0, wide * 2.0, from.y - foot.y))

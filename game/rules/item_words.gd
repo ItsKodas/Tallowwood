@@ -118,6 +118,8 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 		# Food, so only the phone says these.
 		"butter":
 			return ["For butter dough, at a prep table."] if has.call("prep_table") else []
+		Pastries.FRUIT:
+			return ["A jar and a ball of dough make %d mince pies, at a prep table." % Pastries.MINCE_TRAY] if has.call("oven") else []
 		"wraps":
 			return ["For pumpkin and tomato wraps."] if has.call("prep_table") else []
 	# What's set down says what it does there.
@@ -185,6 +187,7 @@ static func _pack(item: String) -> Array:
 static func grows(seeds: String) -> String:
 	var what := Garden.crop_of(seeds)
 	var crop: Dictionary = Things.CROPS[what]
+	var season := "" if crop.in.size() == Seasons.ALL.size() else "Plant in %s. " % Seasons.when(what)
 	if crop.has("again"):
-		return "Ready in %d days. Pick %d every %d days, %d times." % [crop.days, crop.gives, crop.again, crop.times]
-	return "Ready in %d days. Gives %s." % [crop.days, Things.some(what, crop.gives)]
+		return season + "Ready in %d days. Pick %d every %d days, %d times." % [crop.days, crop.gives, crop.again, crop.times]
+	return season + "Ready in %d days. Gives %s." % [crop.days, Things.some(what, crop.gives)]

@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
 
-# The corner with the day, the time and the money, the hotbar along the bottom, and one line above it for what I can
+# The corner with the date, the time and the money, the hotbar along the bottom, and one line above it for what I can
 # do right now.
 
 signal slot_clicked(slot: int, is_right: bool)
@@ -176,9 +176,12 @@ static func _profit_part(state: Dictionary) -> Dictionary:
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
-	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
+	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": Day.words(state.hour)}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
 	if _clock.parts != parts:
 		_clock.parts = parts
+	var date := [{"icon": Seasons.of(state.day)}, {"words": Seasons.on_screen(state.day)}]
+	if _clock.over != date:
+		_clock.over = date
 	# Every time, because the window may have changed too.
 	_clock.reset_size()
 	_show_making(state, me)

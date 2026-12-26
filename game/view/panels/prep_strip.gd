@@ -4,7 +4,8 @@ extends ChunkyPanel
 # Making food by hand at a prep table, in a strip along the bottom of the screen so the counter and the road stay in view.
 # Pick a dish on the left and make it on the board: chop each food, put each serving together, stack them up. The host puts it in the fridge, and while
 # there's enough the same dish starts again. Staff at the table wait out a bar instead (see Kitchen).
-# Dough, pies, pasties and sausage rolls are on the same list, in a second column. Picking one swaps the board for their
+# What has a lid (salads and cups) is in the first column of the list, and the rest of the dishes in the second.
+# Dough, pies, pasties and sausage rolls are on the same list, in a third column. Picking one swaps the board for their
 # own part (see PastryPart) in the same spot. The middle is as big as the board's side asks for whichever is picked, and the
 # pastry part is clipped to it, so the strip never changes size or moves.
 
@@ -13,16 +14,14 @@ signal closed
 const HIGH := 190.0
 # Where there is room (Main._sit_strip).
 const WIDE := 1180.0
-const LIST_WIDE := 250.0
 const PASTRY_WIDE := 150.0
-# Smaller than the dishes' rows, and with no tray count (it's in the tip and the part), so both columns leave the board its
-# room in the smallest window (UiSize.LEAST_ROOM).
-const PASTRY_PAD := Vector2(4.0, 1.0)
+# Small words, and how many a lot makes only in the tip, so the three columns leave the board its room in the smallest window
+# (UiSize.LEAST_ROOM) and the strip's no higher than five rows.
+const LIST_PAD := Vector2(4.0, 1.0)
 # The pastry rows, after the dishes: the doughs, then the shapes.
-const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll"]
+const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll", Pastries.MINCE]
 # The icon on each shape's row.
 const SHAPE_ICONS := {"pie": ["pumpkins", "wings"], "pasty": ["potatoes", "wings"], "roll": ["wings"]}
-const LIST_PAD := Vector2(10.0, 1.0)
 const BOARD_SIZE := Vector2(420.0, 112.0)
 const FRIDGE_DOTS := 4.0
 # How often a long gesture makes its sound.
@@ -80,23 +79,31 @@ var _done_waits := false
 func _init(build_id: int, play := Callable()) -> void:
 	id = build_id
 	_play = play
-	var dishes := Chunky.stack([], 4)
+	var with_lids := Chunky.stack([], 4)
+	var others := Chunky.stack([], 4)
 	for dish in Dishes.RECIPES.keys():
+		# Nothing for a fryer till we could have one.
+		if dish in Dishes.CUT and not Unlocks.is_open(Session.state, "fryer"):
+			continue
 		var recipe: Dictionary = Dishes.RECIPES[dish]
-		var button := ChunkyButton.new([{"icon": dish}, {"words": "%s  x%d" % [_first_big(Things.ITEMS[dish].one), recipe.gives]}], pick.bind(dish))
+		var button := ChunkyButton.new([{"icon": dish}, {"words": Things.ITEMS[dish].name, "size": Brush.WORDS - 2}], pick.bind(dish))
 		# A lot that isn't sold, like cut chips, has no price to show.
 		var price: int = Things.ITEMS[dish].get("price", 0)
-		button.tooltip_text = "Takes %s. $%d each." % [_takes(recipe.takes), price] if price > 0 else "Takes %s." % _takes(recipe.takes)
+		button.tooltip_text = "Makes %d. Takes %s." % [recipe.gives, _takes(recipe.takes)]
+		if price > 0:
+			button.tooltip_text += " $%d each." % price
 		if Trades.of_item(dish) == "":
 			button.tooltip_text += " How good they are is up to the fryer."
 		button.size_flags_horizontal = Control.SIZE_FILL
-		# Five lots now, so each button is a little less tall to keep the strip as high as it was.
 		button.pad = LIST_PAD
 		_buttons[dish] = button
-		dishes.add_child(button)
-	dishes.custom_minimum_size.x = LIST_WIDE
+		(with_lids if PrepBoard.has_lid(dish) else others).add_child(button)
 	var pastries := Chunky.stack([], 4)
 	for row in PASTRY_ROWS:
+		if row == Pastries.MINCE:
+			_pastry_buttons[row] = _mince_button()
+			pastries.add_child(_pastry_buttons[row])
+			continue
 		var is_dough: bool = Pastries.DOUGHS.has(row)
 		var parts: Array = [{"icon": row}, {"words": Things.ITEMS[row].name, "size": Brush.WORDS - 2}] if is_dough \
 			else [{"icon": Pastries.id_of(row, SHAPE_ICONS[row])}, {"words": PastryPart.SHAPE_WORDS[row], "size": Brush.WORDS - 2}]
@@ -105,11 +112,11 @@ func _init(build_id: int, play := Callable()) -> void:
 		button.tooltip_text = "A ball of %s, for one tray of pastry. Takes %s" % [Things.ITEMS[row].name.to_lower(), PastryPart._list(Pastries.DOUGHS[row])] if is_dough \
 			else "%d on a tray, with %s. Bake them in an oven" % [shape.tray, "one filling" if shape.most == 1 else "1 to %d fillings" % shape.most]
 		button.size_flags_horizontal = Control.SIZE_FILL
-		button.pad = PASTRY_PAD
+		button.pad = LIST_PAD
 		_pastry_buttons[row] = button
 		pastries.add_child(button)
 	pastries.custom_minimum_size.x = PASTRY_WIDE
-	var list := Chunky.stack([Chunky.label("What shall we make?"), Chunky.row([dishes, pastries], 4)], 4)
+	var list := Chunky.stack([Chunky.label("What shall we make?"), Chunky.row([with_lids, others, pastries], 4)], 4)
 	var titles := Chunky.row([], 16)
 	for words in ["1 Chop", "2 Put together", "3 Stack"]:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
@@ -172,10 +179,6 @@ func _exit_tree() -> void:
 		steps = null
 
 
-static func _first_big(words: String) -> String:
-	return words.left(1).to_upper() + words.substr(1)
-
-
 static func _takes(takes: Dictionary) -> String:
 	return ", ".join(takes.keys().map(func(item): return Things.ITEMS[item].get("one", item) if takes[item] == 1 else "%d %s" % [takes[item], Things.ITEMS[item].name.to_lower()]))
 
@@ -219,6 +222,14 @@ func pick_pastry(row: String) -> void:
 	pastry.show_for(row)
 	_sound("tick", 0.3)
 	_show()
+
+
+func _mince_button() -> ChunkyButton:
+	var out := ChunkyButton.new([{"icon": Pastries.MINCE}, {"words": Things.ITEMS[Pastries.MINCE].name, "size": Brush.WORDS - 2}], pick_pastry.bind(Pastries.MINCE))
+	out.tooltip_text = PastryPart.MINCE_TRAY % Pastries.MINCE_TRAY
+	out.size_flags_horizontal = Control.SIZE_FILL
+	out.pad = LIST_PAD
+	return out
 
 
 func _show_board() -> void:
@@ -326,6 +337,8 @@ func _show() -> void:
 		var button: ChunkyButton = _pastry_buttons[row]
 		button.disabled = steps != null
 		button.is_main = row == picked_pastry
+		# Only while there's mince to be had, or some about.
+		button.visible = row != Pastries.MINCE or row == picked_pastry or pastry.has_mince()
 		button.modulate.a = 1.0 if steps == null and (row == picked_pastry or pastry.can_make(row)) else 0.45
 
 
@@ -448,7 +461,7 @@ func _play_sounds(words: Array) -> void:
 					_rustled = 0.0
 					_sound("cloth", 0.3)
 			"pack":
-				_sound("press" if steps != null and steps.dish in ["garden_salad", "fruit_cup"] else "cloth", 0.45)
+				_sound("press" if steps != null and PrepBoard.has_lid(steps.dish) else "cloth", 0.45)
 			"stack":
 				_sound("stacked", 0.5)
 			"done":

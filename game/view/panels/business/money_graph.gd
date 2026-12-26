@@ -126,7 +126,7 @@ func _get_tooltip(at: Vector2) -> String:
 	var i := column_at(at)
 	if i < 0:
 		return ""
-	return "%s: %s" % [MoneyTab.TODAY if i == _days.size() - 1 else MoneyTab.DAY % _days[i].day, dollars(_days[i].came - _days[i].went)]
+	return "%s: %s" % [MoneyTab.TODAY if i == _days.size() - 1 else Seasons.words(_days[i].day), dollars(_days[i].came - _days[i].went)]
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

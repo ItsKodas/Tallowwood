@@ -65,6 +65,9 @@ const ONLY_PLANNED := ["plans", "wants", "moves"]
 # How much work a move is, while it's dragged.
 const SWINGS := "%d swings of work"
 const MARK := Color("fff3c4")
+# The ring for how far I can reach: how high it lies, over the mist, and how wide its dark edge is on straw.
+const RING_HIGH := 0.06
+const RING_EDGE := 0.06
 const MARK_OFF := Color("ff8a75")
 # What I'm only pointing at, from too far off to use it.
 const MARK_FAR := Color("b3a78f")
@@ -346,6 +349,8 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 		for z in [-1.0, 1.0]:
 			corners.box(Vector3(x * 0.42, 0.07, z * 0.5), Vector3(0.24, 0.03, 0.08), Color.WHITE)
 			corners.box(Vector3(x * 0.5, 0.07, z * 0.42), Vector3(0.08, 0.03, 0.24), Color.WHITE)
+			corners.box(Vector3(x * 0.42, 0.04, z * 0.5), Vector3(0.38, 0.02, 0.2), Color.BLACK)
+			corners.box(Vector3(x * 0.5, 0.04, z * 0.42), Vector3(0.2, 0.02, 0.38), Color.BLACK)
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_far_mark.mesh = _mark.mesh
@@ -366,12 +371,9 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_box_mark.add_child(corners_too)
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
-	_ring.mesh = ring_mesh(Homestead.BUILD_REACH)
-	var ring_paint := StandardMaterial3D.new()
-	ring_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_paint.albedo_color = MARK
-	ring_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_ring.material_override = ring_paint
+	_ring.mesh = ring_mesh(Homestead.BUILD_REACH, 0.06, RING_EDGE)
+	# Its own, as the mark's turns red.
+	_ring.material_override = corner_paint(MARK)
 	Session.changed.connect(_hear_change)
 	Session.joined.connect(func(_at, _facing) -> void: _held_is_old = true)
 	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:
@@ -884,7 +886,7 @@ static func can_use(build: Dictionary, held := "") -> bool:
 	# What's not joined to the tank is joined by a click, and a tap or a sink that is fills a can or a bottle, or it's for a drink.
 	if build.what in Pipes.TAKERS:
 		return build.left <= 0 and (build.what in Pipes.TAPS and (held in Things.CANS or Energy.is_on(Session.state)) or not Pipes.has_water(Session.state, build))
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT, Christmas.TREE] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:
@@ -1016,7 +1018,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_say_shapes()
 	_ring.visible = reach_ring_shows()
 	if _ring.visible:
-		_ring.position = Vector3(_folks.spot.x, 0.03, _folks.spot.y)
+		_ring.position = Vector3(_folks.spot.x, RING_HIGH, _folks.spot.y)
 	_was_pressed = false
 
 
@@ -1681,23 +1683,39 @@ func _step_pipes() -> void:
 
 
 # A flat ring on the ground, this far out and this wide.
-static func ring_mesh(radius: float, thick := 0.06) -> ArrayMesh:
+# edge is how wide the dark edge is either side of it that corners.gdshader shows on straw, in black just under it.
+static func ring_mesh(radius: float, thick := 0.06, edge := 0.0) -> ArrayMesh:
+	var points := _ring_points(radius, thick, 0.0)
+	var colors := PackedColorArray()
+	colors.resize(points.size())
+	colors.fill(Color.WHITE)
+	if edge > 0.0:
+		points += _ring_points(radius + edge, thick + edge * 2.0, -0.01)
+		var was := colors.size()
+		colors.resize(points.size())
+		for i in range(was, points.size()):
+			colors[i] = Color.BLACK
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _ring_points(radius: float, thick: float, high: float) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	var sides := 96
 	for i in sides:
 		var a := TAU * i / sides
 		var b := TAU * (i + 1) / sides
-		var inner_a := Vector3(cos(a), 0.0, sin(a)) * (radius - thick)
-		var outer_a := Vector3(cos(a), 0.0, sin(a)) * radius
-		var inner_b := Vector3(cos(b), 0.0, sin(b)) * (radius - thick)
-		var outer_b := Vector3(cos(b), 0.0, sin(b)) * radius
+		var inner_a := Vector3(cos(a) * (radius - thick), high, sin(a) * (radius - thick))
+		var outer_a := Vector3(cos(a) * radius, high, sin(a) * radius)
+		var inner_b := Vector3(cos(b) * (radius - thick), high, sin(b) * (radius - thick))
+		var outer_b := Vector3(cos(b) * radius, high, sin(b) * radius)
 		points.append_array([inner_a, outer_a, outer_b, inner_a, outer_b, inner_b])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return points
 
 
 # While drawing in build mode, the note also says how to make a line or an area.
@@ -1853,7 +1871,7 @@ func _step_row() -> void:
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
 	var job := "till" if _folks.held == Things.HOE else "plant"
-	var is_for := [near, _folks.held, roadside_changes, Water.has_rained(Session.state.number, Session.state.day, Session.state.hour, Weather.forced_in(Session.state))]
+	var is_for := [near, _folks.held, roadside_changes, Water.has_rained_by(Session.state, Session.state.hour)]
 	if _row_work.is_empty() or _row_work[0] != is_for:
 		_row_work = [is_for] + _work_of(near, job, is_can)
 	var many: int = _row_work[1] if job != "plant" or is_can else mini(_row_work[1], _folks.held_count)

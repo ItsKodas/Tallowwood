@@ -10,6 +10,7 @@ extends VBoxContainer
 const SMALL := Vector2(6.0, 3.0)
 const SHAPE_WORDS := {"roll": "Sausage roll", "pasty": "Pasty", "pie": "Pie"}
 const FOUND_MOST := 5
+const MINCE_TRAY := "%d on a tray, from a jar of fruit mince and a ball of dough. Bake them in an oven"
 const PICK_WORDS := "Pick up to %d fillings, in any order. Click a picked one to take it out"
 
 # What I last made a tray of, for making it again (Perks.AGAIN), for as long as this game's open: {shape, fillings, dough}.
@@ -119,7 +120,12 @@ func can_make(picked: String) -> bool:
 	if Pastries.DOUGHS.has(picked):
 		var takes: Dictionary = Pastries.DOUGHS[picked]
 		return takes.keys().all(func(item): return _counts.get(item, 0) >= takes[item])
-	return Pastries.DOUGHS.keys().any(func(dough): return _counts.get(dough, 0) > 0)
+	return Pastries.DOUGHS.keys().any(func(dough): return _counts.get(dough, 0) > 0) and (picked != Pastries.MINCE or _counts.get(Pastries.FRUIT, 0) > 0)
+
+
+# Whether mince pies are worth a row: in season, or with some fruit mince to hand.
+func has_mince() -> bool:
+	return Pages.has_in(Session.state, Pastries.FRUIT) or _counts.get(Pastries.FRUIT, 0) > 0
 
 
 # The strip calls this on changes anywhere: what's to hand, and what's been found.
@@ -129,7 +135,7 @@ func refresh() -> void:
 	# Counted from the storage the host makes the tray from (Kitchen.cooks_from), so what's lit is what will work.
 	var stores: Array = Kitchen.cooks_from(Session.state, Session.state.builds[id])
 	_counts.clear()
-	for item in ["flour", "butter"] + Pastries.DOUGHS.keys() + Pastries.FILLINGS.keys():
+	for item in ["flour", "butter", Pastries.FRUIT] + Pastries.DOUGHS.keys() + Pastries.FILLINGS.keys():
 		_counts[item] = stores.reduce(func(sum, store): return sum + Bag.count(Session.state.builds[store].slots, item),
 			Carry.count(Session.state.people[Session.me], item))
 	if not _crust_picked:
@@ -145,10 +151,11 @@ func refresh() -> void:
 # The live preview: what it'd be called, what each is worth and what a tray takes, before anything's used.
 func _show() -> void:
 	var dough := is_dough()
-	_fillings_grid.visible = not dough
-	_chosen.visible = not dough
-	_crust_button.visible = not dough
-	_found.visible = not dough
+	var is_shape := Pastries.SHAPES.has(kind)
+	_fillings_grid.visible = is_shape
+	_chosen.visible = is_shape
+	_crust_button.visible = is_shape
+	_found.visible = is_shape
 	var me := Whose.id_of(Session.state, Session.me)
 	baker.visible = Perks.is_open(Session.state, Trades.BAKER)
 	baker.refresh()
@@ -159,6 +166,9 @@ func _show() -> void:
 	_make.parts = [{"words": "Make dough" if dough else "Make tray", "size": Brush.WORDS - 1}]
 	if dough:
 		_show_dough()
+		return
+	if kind == Pastries.MINCE:
+		_show_mince()
 		return
 	for child in _chosen.get_children():
 		child.queue_free()
@@ -206,6 +216,16 @@ func _show_dough() -> void:
 	_words.text = _said if _said != "" else "Then pick a pie, pasty or sausage roll on the list"
 
 
+func _show_mince() -> void:
+	_name.text = Things.ITEMS[Pastries.MINCE].name
+	_worth.text = "$%d each, %d on a tray" % [Things.ITEMS[Pastries.MINCE].price, Pastries.MINCE_TRAY]
+	_takes.text = "Takes a ball of dough and a jar of mince. To hand: %d and %d" \
+		% [Pastries.DOUGHS.keys().reduce(func(sum, dough): return sum + _counts.get(dough, 0), 0), _counts.get(Pastries.FRUIT, 0)]
+	_make.tooltip_text = "%d on a tray, raw, into your hands for the oven" % Pastries.MINCE_TRAY
+	_make.is_main = can_make(kind)
+	_words.text = _said if _said != "" else "Kerr's sells fruit mince in Summer, and it keeps"
+
+
 func _add(filling: String) -> void:
 	if _fillings.size() >= Pastries.SHAPES[_shape].most:
 		_say(Pastries.TOO_MANY)
@@ -231,6 +251,10 @@ func _make_it() -> void:
 	if is_dough():
 		Session.ask("dough", {"id": id, "kind": kind})
 		return
+	if kind == Pastries.MINCE:
+		# Plain first: they're worth the same either way, and other pastries aren't.
+		Session.ask("mince", {"id": id, "dough": "plain_dough" if _counts.get("plain_dough", 0) > 0 else Pastries.BUTTER})
+		return
 	if _fillings.is_empty():
 		_say(Pastries.PICK_FILLING)
 		return
@@ -253,13 +277,13 @@ func make_again() -> void:
 func made(item: String, many: int) -> void:
 	if not _asked.is_empty() and item == Pastries.raw_of(Pastries.id_of(_asked.shape, _asked.fillings, _asked.dough != Pastries.BUTTER)):
 		last = _asked.duplicate(true)
-	_say("Into your hands: %s%s" % [Things.some(item, many), ". Bake it in an oven" if Pastries.is_raw(item) else ""])
+	_say("Into your hands: %s%s" % [Things.some(item, many), ". Bake it in an oven" if Pastries.is_raw(item) or item == Pastries.RAW_MINCE else ""])
 	_sound("put_leafy", 0.45)
 	refresh()
 
 
 func _hear_answer(action: String, why: String) -> void:
-	if action in ["dough", "shape", "same_again"] and why != "":
+	if action in ["dough", "shape", "same_again", "mince"] and why != "":
 		_say(why)
 		_sound("cant", 0.3)
 

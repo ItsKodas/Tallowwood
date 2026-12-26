@@ -266,7 +266,7 @@ func _for_sale(thing: String) -> Array:
 	if not state.builds.has(till) or thing == Tills.EVERYTHING and not Tills.everything_applies(state, state.builds[till], Zones.zone_of(state, till), Tills.list_of(state, till)):
 		return []
 	return Tills.sells(state, till).filter(func(item):
-		return Things.ITEMS[item].has("price") and (thing == Tills.EVERYTHING and not Dishes.is_dish(item) or thing != Tills.EVERYTHING and (Pastries.is_pastry(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item) and not Pastries.is_pastry(item))))
+		return Things.ITEMS[item].has("price") and (thing == Tills.EVERYTHING and not Dishes.is_dish(item) or thing != Tills.EVERYTHING and (Pastries.is_a_bake(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item) and not Pastries.is_pastry(item))))
 
 
 # Those by name, with each one's price.

@@ -63,6 +63,9 @@ const SIGN_ALONG := Vector2(0.70710678, 0.70710678)
 const SIGN_LONG := 4.6
 const SIGN_POST := Vector2(0.1, 0.1)
 const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
+# A round bed of flowers on the grass across from Bert's, edged in stone. At Christmas the town's tree stands in it.
+const BED := Vector2(29.5, 28.4)
+const BED_SIZE := Vector2(1.7, 1.7)
 const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
 # Things out on the street for looks only: one of Col's camp chairs, across the road from his shop, facing it. Nothing here's
 # for sale, and F never picks it.
@@ -86,9 +89,10 @@ const SHOWS := {
 	"rays": ["wireless", "valve_radio", "wireless", "valve_radio"],
 	# Two shelves on the north wall, then three floor spots.
 	"cols": ["day_pack", "hiking_pack", "camp_chair", "bunting", "canvas_awning"],
-	# Five shelves on the north wall and one on each side wall, a table, a floor spot, then a second shelf on the east wall.
+	# Five shelves on the north wall and one on each side wall, a table, a floor spot, then a second shelf on the east wall. The
+	# last four came with the seasons: a third shelf there, two tables, and a second shelf on the west wall.
 	"dots": ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes",
-		"pot_fern", "pot_frangipani", "wheat_seeds"],
+		"pot_fern", "pot_frangipani", "wheat_seeds", "beetroot_seeds", "corn_seeds", "watermelon_seeds", "sweet_potato_slips"],
 }
 # A display is two tiles long and one deep, like the radio's table.
 const DISPLAY := Vector2i(2, 1)
@@ -213,6 +217,7 @@ static func blocked() -> Obstacles:
 		var poles := bunting_poles()
 		for i in poles.size():
 			_blocked.add_box(-1 - posts.size() - sign_posts.size() - i, Box.of(poles[i], BUNTING_POLE))
+		_blocked.add_box(-1 - posts.size() - sign_posts.size() - poles.size(), Box.of(BED, BED_SIZE))
 	return _blocked
 
 
@@ -306,6 +311,14 @@ static func _make() -> Dictionary:
 	_add(out, next, "town_shelf", Vector2i(59, 12), 3, {"shop": "dots", "shows": "wheat_seeds"})
 	# Bert's mould for an iron pickaxe, across from his others, on his west wall. After Dot's, for the same reason.
 	_add(out, next, "town_shelf", Vector2i(28, 12), 1, {"shop": "berts", "shows": "iron_pickaxe_mould"})
+	# Dot's seeds that came with the seasons, last for the same reason. The packets are where their fronts face the camera: under
+	# the wheat, in line with the fern and behind the counter. The slips look the same all round, so they're on the west wall.
+	for one: Array in [["town_shelf", Vector2i(59, 14), 3, "beetroot_seeds"], ["town_table", Vector2i(52, 13), 2, "corn_seeds"],
+			["town_table", Vector2i(56, 10), 2, "watermelon_seeds"], ["town_shelf", Vector2i(50, 12), 1, "sweet_potato_slips"]]:
+		_add(out, next, one[0], one[1], one[2], {"shop": "dots", "shows": one[3]})
+	# What Bert has in for Christmas, in the corner by his front window. Last, for the same reason. Townsfolk.BROWSE keeps clear of them.
+	for one: Array in [["town_floor", Vector2i(30, 14), 2, "christmas_tree"], ["town_table", Vector2i(30, 12), 2, "wreath"], ["town_shelf", Vector2i(28, 14), 1, "tinsel"]]:
+		_add(out, next, one[0], one[1], one[2], {"shop": "berts", "shows": one[3]})
 	return out
 
 

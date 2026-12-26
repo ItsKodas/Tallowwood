@@ -61,7 +61,7 @@ const SORE := {"swag": Day.SORE_AFTER_SWAG, "ground": Day.SORE_AFTER_GROUND, "ou
 const JOINS_WITH := 75.0
 
 # What can be eaten as it is. Meals are every dish, and everything that's been baked with a filling. Nothing raw that shouldn't be is here.
-const SNACKS := ["strawberries", "tomatoes", "radishes", "lettuces", "pineapples", "loaves"]
+const SNACKS := ["strawberries", "tomatoes", "radishes", "lettuces", "pineapples", "loaves", "watermelons"]
 
 const FIRST_TIME := "You're knackered. Have a sit-down or something to eat."
 const OFF := "Nobody gets tired here."
@@ -98,7 +98,7 @@ static func of(state: Dictionary, name: String) -> Dictionary:
 
 # What it is, "meal" or "snack", or "" for what can't be eaten.
 static func kind_of(item: String) -> String:
-	return "meal" if Dishes.is_dish(item) or Pastries.is_baked(item) else "snack" if item in SNACKS else ""
+	return "meal" if Dishes.is_dish(item) or Pastries.is_a_bake(item) else "snack" if item in SNACKS else ""
 
 
 # How groggy they are, from 0 to 1.

@@ -16,6 +16,7 @@ const SOLE := Color("3a2a2c")
 const BUCKLE := Color("e3c56a")
 const CREAM := Color("f3ead8")
 const STRAW := Color("ecca72")
+const SANTA := Color("c93a34")
 const BUCKET := Color("b9bba0")
 const INK := Color("2b2233")
 # How high the neck starts, and where the arms hang from: out, then up.
@@ -1044,6 +1045,12 @@ static func _hat(blocks: Blocks, hat: String, shirt: Color, is_tipped := false) 
 			blocks.loft([[0.245, 0.15, 0.156], [0.31, 0.14, 0.146], [0.37, 0.098, 0.104], [0.39, 0.04, 0.04]], color)
 			blocks.loft([[0.195, 0.158, 0.164], [0.255, 0.158, 0.164]], CREAM)
 			blocks.lump(Vector3(0.0, 0.41, 0.0), Vector3(0.1, 0.09, 0.1), CREAM, 7)
+		"santa":
+			# Only ever on at Christmas, in town: nobody's look has one. The point's flopped over to one side.
+			blocks.loft([[0.24, 0.152, 0.158], [0.31, 0.138, 0.144], [0.38, 0.09, 0.096], [0.42, 0.055, 0.058]], SANTA)
+			blocks.box(Vector3(0.05, 0.42, 0.0), Vector3(0.13, 0.075, 0.085), SANTA.darkened(0.08), Basis(Vector3.BACK, -0.5))
+			blocks.loft([[0.195, 0.164, 0.17], [0.25, 0.164, 0.17]], CREAM)
+			blocks.lump(Vector3(0.13, 0.375, 0.0), Vector3(0.09, 0.09, 0.09), CREAM, 7)
 		"bucket":
 			if is_tipped:
 				blocks.loft([[0.212, 0.215, 0.2, 0, -0.012], [0.228, 0.212, 0.198, 0, -0.012], [0.255, 0.162, 0.168]], BUCKET)

@@ -23,9 +23,11 @@ const WOOD_GRAIN := Color("c98f5e")
 const PENCIL := Color("5c3524")
 const STICKER := Color("ffd45c")
 # What each dish is built in, and what it looks like finished and packed.
-const BASE := {"garden_salad": "bowl", "salad_sandwich": "plate", "pumpkin_wrap": "wrap_plain", "fruit_cup": "cup", "cut_chips": "tray"}
-const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper", "pumpkin_wrap": "wrap_bag", "fruit_cup": "cup_lid", "cut_chips": "tray_chips"}
-const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "tomatoes": "layer_tomato"}
+const BASE := {"garden_salad": "bowl", "salad_sandwich": "plate", "pumpkin_wrap": "wrap_plain", "fruit_cup": "cup", "cut_chips": "tray",
+	"beetroot_salad": "bowl", "corn_salad": "bowl", "beetroot_sandwich": "plate", "melon_cup": "cup", "cut_sweet_chips": "tray"}
+const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper", "pumpkin_wrap": "wrap_bag", "fruit_cup": "cup_lid", "cut_chips": "tray_chips",
+	"beetroot_salad": "bowl_lid", "corn_salad": "bowl_lid", "beetroot_sandwich": "sandwich_paper", "melon_cup": "cup_lid_melon", "cut_sweet_chips": "tray_sweet_chips"}
+const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "tomatoes": "layer_tomato", "beetroot": "layer_beetroot"}
 # How see-through what the bowl still takes is drawn over it.
 const STILL_TAKES := 0.3
 # How long a pile shakes when the bowl won't take a piece from it.
@@ -90,6 +92,11 @@ func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+# A bowl or a cup, finished by pressing its lid on.
+static func has_lid(dish: String) -> bool:
+	return BASE[dish] in ["bowl", "cup"]
 
 
 # How big a board pixel is, on screen.
@@ -552,10 +559,10 @@ func _draw_bowl(spot: Vector2) -> void:
 		left.erase(steps.in_bowl[i])
 	for i in left.size():
 		_pieces(left[i], Vector2(spot.x + (i - (left.size() - 1) * 0.5) * 0.06, 0.16), Color(1.0, 1.0, 1.0, STILL_TAKES))
-	match dish:
-		"salad_sandwich":
+	match BASE[dish]:
+		"plate":
 			_picture("plate", Vector2(spot.x, spot.y + 0.2))
-		"pumpkin_wrap":
+		"wrap_plain":
 			if steps.is_filled() and shown == steps.in_bowl.size():
 				var left_to_roll := 1.0 - shown_roll
 				if left_to_roll > 0.02:
@@ -576,7 +583,7 @@ func _draw_bowl(spot: Vector2) -> void:
 
 # What a piece looks like in the bowl: a layer on a sandwich, a little heap of pieces in anything else.
 func _bowl_picture(food: String) -> String:
-	if steps.dish == "salad_sandwich":
+	if PrepSteps.is_sandwich(steps.dish):
 		return LAYER_PICTURES[food]
 	var pieces := PrepPictures.pieces_of(food)
 	return pieces if pieces != "" else "slice_bread"
@@ -584,13 +591,13 @@ func _bowl_picture(food: String) -> String:
 
 # Where piece i of the many drawn in the bowl at spot goes.
 func _bowl_spot(spot: Vector2, i: int, many: int) -> Vector2:
-	match steps.dish:
-		"salad_sandwich":
+	match BASE[steps.dish]:
+		"plate":
 			var y := spot.y + 0.2 - _high("plate") * 0.6
 			for j in i:
 				y -= _high(LAYER_PICTURES[steps.in_bowl[j]]) * 0.8
 			return Vector2(spot.x, y)
-		"pumpkin_wrap":
+		"wrap_plain":
 			return spot + Vector2((i - 0.5) * 0.04, -0.02)
 		_:
 			return spot + Vector2((i - (many - 1) * 0.5) * 0.035, -0.14 - i * 0.03)

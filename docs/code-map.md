@@ -44,7 +44,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   backpacks and storage slots.
 - `Places` is everywhere a person can be, a row each: the stop, Wal's cab, town and the mine. A person's `where` says
   which. Each has its own spot on the host's map, far from the rest, and its own list of what can be done there.
-- Some rules work things out instead of saving or sending them. `Weather` comes from the land's number and the day.
+- `Seasons` says what season a day's in, how the date's written, and what can be planted then. The day itself is still
+  one number that counts up from 1. `state.seasons_from` is the first day with seasons: 1 on new land, and the morning
+  after it's opened for a save from before them, so rain that's already fallen stays as it was.
+- Some rules work things out instead of saving or sending them. `Weather` comes from the land's number, the day and the
+  season.
   `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` and `Names` come from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - **Who comes back.** `FamiliarFaces` has the rules and `state.faces`: what each one drives, who they know and for what, what
@@ -73,6 +77,21 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
   `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
+- **Food and the year.** A dish is off a till while something in it can't be planted and we've none (`Tills.still_on`), whether it's there by
+  name or by Every dish, and nothing's changed on the list. Every dish also stops at what the zone's fridges can keep (`Tills.dishes_now`).
+  `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds what the menus and the oven are about to run out of that
+  can't be planted for a while, and the morning card offers one order for it, or to leave it (the `nearly_out` request, `state.left_out`). An order's only ever for what pays for itself.
+  `Discovered.held` is what counts as here, staff's arms and the fryers too: `state.in_arms`, set by the host from `Staff.in_arms`, never saved.
+- **Christmas.** `Christmas` (rules) has all of it, in `state.christmas`: when it's on (`is_on`), the presents, the late one a crew can call, how far
+  through the fireworks it is (`fireworks`), and the year's tally for New Year's morning, which `note` keeps from the changes everybody hears.
+  Presents belong to the land, not to a tree, so any finished tree or the mailbox opens them. `Gifts` (sim) checks what's asked. What a present
+  held is as fresh as when it was wrapped (`Christmas.unwrapped`), unless whoever wrapped it takes it back. The town's own come from
+  `town_leaves`, which `had` keeps to one a year for each player, however late they turn up. Things only sold for part of the year are in `Pages.ONLY_IN` on the phone,
+  and `TownStock.CHRISTMAS` at Bert's. Pies with no filling to pick are `Pastries.MINCE`; ask `Pastries.is_a_bake`, not `is_pastry`, for
+  anything off a tray.
+- `FireDanger` (rules) says how bad the fire danger is each day, from the land's number, the day and its weather, so nothing's sent. The sign
+  (`FireSign`), the haze (`SkyLight.haze`, and `PixelScreen.wash` over the whole picture), the words over the sign, the calendar and Spring's morning card all ask it, and all of them go with the host's
+  switch (`state.fire`, on the Players page). Anything new about fire has to ask `FireDanger.is_on` too.
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
   `whose`. It isn't always the `player` the size of the crew is counted by, as whoever hosts shares the first host's points.
@@ -171,7 +190,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
 - `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from
-  the shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app
+  the shared state alone, so every PC can ask it. Nothing's planted out of its season (`Seasons.can_plant_now`), but what's in the
+  ground always finishes. A field with nothing to grow this season waits, or grows a stand-in till then (`Paddocks`). Where the harvest goes is `Harvest` (rules), which the Farming app
   asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a pallet of theirs still stands.
   `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
@@ -199,6 +219,18 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Gutters` are roofs and where the rain runs off them. `PipesLook` shows pipes through the ground while they're being
   drawn. `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso`
   are the camera and the pixel look.
+- `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist and
+  cicadas. It's worked out from the day and `Seasons.began`, so nothing's sent or saved, and land with no seasons gets `TODAY`, the look from
+  before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
+  `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass calls its `grass_today()`, not colours of its own, and one
+  for plants calls `in_season()`. The ground turns a growing share of patches each morning, so each spot is one season's colours or the
+  next's, never a mix. The finish only has so many colours, so look at a changed green in the game: a small step can
+  land on orange or near black. Cream marks on the ground are lost on straw, so `corners.gdshader` gives them a dark edge while `is_straw()`.
+- `Mist` is winter's early morning mist, gone by 8 am. Nearly all of it lies flat on the ground, under marks, string, sprouts and dropped
+  goods, and it's thin on bitumen and beds. `SkyLight` makes summer days hazy and winter ones crisp, and rain in the wet less dark, but never
+  touches dawn, dusk or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
+- `ChristmasLook` draws the tree, what's under it, wreaths and tinsel. `TownGround.dress_up()` puts up the street's lights and tree, `TownFolk`
+  its hats (the `santa` hat isn't in anyone's choices), and `Fireworks` the rockets, which stay put on the screen while the land scrolls under them.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
@@ -225,6 +257,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
   `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
   fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
+- The Calendar app (`CalendarApp`, with `CalendarGrid` drawing the days) shows one season at a time. What's on every year is a plain
+  list in `Happenings` (`rules/`): add a line there and it's on the calendar. Deliveries come from `state.orders`, what can be planted
+  from `Seasons.crops_in` and `FieldNotes.open_crops`, and tomorrow's weather and what'll be ripe only go in for a Grower with Paddock
+  rounds (`CalendarApp.does_rounds`). It says nothing of either to anyone else. It only works anything out again when the day turns, a
+  delivery's words would change, or one of the changes in `HEARS` comes by. A new thing on it that changes otherwise goes in there.
 - The strips along the bottom are work done by hand: `PrepStrip`, `MillStrip`, `ScrapStrip`, `FurnaceStrip`,
   `AnvilStrip` and `WedgeStrip`, each with a board or steps of its own.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
@@ -799,7 +836,7 @@ everything in them is in the game. The code is the truth.
   (`Things.swings`, `Things.RECIPES` and so on), and it names nothing that `Unlocks` hasn't opened, so a new tool or a
   changed number needs nothing typed there.
 - `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, and what one takes. The axe and scythe ones come once the mine's open
-  (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
+  (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays come after everyone's first ones in `Town.layout()` and have `shows` and
   no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.
 - `Scrap` has tin as well as copper, and iron once some has come home from the mine. Each has a roll and a daily count
   of its own (`state.scrap_came`).

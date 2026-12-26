@@ -105,6 +105,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	# Nothing's planted where a move's landing, as it would hold the move up.
 	if does == "plant" and Shifts.is_held_cell(Shifts.holds(land.state), cell):
 		return Shifting.MOVE_HERE
+	if does == "plant" and not Seasons.can_plant_now(land.state, Garden.crop_of(item)):
+		return Seasons.not_now(Garden.crop_of(item))
 	# Hands are as quick as whoever's clicking.
 	if does in DIGS and land.is_too_soon(name):
 		return ""
@@ -114,6 +116,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var gives := {}
 	var grades := {}
 	var water: int = land.state.people[name].get("water", 0)
+	var planted_by := []
 	match does:
 		"plant":
 			what = Garden.crop_of(item)
@@ -132,6 +135,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			Carry.put(carry, what, gives[what], like)
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			land.ingredients.picked([land.state.soil[cell]], gives[what])
+			planted_by.append(land.state.soil[cell].get("by", ""))
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 		"water":
 			if water <= 0:
@@ -145,7 +149,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		land.set_person(name, Watering.after_watering(land.state.people[name], 1))
 	elif not does in DIGS:
 		land.set_carried(name, carry)
-	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives}.merged({} if grades.is_empty() else {"grades": grades}))
+	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives}.merged({} if grades.is_empty() else {"grades": grades, "planted_by": planted_by}))
 	return ""
 
 
@@ -168,12 +172,14 @@ func armful(name: String, cell: Vector2i) -> String:
 	var soils := {}
 	# How many of each grade.
 	var grades := {}
+	var planted_by := {}
 	for one: Vector2i in Garden.patch(state, cell, func(to: Vector2i) -> bool: return Watering.reaches(spot, to, around), MOST_PICKED):
 		if not Carry.fits(carry, {what: each}):
 			break
 		var like := Garden.mark(state, state.soil[one])
 		grades[Trades.grade_of(like)] = grades.get(Trades.grade_of(like), 0) + each
 		Carry.put(carry, what, each, like)
+		planted_by[state.soil[one].get("by", "")] = true
 		soils[one] = Garden.picked(state.soil[one], state.day)
 	if soils.is_empty():
 		return land.no_room()
@@ -182,7 +188,7 @@ func armful(name: String, cell: Vector2i) -> String:
 	land.ingredients.picked(soils.keys().map(func(one): return state.soil[one]), each)
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
 	land.set_carried(name, carry)
-	land.change({"do": "tended", "by": name, "cell": cell, "does": "pick", "what": what, "gives": gives, "cells": soils.keys(), "grades": grades})
+	land.change({"do": "tended", "by": name, "cell": cell, "does": "pick", "what": what, "gives": gives, "cells": soils.keys(), "grades": grades, "planted_by": planted_by.keys()})
 	return ""
 
 
@@ -200,6 +206,8 @@ func row(name: String, slot: int, cells: Array) -> String:
 	var what := Garden.crop_of(item)
 	if does == "plant" and what == "":
 		return Homestead.NONSENSE
+	if does == "plant" and not Seasons.can_plant_now(state, what):
+		return Seasons.not_now(what)
 	if does == "till" and land.is_too_soon(name):
 		return ""
 	var spot := land.spot_of(name)

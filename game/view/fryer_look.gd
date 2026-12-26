@@ -10,6 +10,7 @@ extends RefCounted
 # Raw, cooked, overcooked and burnt, as Frying's stages.
 const COLOURS := {
 	"cut_chips": [Color("f2e3b0"), Color("e0a83a"), Color("9a5a24"), Color("2a2420")],
+	"cut_sweet_chips": [Color("ffb890"), Color("f08434"), Color("8f4420"), Color("2a2420")],
 	"wings": [Color("e9a3a0"), Color("b8642c"), Color("7a3a1c"), Color("2a2420")],
 }
 const ROTTEN := Color("6c7446")

@@ -18,9 +18,10 @@ var _paths_picture := ImageTexture.create_from_image(_paths)
 # The same for dug soil, in red. Green is how it looks today: full for wet earth, half for dry. Blue is how worn it is, in
 # thirds of the way back to grass.
 var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RGBA8)
-var _dug_picture := ImageTexture.create_from_image(_dug)
+var dug_picture := ImageTexture.create_from_image(_dug)
 # Roads and car spaces.
 var roads := CarParkLook.new(_material)
+var fire_sign := FireSign.new()
 
 
 func _init() -> void:
@@ -29,7 +30,7 @@ func _init() -> void:
 	material.set_shader_parameter("grain", _noise(GRAIN_DOTS, 0.35))
 	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
 	material.set_shader_parameter("paths", _paths_picture)
-	material.set_shader_parameter("dug", _dug_picture)
+	material.set_shader_parameter("dug", dug_picture)
 	material.set_shader_parameter("road_from", Plot.ROAD_FROM)
 	material.set_shader_parameter("road_to", Plot.ROAD_TO)
 	material.set_shader_parameter("road_middle", Plot.ROAD_MIDDLE)
@@ -51,6 +52,7 @@ func _init() -> void:
 	_pegs(posts)
 	add_child(posts.node())
 	add_child(roads.signs)
+	add_child(fire_sign)
 
 
 # How soaked the ground is after rain, from 0 to 1.
@@ -73,7 +75,7 @@ func show_dug(soil: Dictionary, looks := {}) -> void:
 		if Rect2i(Vector2i.ZERO, Plot.SIZE).has_point(cell):
 			var look: int = looks.get(cell, 0)
 			_dug.set_pixelv(cell, Color(1.0, 1.0 if look == Fields.WET else 0.5 if look == Fields.DRY else 0.0, soil[cell].get("worn", Garden.FRESH) / 3.0))
-	_dug_picture.update(_dug)
+	dug_picture.update(_dug)
 
 
 # What the ground has been told of one cell of soil.

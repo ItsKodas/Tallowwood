@@ -8,7 +8,7 @@ const COLD := Dishes.COLD
 
 func test_how_many(t) -> void:
 	t.eq(Wanting.how_many(6), 3, "half of six")
-	t.eq(Wanting.how_many(11), 5, "half of eleven, rounded down")
+	t.eq(Wanting.how_many(11), 6, "half of eleven, rounded up")
 	t.eq(Wanting.how_many(1), 1, "never none")
 
 
@@ -25,18 +25,11 @@ func _near(t, got: float, want: float, what: String) -> void:
 
 
 func test_spec_numbers(t) -> void:
-	_near(t, Wanting.catches(COLD.slice(0, 1), ELEVEN, 10.0), 0.455, "one dish between meals")
-	_near(t, Wanting.catches(COLD.slice(0, 2), ELEVEN, 10.0), 0.727, "two dishes between meals")
-	_near(t, Wanting.catches(COLD.slice(0, 4), ELEVEN, 10.0), 0.955, "four dishes between meals")
-	_near(t, Wanting.catches(COLD, ELEVEN, 18.0), 0.849, "four cold at tea")
-	_near(t, Wanting.catches(COLD, ELEVEN, 8.0), 0.886, "four cold at breakfast")
-
-
-func test_step_three_numbers(t) -> void:
+	_near(t, Wanting.catches(COLD.slice(0, 1), Dishes.ALL, 10.0), 0.545, "one dish between meals")
+	_near(t, Wanting.catches(COLD.slice(0, 2), Dishes.ALL, 10.0), 0.818, "two dishes between meals")
+	_near(t, Wanting.catches(COLD.slice(0, 4), Dishes.ALL, 10.0), 0.985, "four dishes between meals")
 	for h in [8.0, 10.0, 13.0, 18.0]:
-		_near(t, Wanting.catches(COLD, Dishes.ALL, h), 1.0, "four cold of six at %s" % h)
-	_near(t, Wanting.catches(COLD.slice(0, 1), Dishes.ALL, 10.0), 0.5, "one cold of six")
-	_near(t, Wanting.catches(COLD.slice(0, 2), Dishes.ALL, 10.0), 0.8, "two cold of six")
+		_near(t, Wanting.catches(COLD, Dishes.ALL, h), 1.0, "every cold dish at %s" % h)
 
 
 func test_draw_is_a_set(t) -> void:
@@ -44,7 +37,7 @@ func test_draw_is_a_set(t) -> void:
 	luck.seed = 7
 	for i in 200:
 		var got := Wanting.draw(ELEVEN, float(i % 24), luck)
-		t.eq(got.size(), Wanting.how_many(ELEVEN.size()), "five dishes")
+		t.eq(got.size(), Wanting.how_many(ELEVEN.size()), "half of them")
 		var seen := {}
 		for dish in got:
 			t.ok(dish in ELEVEN, "%s is a dish" % dish)

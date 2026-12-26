@@ -72,7 +72,8 @@ const NONSENSE := "That didn't work."
 const NOT_STARTED := "The day hasn't started yet."
 const NOT_NAMED := "The place needs a name first."
 # What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
-const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
+# The first few are from the morning card: beds that are about to die, what fills a field till its season, and a dish that's nearly out.
+const BEFORE_THE_DAY := ["order_water", "field", "nearly_out", "start_day", "get_up", "heading", "said", "chat_over"]
 const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -105,7 +106,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal", "field", "field_paint", "seed_orders", "nadines_page",
+	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out", "nadines_page", "late_christmas",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either, and there's the water bottle. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -123,7 +124,7 @@ const HANDS_FULL := "You can't do that right now."
 const GET_UP_FIRST := "Get up first."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
-const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying", "field", "field_grows", "field_cells"]
+const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying", "field", "field_grows", "field_stand_in", "field_cells"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -132,7 +133,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting.
+# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting. left_out is RunningLow's, and in_arms Staff's.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # promotes: [item] is what the road sign promotes, promoted_by: {item: name} who put each up, and promo_lit what of it's on
 # offer now: see Promotion.
@@ -141,6 +142,8 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
 # Zones.
 # See _buildings_in.
+# Goes up with every change, so what's worked out from the state can be kept till the next.
+static var changes := 0
 static var _buildings := []
 static var _buildings_of := {}
 static var _beside := {}
@@ -171,6 +174,7 @@ var anvils: Anvils
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
+var gifts: Gifts
 var phone: Phone
 var taxi: Taxi
 var town_trade: TownTrade
@@ -234,8 +238,8 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
-		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "pipes": {},
-		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {},
+		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "in_arms": {}, "pipes": {},
+		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1, "christmas": Christmas.fresh(),
 	}
 	if shack:
 		Shack.put_up(fresh)
@@ -267,6 +271,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
+	# A save from before seasons keeps the weather it had today, and they start tomorrow.
+	if not state.get("seasons_from") is int:
+		state.seasons_from = int(state.day) + 1
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	SignLettering.drop_bad(state)
@@ -295,6 +302,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
+	Christmas.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
 	Ingredients.drop_bad(state)
@@ -421,6 +429,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
+	RunningLow.drop_bad(state)
+	state.in_arms = {}
 	Moments.drop_bad(today)
 	Books.fill_in(state, today)
 	Learning.drop_bad(today)
@@ -451,6 +461,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
+	gifts = Gifts.new(self)
 	phone = Phone.new(self)
 	taxi = Taxi.new(self)
 	town_trade = TownTrade.new(self)
@@ -588,6 +599,8 @@ static func _blank_day() -> Dictionary:
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
 static func apply(to: Dictionary, change: Dictionary) -> void:
+	changes += 1
+	Christmas.note(to, change)
 	match change.do:
 		"wild":
 			to.dents.erase(change.cell)
@@ -710,6 +723,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.work[change.who] = change.work
 		"person":
 			to.people[change.name] = Watering.spilt(change.person)
+			Christmas.town_leaves(to)
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
@@ -751,6 +765,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("energy", {})[change.name] = change.energy
 		"tiring_on":
 			to.tiring = change.on
+		# Whether the land has a fire danger sign: see FireDanger.
+		"fire_on":
+			to.fire = change.on
 		"eaten":
 			Books.eaten(to, change.get("cents", 0))
 		# The town's lasting facts, such as who's been there today.
@@ -961,8 +978,14 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				zones[change.id] = change.zone.duplicate(true)
 			to.next_zone = maxi(to.get("next_zone", 1), change.id + 1)
 			Zones.changed()
-		"field", "field_name", "field_grows", "field_cells", "seed_orders":
+		"field", "field_name", "field_grows", "field_stand_in", "field_cells", "seed_orders":
 			Paddocks.apply(to, change)
+		"leave_out":
+			RunningLow.leave(to, change.dishes)
+		"in_arms":
+			to.in_arms = change.items
+		"present", "late_christmas":
+			Christmas.apply(to, change)
 		# Naming a zone keeps it, as painting it does.
 		"zone_name":
 			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
@@ -1027,10 +1050,14 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.forced_weather = change.forced
 		"morning":
 			Books.close(to, change.report)
+			Christmas.close(to, change.report)
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
+			Christmas.town_leaves(to)
 			to.report = change.report
+			# Staff have put it all away.
+			to.in_arms = {}
 			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
 			to.money_at_dawn = to.money
@@ -1457,6 +1484,16 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
+		"nearly_out":
+			return _nearly_out(name, args.dishes, args.do, args.goods) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "goods": TYPE_DICTIONARY}) else NONSENSE
+		"mince":
+			return ovens.mince(name, args.id, args.dough) if _are(args, {"id": TYPE_INT, "dough": TYPE_STRING}) else NONSENSE
+		"wrap":
+			return gifts.wrap(name, args.at, args.slot, args.item, args.to) if _are(args, {"at": TYPE_INT, "slot": TYPE_INT, "item": TYPE_STRING, "to": TYPE_STRING}) else NONSENSE
+		"open_present":
+			return gifts.open(name, args.at, args.id) if _are(args, {"at": TYPE_INT, "id": TYPE_INT}) else NONSENSE
+		"late_christmas":
+			return gifts.call_late(name, args.day) if _are(args, {"day": TYPE_INT}) else NONSENSE
 		"bigger_tank":
 			return watering.bigger_tank(name)
 		"cancel_order":
@@ -3114,6 +3151,22 @@ static func stays_on_you(item: String) -> bool:
 	return Things.is_a_tool(item) or item == Things.BOTTLE or item in Things.PACKS
 
 
+# What the morning card offers for what's nearly out: more from Kerr's, or nothing more said of those dishes this season. Worked out again here, so
+# two of us pressing it only order the once: it's for whichever of those dishes are still short, and only for the goods the card showed.
+func _nearly_out(name: String, dishes: Array, does: String, goods: Dictionary) -> String:
+	if not does in [RunningLow.ORDER, RunningLow.LEAVE] or dishes.is_empty():
+		return NONSENSE
+	var low := RunningLow.find(state, dishes)
+	if low.is_empty():
+		return RunningLow.SORTED
+	if does == RunningLow.ORDER:
+		if low.goods.is_empty() or low.goods != goods:
+			return RunningLow.CHANGED
+		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
+	change({"do": "leave_out", "dishes": low.dishes})
+	return ""
+
+
 # What a till sells. Anyone, from anywhere.
 func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
@@ -3850,6 +3903,9 @@ func tick(seconds: float) -> void:
 	ageing.step(seconds)
 	idlers.step(seconds)
 	staff.step(seconds)
+	var in_arms := staff.in_arms()
+	if in_arms != state.get("in_arms", {}):
+		change({"do": "in_arms", "items": in_arms})
 	farmer.step(seconds)
 	passerby.step(seconds)
 	nadine.step(seconds)
@@ -3904,6 +3960,9 @@ static func still_out(in_state: Dictionary) -> Array:
 # they come home when they like.
 static func is_hurrying(in_state: Dictionary) -> bool:
 	if not still_out(in_state).is_empty():
+		return false
+	# Nobody misses the fireworks for a friend who's turned in.
+	if Christmas.fireworks(in_state) >= 0.0 and in_state.people.values().any(func(person): return person.here and not person.asleep):
 		return false
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()
@@ -4076,6 +4135,11 @@ func end_day() -> void:
 		report.not_joined = unjoined
 	if not was_told:
 		report.town_news = true
+	var dying := Watering.dying(state, int(state.day) + 1)
+	if not dying.is_empty():
+		report.dying = dying
+		if not Watering.dying(state, int(state.day) + 1, 1).is_empty():
+			report.dies_next = true
 	progress.fold()
 	# After the day's deeds, which can bring a new chapter.
 	moments.morning(earned)
@@ -4230,6 +4294,7 @@ func saved() -> Dictionary:
 	copy.erase("hands_on")
 	copy.erase("finding")
 	copy.erase("gloom")
+	copy.erase("in_arms")
 	copy.mine.on.clear()
 	copy.mine.ride.clear()
 	copy.mine.hits.clear()

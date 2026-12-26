@@ -59,6 +59,10 @@ const PLACES := {
 	"pineapples": [Vector2(-0.24, 0.0), Vector2(0.24, 0.0)],
 	"potatoes": [Vector2(-0.26, -0.2), Vector2(0.26, -0.2), Vector2(0.0, 0.27)],
 	"wheat": [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)],
+	"beetroot": [Vector2(-0.27, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.27, 0.25)],
+	"sweet_corn": [Vector2(-0.25, -0.24), Vector2(0.25, -0.24), Vector2(0.0, 0.26)],
+	"sweet_potatoes": [Vector2(-0.24, -0.2), Vector2(0.24, 0.2)],
+	"watermelons": [Vector2.ZERO],
 }
 
 var _soil := {}
@@ -484,6 +488,58 @@ static func _plant(blocks: Blocks, what: String, stage: int, foot: Vector3, numb
 				blocks.box(foot + turn * Vector3(0.0, high / 2.0, 0.0), Vector3(0.03, high, 0.03), stalk.darkened(0.08 * (i % 2)), turn)
 				if is_ripe:
 					blocks.box(foot + turn * Vector3(0.0, high + 0.06, 0.0), Vector3(0.06, 0.14, 0.06), color.lightened(0.1), turn)
+		"beetroot":
+			# Low leaves on red stalks, spread wider than a radish's. Ripe, they stand on a fat dark crown pushing out of the soil.
+			var by := 1.0 if is_ripe else 0.8
+			var from := foot + Vector3.UP * (0.12 if is_ripe else 0.0)
+			for i in 4:
+				var turn := Basis(Vector3.UP, i * TAU / 4.0 + number) * Basis(Vector3.RIGHT, 0.6)
+				blocks.box(from + turn * Vector3(0.0, 0.08, 0.0) * by, Vector3(0.05, 0.16, 0.05) * by, color, turn)
+				blocks.box(from + turn * Vector3(0.0, 0.21, 0.0) * by, Vector3(0.14, 0.18, 0.035) * by, LEAF if i % 2 == 0 else PALE.darkened(0.12), turn)
+			if is_ripe:
+				blocks.lump(foot + Vector3.UP * 0.07, Vector3(0.32, 0.26, 0.32), color, 6)
+		"sweet_corn":
+			# A tall stalk with long leaves bending off it. Ripe, it has fat yellow cobs, brown silk on their ends and a tassel on top.
+			var high := 1.1 if is_ripe else 0.68
+			blocks.box(foot + Vector3.UP * high / 2.0, Vector3(0.06, high, 0.06), LEAF)
+			for i in 4:
+				var out := Basis(Vector3.UP, i * TAU * 0.3 + number * 1.1)
+				var at := foot + Vector3.UP * high * (0.16 + i * 0.2)
+				var up := out * Basis(Vector3.RIGHT, 0.7)
+				var down := out * Basis(Vector3.RIGHT, 1.75)
+				blocks.box(at + up * Vector3.UP * 0.1, Vector3(0.08, 0.22, 0.03), LEAF if i % 2 == 0 else PALE, up)
+				blocks.box(at + up * Vector3.UP * 0.2 + down * Vector3.UP * 0.06, Vector3(0.07, 0.14, 0.03), LEAF.lightened(0.1), down)
+			if is_ripe:
+				for i in 3:
+					var lean := Basis(Vector3.UP, i * TAU / 3.0 + number * 0.8) * Basis(Vector3.RIGHT, 0.45)
+					var at := foot + Vector3.UP * (0.4 + i * 0.14)
+					blocks.box(at + lean * Vector3(0.0, 0.08, -0.05), Vector3(0.13, 0.14, 0.13), PALE, lean)
+					blocks.box(at + lean * Vector3(0.0, 0.2, -0.05), Vector3(0.11, 0.16, 0.11), color, lean)
+					blocks.box(at + lean * Vector3(0.0, 0.3, -0.05), Vector3(0.06, 0.06, 0.06), Paint.TIMBER_SHADE, lean)
+				for i in 3:
+					var lean := Basis(Vector3.UP, i * TAU / 3.0 + number) * Basis(Vector3.RIGHT, 0.4)
+					blocks.box(foot + Vector3.UP * high + lean * Vector3.UP * 0.07, Vector3(0.035, 0.18, 0.035), Paint.HAY, lean)
+		"sweet_potatoes":
+			# Heart-shaped leaves lying over each other, low and wide. Ripe, the fat roots push up out of the soil round the edge.
+			var many := 7 if is_ripe else 5
+			blocks.lump(foot + Vector3.UP * 0.05, Vector3(0.34, 0.12, 0.32), LEAF.darkened(0.15), 6)
+			for i in many:
+				var out := Basis(Vector3.UP, i * TAU / many + number * 0.7)
+				var far := 0.17 if i % 2 == 0 else 0.09
+				_heart(blocks, foot + out * Vector3(0.0, 0.12 + 0.05 * (i % 2), -far), out * Basis(Vector3.RIGHT, -0.35), 0.27, LEAF if i % 2 == 0 else PALE.darkened(0.1))
+			if is_ripe:
+				for i in 3:
+					var out := Basis(Vector3.UP, i * TAU / 3.0 + number + 0.5)
+					GoodsLook.tuber(blocks, foot + out * Vector3(0.0, 0.04, -0.2), Vector3(0.3, 0.18, 0.18), color.lightened(0.06 * i), out * Basis(Vector3.BACK, 0.25))
+		"watermelons":
+			# A vine run out flat, with one big striped melon lying on it.
+			for i in 5:
+				var out := Basis(Vector3.UP, i * TAU / 5.0 + 0.3)
+				blocks.box(foot + out * Vector3(0.0, 0.02, -0.2), Vector3(0.035, 0.035, 0.36), Paint.STALK, out)
+				blocks.lump(foot + out * Vector3(0.0, 0.06, -0.36), Vector3(0.24, 0.09, 0.22), LEAF if i % 2 == 0 else PALE.darkened(0.12), 5)
+				blocks.lump(foot + out * Vector3(0.12, 0.05, -0.2), Vector3(0.16, 0.08, 0.15), LEAF, 5)
+			var size := Vector3(0.74, 0.58, 0.58) if is_ripe else Vector3(0.26, 0.2, 0.2)
+			GoodsLook.melon(blocks, foot + Vector3.UP * size.y * 0.42, size, Basis(Vector3.UP, 0.5))
 		"pineapples":
 			for i in 6:
 				var turn := Basis(Vector3.UP, i * TAU / 6.0 + number * 0.5) * Basis(Vector3.RIGHT, 0.75)
@@ -491,3 +547,11 @@ static func _plant(blocks: Blocks, what: String, stage: int, foot: Vector3, numb
 			if is_ripe:
 				blocks.lump(foot + Vector3.UP * 0.32, Vector3(0.22, 0.34, 0.22), color, 6)
 				blocks.tube(foot + Vector3.UP * 0.47, 0.16, 0.05, 0.13, Paint.STALK, 5)
+
+
+# A heart-shaped leaf, folded a little along its middle, its tip towards -z before it's turned.
+static func _heart(blocks: Blocks, at: Vector3, turn: Basis, wide: float, color: Color) -> void:
+	for side in [-1.0, 1.0]:
+		var corners := [Vector3(0.0, 0.0, 0.2), Vector3(side * 0.28, 0.1, 0.42), Vector3(side * 0.52, 0.14, 0.12), Vector3(0.0, 0.0, -0.6)].map(
+			func(corner: Vector3) -> Vector3: return at + turn * (corner * wide))
+		blocks.face(corners, turn * Vector3(-side * 0.25, 1.0, 0.0).normalized(), color if side < 0.0 else color.lightened(0.12))

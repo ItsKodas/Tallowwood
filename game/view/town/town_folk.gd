@@ -45,6 +45,7 @@ const LOOKS := {
 const KEEPERS := {LORNA: "lornas", BERT: "berts", RAY: "rays", COL: "cols", DOT: "dots"}
 const SOLD := "Sold"
 const TO_COME := "Not in yet"
+const AT_CHRISTMAS := "At Christmas"
 # A ware's no bigger than this on a shelf or a table, across, from front to back and high: a bowser's shrunk to sit on one.
 # On a floor spot it stands full size.
 const WARE_MOST := Vector3(1.84, 1.1, 0.9)
@@ -57,6 +58,7 @@ var _people := {}
 var _places := {}
 # {who: Person} for each of the townsfolk who's dressed, drawn now or not.
 var _townsfolk := {}
+var _hats_on := false
 # {who: {day, weather, legs}}: the day_of each of them who's nobody's follower, and the weather it was for, as [the save's number,
 # what the host set]. A follower goes by their leader's.
 var _plans := {}
@@ -111,17 +113,39 @@ func arrive() -> void:
 func _dress_one(may_make: bool) -> void:
 	for id in LOOKS:
 		if not _people.has(id):
-			var person := _dressed(Looks.filled(LOOKS[id]), may_make)
+			var person := _dressed(_look_now(id), may_make)
 			if person != null:
 				_people[id] = person
 				person.stand_at(_places[id].at, _places[id].facing, 0.0)
 			return
 	for who in Townsfolk.HOW_MANY:
 		if not _townsfolk.has(who):
-			var person := _dressed(Looks.filled(Townsfolk.look_of(who)), may_make)
+			var person := _dressed(_look_now(who), may_make)
 			if person != null:
 				_townsfolk[who] = person
 				person.walk_style = WalkStyle.of(Townsfolk.id_of(who), Townsfolk.kind_of(who))
+			return
+
+
+# How a keeper or one of the townsfolk is dressed today. At Christmas the keepers all have Santa hats on, and two in three of the rest.
+func _look_now(who: Variant) -> Dictionary:
+	var look := Looks.filled(LOOKS[who] if who is String else Townsfolk.look_of(who))
+	return look.merged({"hat": "santa"}, true) if _hats_on and (who is String or who % 3 != 2) else look
+
+
+# Hats on or off, once Christmas starts or it's over: one of them a frame, and a new shape only if may_make.
+func _change_hats(may_make: bool) -> void:
+	for all: Dictionary in [_people, _townsfolk]:
+		for who in all:
+			var person: Person = all[who]
+			if person.get_meta("hats_on", false) == _hats_on:
+				continue
+			var look := _look_now(who)
+			if PersonLook.is_ready(look):
+				person.wear(look)
+				person.set_meta("hats_on", _hats_on)
+			elif may_make:
+				PersonLook.make_one(look)
 			return
 
 
@@ -133,6 +157,7 @@ func _dressed(look: Dictionary, may_make: bool) -> Person:
 		return null
 	var person := Person.new()
 	person.wear(look)
+	person.set_meta("hats_on", _hats_on)
 	add_child(person)
 	return person
 
@@ -190,7 +215,9 @@ func step(seconds: float, me: Vector2, now: float, may_make := true) -> Array:
 	_frame += 1
 	var hour := fposmod(now, 24.0)
 	show_wares(Session.state, hour)
+	_hats_on = Christmas.is_on(Session.state)
 	_dress_one(may_make)
+	_change_hats(may_make)
 	var day := floori(now / 24.0)
 	_plan_one(day)
 	for who: int in _townsfolk:
@@ -233,11 +260,12 @@ func _keep_shop(id: String, hour: float, seconds: float, me: Vector2) -> void:
 func _plan_one(day: int) -> void:
 	# After midnight, what the host set is still for the day before.
 	var forced: Variant = Weather.forced_in(Session.state) if Session.state.day == day else null
-	var weather := [Session.state.number, forced]
+	var began := Seasons.began(Session.state)
+	var weather := [Session.state.number, forced, began]
 	for who in Townsfolk.HOW_MANY:
 		var plan: Dictionary = _plans.get(who, {})
 		if Townsfolk.lead_of(who) == who and (plan.get("day", -1) != day or plan.weather != weather):
-			_plans[who] = {"day": day, "weather": weather.duplicate(true), "legs": Townsfolk.day_of(who, day, Session.state.number, forced)}
+			_plans[who] = {"day": day, "weather": weather.duplicate(true), "legs": Townsfolk.day_of(who, day, Session.state.number, forced, began)}
 			return
 
 
@@ -305,12 +333,14 @@ static func ware_of(in_state: Dictionary, display: int) -> String:
 	return item
 
 
-# A display's price tag: "$45", "Sold", or "Not in yet".
+# A display's price tag: "$45", "Sold", "Not in yet" or "At Christmas".
 static func tag_of(in_state: Dictionary, display: int) -> String:
 	var item := ware_of(in_state, display)
 	if item != "":
 		return "$%d" % TownTrade.price(in_state, item)
-	return TO_COME if TownTrade.is_to_come(in_state, display) else SOLD
+	if not TownTrade.is_to_come(in_state, display):
+		return SOLD
+	return AT_CHRISTMAS if Town.layout().builds[display].shows in TownStock.CHRISTMAS else TO_COME
 
 
 # Each display's ware, put up afresh when what's on it changes. Lorna's neon is lit while she's open.

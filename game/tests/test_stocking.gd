@@ -37,6 +37,8 @@ func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
 
 func test_menus_go_by_zone(t):
 	shop()
+	# Every season's dishes at once.
+	land.state.seasons_from = Seasons.NEVER
 	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"]}, "the counter's list is under its zone")
 	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	t.eq(Stocking.menus(land.state), {}, "a closed counter adds nothing")

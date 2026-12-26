@@ -3,6 +3,7 @@ shader_type canvas_item;
 // The mine from straight above, for BigMap: a dot a pixel, in the game's few colors. Only what's been opened up is ever sent here, and
 // everywhere else is one and the same rock, so nothing about it can be read off the map. See MineMap.
 #include "res://view/finish.gdshaderinc"
+#include "res://view/season.gdshaderinc"
 
 // One dot a tile, starting from the tile it starts at: whether it's opened up in red, and how much lantern light is on it.
 uniform sampler2D opened : filter_nearest, repeat_disable;
@@ -35,8 +36,6 @@ const vec3 FLOOR_DARK = vec3(0.46, 0.34, 0.30);
 const vec3 FLOOR_DIM = vec3(0.63, 0.32, 0.21);
 const vec3 FLOOR_LIT = vec3(0.835, 0.55, 0.353);
 const vec3 FLOOR_BRIGHT = vec3(0.93, 0.76, 0.56);
-const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
-const vec3 DRY = vec3(0.70, 0.66, 0.42);
 const vec3 LEAVES[3] = vec3[3](vec3(0.20, 0.30, 0.25), vec3(0.33, 0.48, 0.27), vec3(0.49, 0.62, 0.31));
 const vec3 DIRT[3] = vec3[3](vec3(0.70, 0.45, 0.31), vec3(0.76, 0.50, 0.34), vec3(0.83, 0.58, 0.40));
 const vec3 GRAVEL[3] = vec3[3](vec3(0.80, 0.62, 0.45), vec3(0.88, 0.70, 0.50), vec3(0.94, 0.82, 0.64));
@@ -99,7 +98,7 @@ vec3 outside(vec2 at, float speck, float patch) {
 		return patch > 0.56 + speck * 0.2 ? GRAVEL[int(speck * 2.99)] : DIRT[int(speck * 2.99)];
 	}
 	vec2 leaves = bush(at);
-	vec3 grass = patch > 0.74 + speck * 0.12 ? DRY : GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
+	vec3 grass = patch > 0.74 + speck * 0.12 ? season_dry.rgb : season_grass[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb;
 	if (leaves.x == 1.0) {
 		return LEAVES[int(clamp(leaves.y + speck * 0.3 - 0.15, 0.0, 0.99) * 3.0)];
 	}

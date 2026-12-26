@@ -32,6 +32,7 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 	var is_staff: bool = state.get("staff", {}).has(from)
 	for field in KEYED + ([] if is_staff else ["prepping"]):
 		rekey(state.get(field), from, to)
+	Christmas.rename(state, from, to)
 	var phone: Variant = state.get("phone")
 	if phone is Dictionary:
 		for field in KEYED_IN_PHONE:

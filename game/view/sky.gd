@@ -34,6 +34,25 @@ const STORM_LAMPS := 0.6
 # The even light down the mine with Brighter underground on: how much, and its colour. Enough to tell the floor from the rock.
 const BRIGHTER := 1.1
 const BRIGHTER_COLOR := Color("b9a8d6")
+# What haze and a crisp day do to the light. They come on after the early morning and are gone before the light turns gold, so dawn, dusk
+# and night are the same all year.
+const DAY_COMES := Vector2(7.5, 9.5)
+const DAY_GOES := Vector2(14.5, 16.6)
+# Later than that for how far rain's lifted, as a storm comes in the afternoon and can last till 5.
+const LIFT_GOES := Vector2(16.5, 18.0)
+const HAZE := Color("fff3da")
+const HAZY_SKY := 0.45
+const HAZY_SUN := 1.0
+const HAZY_LIGHT := 1.08
+# How much of the picture's lost in it at its thickest, and its colour there.
+const WASHES := 0.24
+const WASH := Color("f0d9ae")
+const CRISP_SUN := 1.12
+const CRISP_LIGHT := 0.92
+const CRISP_COLOR := Color("bcd0f0")
+const CRISP_SKY := Color("3f8fd8")
+# How much less the rain dims a day in the wet.
+const RAIN_LIFTS := 0.5
 # How much of the sky's light is left at full dark, with Night brightness at its lowest and its highest.
 const DARKEST_LEFT := 0.15
 const LIGHTEST_LEFT := 0.45
@@ -44,6 +63,11 @@ var wet := 0.0
 var storm := 0.0
 # The Night brightness setting, 0 to 1.
 var night_brightness := 0.5
+# How hazy the day is, from FireDanger, and how crisp, in winter, from SeasonLook.
+var haze := 0.0
+var crisp := 0.0
+# From there too: how far rain's kept from turning the day dark, in the wet.
+var rain_lifts := 0.0
 # From MineLook, how dark the mine is where I am: at 1 none of the sky's light gets there. And the Brighter underground setting.
 var underground := 0.0
 var is_brighter := false
@@ -97,7 +121,7 @@ func show_dome(is_shown: bool) -> void:
 	if _environment.background_mode != wants:
 		_environment.background_mode = wants
 	if is_shown and not light.is_empty():
-		var by := _light_at(_shown)
+		var by := _in_season(_light_at(_shown), _shown)
 		_dome.show_light(by, _towards_sun(by, 0.0), wet)
 
 
@@ -114,7 +138,8 @@ func show_hour(hour: float) -> void:
 
 func step(seconds: float) -> void:
 	_shown = _target if _shown < 0.0 else DayLight.toward(_shown, _target, seconds)
-	light = dim(_light_at(_shown), wet)
+	var dulled := wet * rain_dims()
+	light = dim(_in_season(_light_at(_shown), _shown), dulled)
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy * SUN_BOOST
 	if underground > 0.0:
@@ -135,9 +160,9 @@ func step(seconds: float) -> void:
 			_environment.ambient_light_color = _environment.ambient_light_color.lerp(BRIGHTER_COLOR, underground)
 			_environment.ambient_light_energy += BRIGHTER * underground
 	# The light as it was before nights got dark, rain and all, which is what a room had then.
-	var undarkened := _light_at(_shown)
+	var undarkened := _in_season(_light_at(_shown), _shown)
 	undarkened.dark = 0.0
-	var by_day := dim(undarkened, wet)
+	var by_day := dim(undarkened, dulled)
 	var was := _sky_light(ambient_for(by_day), fill_for(by_day))
 	var now := _sky_light(_environment.ambient_light_energy, _fill.light_energy)
 	_taken = Color(was.r - now.r, was.g - now.g, was.b - now.b, 1.0)
@@ -145,13 +170,47 @@ func step(seconds: float) -> void:
 	Blocks.light_lamps(lamps())
 
 
+# How much of what rain takes from the light it takes now, and of how dark it makes the ground: all of it, but for a day in the wet.
+func rain_dims() -> float:
+	return 1.0 - RAIN_LIFTS * rain_lifts * smoothstep(DAY_COMES.x, DAY_COMES.y, _shown) * (1.0 - smoothstep(LIFT_GOES.x, LIFT_GOES.y, _shown))
+
+
+# From 0, early and from late in the afternoon on, to 1 in the middle of the day.
+static func _by_day(hour: float) -> float:
+	return smoothstep(DAY_COMES.x, DAY_COMES.y, hour) * (1.0 - smoothstep(DAY_GOES.x, DAY_GOES.y, hour))
+
+
+# What the haze lays over the whole picture, for PixelScreen.wash.
+func wash() -> Color:
+	return Color(WASH, WASHES * haze * _by_day(_shown) * (1.0 - underground) * (1.0 - wet))
+
+
+# The same light on a hazy day, pale with soft shadows, or a crisp one, clear with a deep blue sky.
+func _in_season(by: Dictionary, hour: float) -> Dictionary:
+	var by_day := _by_day(hour)
+	if by_day <= 0.0 or haze <= 0.0 and crisp <= 0.0:
+		return by
+	var hazy := haze * by_day
+	var clear_by := crisp * by_day
+	var out := by.duplicate()
+	out.sun = (by.sun as Color).lerp(HAZE, hazy * 0.5)
+	out.sun_energy = by.sun_energy * lerpf(1.0, HAZY_SUN, hazy) * lerpf(1.0, CRISP_SUN, clear_by)
+	out.ambient = (by.ambient as Color).lerp(HAZE, hazy * 0.5).lerp(CRISP_COLOR, clear_by * 0.35)
+	out.ambient_energy = by.ambient_energy * lerpf(1.0, HAZY_LIGHT, hazy) * lerpf(1.0, CRISP_LIGHT, clear_by)
+	out.sky = (by.sky as Color).lerp(HAZE, hazy * HAZY_SKY).lerp(CRISP_SKY, clear_by * 0.6)
+	out.horizon = (by.horizon as Color).lerp(HAZE, hazy * HAZY_SKY)
+	return out
+
+
 # A clear midday for this drawing, for a picture turned this way. Gives what to hand put_back() after.
 func look_midday(turn: int) -> Array:
-	var was := [_shown, _target, wet, storm, underground, map_turn]
+	var was := [_shown, _target, wet, storm, underground, map_turn, haze, crisp]
 	clear()
 	wet = 0.0
 	storm = 0.0
 	underground = 0.0
+	haze = 0.0
+	crisp = 0.0
 	map_turn = turn
 	show_hour(BigMap.MIDDAY)
 	step(0.0)
@@ -169,6 +228,8 @@ func put_back(was: Array) -> void:
 	storm = was[3]
 	underground = was[4]
 	map_turn = was[5]
+	haze = was[6]
+	crisp = was[7]
 	step(0.0)
 
 

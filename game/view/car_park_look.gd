@@ -78,6 +78,10 @@ func show_map(map: LaneMap, stop_lines := {}) -> void:
 	_material.set_shader_parameter("marks_from", around.position)
 
 
+func has_any() -> bool:
+	return _shown != null and not _shown.drive.is_empty()
+
+
 func _put(texture: ImageTexture, called: String, image: Image) -> void:
 	if Vector2i(texture.get_size()) == image.get_size() and texture.get_format() == image.get_format():
 		texture.update(image)

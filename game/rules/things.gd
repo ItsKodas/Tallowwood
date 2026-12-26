@@ -202,22 +202,49 @@ const _ITEMS := {
 	"iron_pickaxe_mould": {"name": "Iron pickaxe mould", "many": "iron pickaxe moulds", "stack": 1, "tags": ["Gear"]},
 	"rough_iron_pickaxe": {"name": "Rough iron pickaxe", "many": "rough iron pickaxes", "stack": 1, "tags": ["Gear"]},
 	"iron_pickaxe": {"name": "Iron pickaxe", "many": "iron pickaxes"},
+	"beetroot_seeds": {"name": "Beetroot seeds", "tags": ["Farming"]},
+	"corn_seeds": {"name": "Sweet corn seeds", "tags": ["Farming"]},
+	"sweet_potato_slips": {"name": "Sweet potato slips", "tags": ["Farming"]},
+	"watermelon_seeds": {"name": "Watermelon seeds", "tags": ["Farming"]},
+	"beetroot": {"name": "Beetroot", "one": "beetroot", "on_sign": "Beetroot", "price": 5, "tags": ["Produce", "Food"]},
+	"sweet_corn": {"name": "Sweet corn", "one": "cob of corn", "many": "cobs of corn", "on_sign": "Sweet corn", "price": 4, "tags": ["Produce", "Food"]},
+	"sweet_potatoes": {"name": "Sweet potatoes", "one": "sweet potato", "on_sign": "Sweet potatoes", "price": 4, "tags": ["Produce", "Food"]},
+	"watermelons": {"name": "Watermelons", "on_sign": "Watermelons", "price": 18, "bulk": 3, "tags": ["Produce", "Food"]},
+	"beetroot_salad": {"name": "Beetroot salads", "one": "beetroot salad", "price": 8, "tags": ["Meal"]},
+	"corn_salad": {"name": "Corn salads", "one": "corn salad", "price": 8, "tags": ["Meal"]},
+	"beetroot_sandwich": {"name": "Beetroot sandwiches", "one": "beetroot sandwich", "price": 7, "tags": ["Meal"]},
+	"melon_cup": {"name": "Melon cups", "one": "melon cup", "price": 9, "tags": ["Meal"]},
+	"cut_sweet_chips": {"name": "Cut sweet potato chips", "one": "portion of cut sweet potato chips", "many": "portions of cut sweet potato chips", "tags": ["Food"]},
+	"sweet_chips": {"name": "Sweet potato chips", "one": "bag of sweet potato chips", "many": "bags of sweet potato chips", "price": 8, "tags": ["Meal"]},
+	# For Christmas (see Christmas). Mince pies are baked from a tray, as pastries are, but they're a kind of their own.
+	"fruit_mince": {"name": "Fruit mince", "one": "jar of fruit mince", "many": "jars of fruit mince", "tags": ["Food"]},
+	"raw_mince_pies": {"name": "Unbaked mince pies", "one": "unbaked mince pie", "many": "unbaked mince pies", "tags": [Pastries.TAG]},
+	"mince_pies": {"name": "Mince pies", "one": "mince pie", "on_sign": "Mince pies", "price": 8, "tags": ["Food", Pastries.TAG]},
+	"christmas_tree": {"name": "Christmas tree", "stack": 1, "tags": ["Town"]},
+	"wreath": {"name": "Gum leaf wreath", "stack": 1, "tags": ["Town"]},
+	"tinsel": {"name": "Tinsel", "stack": 1, "tags": ["Town"]},
+	"carved_kookaburra": {"name": "Carved kookaburra", "stack": 1, "tags": ["Town"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
 static var ITEMS: Dictionary = _ITEMS.merged(Pastries.items())
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
-const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
+const _FIRST_PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
+# These came with the seasons, so they go on the end of the lists below.
+const _LATER_PRODUCE := ["beetroot", "sweet_corn", "sweet_potatoes", "watermelons"]
+const _LATER_SEEDS := ["beetroot_seeds", "corn_seeds", "sweet_potato_slips", "watermelon_seeds"]
+const PRODUCE := _FIRST_PRODUCE + _LATER_PRODUCE
 # Grain and what's made from it, which keep without a fridge. Drivers want these as they do produce.
 const PANTRY := ["wheat", "flour", "loaves"]
 # What can go on the sign, and be sold anywhere. New ones go on the end, as a good's place in here is how it's sent: baked
-# pastries come last.
-const _GOODS := GATHERED + PRODUCE + PANTRY
-static var GOODS: Array = _GOODS + ThunderEggs.items() + Pastries.baked_ids()
+# pastries came last until the seasons did.
+const _GOODS := GATHERED + _FIRST_PRODUCE + PANTRY
+static var GOODS: Array = _GOODS + ThunderEggs.items() + Pastries.baked_ids() + _LATER_PRODUCE + [Pastries.MINCE]
 # The same as sets, for the checks that run per vehicle or per frame.
 static var IS_GOOD: Dictionary = _set_of(GOODS)
-const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
-# Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
+const _FIRST_SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
+const SEEDS := _FIRST_SEEDS + _LATER_SEEDS
+# Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, his ordinary pieces, then what's for Christmas.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
 	"valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani",
 	"find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp", "find_rail_lamp",
@@ -225,10 +252,10 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell", "find_roo_sign",
 	"find_hand_pump", "find_traffic_light", "find_post_box", "find_crossing_sign", "find_lunch_tin", "find_fruit_crate", "find_suitcase",
 	"find_tin_truck", "find_typewriter", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle",
-	"old_fishing_reel", "old_picture_frame"]
+	"old_fishing_reel", "old_picture_frame", "christmas_tree", "wreath", "tinsel", "carved_kookaburra"]
 # What can go in storage. Pastries go on the end, baked then raw.
-static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight", BOTTLE] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
+static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight", BOTTLE] + _FIRST_SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids() + _LATER_PRODUCE + _LATER_SEEDS + ["cut_sweet_chips", "fruit_mince", "raw_mince_pies", Pastries.MINCE]
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -239,16 +266,20 @@ static func _set_of(items: Array) -> Dictionary:
 	return out
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
-# plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
+# plant, and times is how often that happens in all. in is the seasons it can be planted in: once it's in, it finishes whatever the date. Each tile earns about $2 a day, and a little more for the slowest to start.
 const CROPS := {
-	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1},
-	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1},
-	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3},
-	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4},
-	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
-	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
-	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4},
-	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3},
+	"radishes": {"seed": "radish_seeds", "days": 2, "gives": 1, "in": Seasons.ALL},
+	"lettuces": {"seed": "lettuce_seeds", "days": 3, "gives": 1, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"tomatoes": {"seed": "tomato_seeds", "days": 4, "gives": 3, "in": [Seasons.AUTUMN, Seasons.SPRING, Seasons.SUMMER]},
+	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4, "in": [Seasons.WINTER, Seasons.SPRING]},
+	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1, "in": [Seasons.SPRING, Seasons.SUMMER]},
+	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1, "in": Seasons.ALL},
+	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"beetroot": {"seed": "beetroot_seeds", "days": 4, "gives": 2, "in": [Seasons.WINTER, Seasons.SPRING]},
+	"sweet_corn": {"seed": "corn_seeds", "days": 5, "gives": 3, "in": [Seasons.SPRING, Seasons.SUMMER]},
+	"sweet_potatoes": {"seed": "sweet_potato_slips", "days": 6, "gives": 4, "in": [Seasons.AUTUMN, Seasons.SUMMER]},
+	"watermelons": {"seed": "watermelon_seeds", "days": 7, "gives": 1, "in": [Seasons.SUMMER]},
 }
 
 # What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says. None of them is worth
@@ -358,7 +389,7 @@ const BUILDS := {
 		"about": "Wal's cabs and deliveries come to it. It can be moved, but not taken down."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
+	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "cut_sweet_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
 	# Each comes back as itself when it's taken down, never as its bricks, as the ones sold by phone once cost none.
 	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 8, "planks": 4, "glass": 1}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer",
@@ -624,6 +655,14 @@ const BUILDS := {
 		"about": "Caught a few in the creek, apparently."},
 	"old_picture_frame": {"name": "Picture frame", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.12), "item": "old_picture_frame",
 		"about": "The picture's long gone."},
+	"christmas_tree": {"name": "Christmas tree", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 2), "foot": Vector2(1.3, 1.3), "item": "christmas_tree",
+		"counts_as": "string_lights", "lit": "night", "about": "Presents go under it. Wrap one for a friend at Christmas. From Bert's."},
+	"wreath": {"name": "Gum leaf wreath", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "item": "wreath",
+		"hangs": "wall", "about": "Goes on either side of a solid wall, not a door. From Bert's."},
+	"tinsel": {"name": "Tinsel", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "item": "tinsel",
+		"hangs": "wall", "about": "Goes along either side of a solid wall. From Bert's."},
+	"carved_kookaburra": {"name": "Carved kookaburra", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.24, 0.24), "item": "carved_kookaburra",
+		"about": "The town's Christmas present to you."},
 	# The shops' own displays in town (see Town.layout), never at the stop.
 	"town_table": {"name": "Shop table", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, laid out."},
 	"town_shelf": {"name": "Shop shelf", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, up where you can see it."},
