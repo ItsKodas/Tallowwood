@@ -376,7 +376,7 @@ const BUILDS := {
 	"swag": {"name": "Swag", "in": "Sleeping", "tab": "Sleep", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "tab": "Sleep", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
-		"about": "A proper bed for one. Never a sore back."},
+		"about": "A proper bed for one. The best rest there is."},
 	"workbench": {"name": "Workbench", "in": "Making", "tab": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
 		"about": "Makes planks and bricks, for real buildings."},
 	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.

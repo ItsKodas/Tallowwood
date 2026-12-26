@@ -134,6 +134,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces`, `Anvils` and `Miners`.
+  - Energy: `Energy` (`rules/energy.gd`) has every number for how work wears people out, what rest and food put back, how each night leaves them, and how much
+    slower they are for it (`slowness` and `pace`, which each PC and the host both ask). `Resting` (`sim/resting.gd`) is the host's side. It counts by the
+    clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
+    for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
+    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar beside the dark's, and the T key goes through `Main._eat_or_drink`.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
@@ -529,6 +534,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   `{name: 0 to 1}`, sent a twentieth at a time and never saved. Swings slow by it in `Homestead.swing_seconds`, which each PC and the host both ask.
   `Mine.steps_from` is how far friends have to come for someone, and the arrow to the way out points to them by it (`Overlay`). `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
   (`view/screen/`) the bar over the hotbar, and `Tiredness` the blink near the end. `Main._my_light_left` dims my own light, only on my screen.
+- The benches at landings and by the mouth (`Landings.bench_at`) aren't builds. Someone on one has `person.seat` with `"id": 0` and the `stop` it's at, so
+  anything that looks a seat up in `state.builds` has to look for `stop` first. `Digging` sits them down with `bench_sit`.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
   The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open

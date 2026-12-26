@@ -53,10 +53,10 @@ static func is_free_bed(state: Dictionary, id: int) -> bool:
 
 
 # {bed, way, where} for the free bed that's quickest to walk to, if it's near enough, or {}. A proper bed comes before a swag,
-# which leaves you sore. The way starts where I am and ends in the middle of a tile beside the bed, on a side it's got into
+# which leaves you groggy for longer. The way starts where I am and ends in the middle of a tile beside the bed, on a side it's got into
 # from. With only, that bed or none.
 static func nearest(state: Dictionary, from: Vector2, blocked: Obstacles, skipping := [], only := 0) -> Dictionary:
-	# {how sore it leaves you: [beds]}
+	# {how long it leaves you groggy: [beds]}
 	var kinds := {}
 	for id in state.builds:
 		if id in skipping or only != 0 and id != only or not is_free_bed(state, id):

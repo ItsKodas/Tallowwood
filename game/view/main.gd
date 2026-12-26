@@ -82,9 +82,13 @@ const LIGHT_IN_BAG := "Drag your flashlight into the Off hand box to light it"
 const BIN_HINT := "Right click: throw out what you're holding"
 # What only works at the stop, refused in town with Homestead.AWAY.
 const STOP_KEYS := ["build_mode", "craft", "private_seat"]
+# Where I could have a drink from, looked for this often, in seconds.
+const DRINK_LOOKS_EVERY := 0.25
+var _until_drink_look := 0.0
+var _drinks_at := 0
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
-const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
+const CAB_REFUSES := ["use_facing", "eat", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
 # Seconds, for the shaders and steam. See _hold_still. It goes on from one game's screen to the next, as TIME did.
 static var land_clock := 0.0
@@ -487,6 +491,7 @@ func _ready() -> void:
 		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
 	hud.gloom.reached.connect(_warn_of_gloom)
+	hud.energy.worn_out.connect(func(): around.news.say(Energy.FIRST_TIME, 9.0, News.WARNING))
 	hands.opened.connect(open_build)
 	hands.binned.connect(_bin_held)
 	hud.slot_clicked.connect(_on_slot_clicked)
@@ -690,6 +695,7 @@ func _process(delta: float) -> void:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding(), Gloom.of(state, Session.me))
 		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
+		hud.energy.step(delta, Energy.of(state, Session.me), Energy.is_on(state) and not folks.is_asleep())
 		# The arrow to the way out shows through a blink in the mine. Everywhere else what's over the land goes under the lids.
 		if (_tiredness.get_index() < _overlay.get_index()) != (folks.place == Mine.IN_MINE):
 			move_child(_tiredness, _overlay.get_index())
@@ -707,7 +713,7 @@ func _process(delta: float) -> void:
 	_sky.show_dome(_my_eyes.is_shown())
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
-	hud.line = _what_now()
+	hud.line = _with_food(_what_now(), delta)
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
 	# Over the card's greyed button, the note says why, as its tooltip does.
@@ -1076,6 +1082,7 @@ func empty() -> void:
 	_trip_from.clear()
 	_since_clock = 0.0
 	hud.gloom.forget()
+	hud.energy.forget()
 	_is_out_in_dark = false
 	_steps_round.clear()
 	shown = {}
@@ -1288,6 +1295,79 @@ func _heard_came_to(change: Dictionary) -> void:
 			around.news.say(Gloom.THEY_WERE_WALKED_OUT % change.by, 7.0)
 		elif change.woken_by == Session.me:
 			around.news.say(Gloom.WOKE_THEM % change.by, 7.0)
+
+
+# What I'd eat now: {"slot", "item"}, or {}. A plate in my hands comes before what's picked on the hotbar, and its slot's -1. On my feet it's
+# never one I'm bringing to a customer.
+func _food() -> Dictionary:
+	var plates := Plates.dishes(Session.state.people[Session.me])
+	if not folks.is_seated():
+		for order: Dictionary in Session.state.get("meal_orders", {}).values():
+			if order.by == Session.me:
+				plates.erase(order.dish)
+	if not plates.is_empty():
+		return {"slot": -1, "item": plates[0]}
+	var item := "" if hands.is_off_hand else _held_item()
+	return {"slot": hands.slot, "item": item} if Energy.kind_of(item) != "" else {}
+
+
+# The tank I could have a drink at from here, or a tap that's joined to it, or 0.
+func _drink_from() -> int:
+	if folks.is_away() or folks.is_seated():
+		return 0
+	for id: int in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what in [Water.TANK, Pipes.TAP] and build.left <= 0 and Water.fills_cans(Session.state, id) and hands.why_not_reach(build) == "":
+			return id
+	return 0
+
+
+func _eat_or_drink() -> void:
+	if panel != null or hands.mode != "" or build_mode.is_on or folks.is_larking() or folks.holding_up() != "":
+		return
+	var food := _food()
+	var from := _drink_from() if food.is_empty() else 0
+	if not food.is_empty():
+		Session.ask("eat", food)
+	elif from != 0:
+		Session.ask("drink", {"id": from})
+	else:
+		hands.said.emit(Energy.NOTHING_TO_EAT if Energy.is_on(Session.state) else Energy.OFF)
+
+
+# The line over the hotbar, with what eating or drinking would do for me after it. A plate's only for me once I'm sitting down or getting
+# worn, or it'd say so of every meal I carry out.
+func _with_food(line: Array, seconds: float) -> Array:
+	_until_drink_look -= seconds
+	if panel != null or talk != null or map.visible or hands.mode != "" or build_mode.is_on or folks.is_asleep() or folks.is_out() or folks.is_riding() \
+			or folks.is_larking() or folks.holding_up() != "" or _to_bed != null or not Energy.is_on(Session.state) or Keys.cap("eat") == "":
+		return line
+	var food := _food()
+	if not food.is_empty():
+		var is_for_me: bool = food.slot >= 0 or folks.is_seated() or Energy.of(Session.state, Session.me).now < EnergyBar.SHOWS_UNDER
+		return line + [Keys.part("eat"), {"words": Energy.words(Session.state, Session.me, food.item)}] if is_for_me else line
+	if _until_drink_look <= 0.0:
+		_until_drink_look = DRINK_LOOKS_EVERY
+		_drinks_at = _drink_from()
+	return line + [Keys.part("eat"), {"words": Energy.DRINK}] if _drinks_at != 0 else line
+
+
+# Someone's had something to eat or drink, or two of us are eating together.
+func _heard_food(change: Dictionary) -> void:
+	var is_me: bool = change.by == Session.me
+	if change.do == "ate_together":
+		if is_me:
+			around.news.say(Energy.TOGETHER_WORDS % change.with, 6.0)
+		return
+	folks.reach_for(change.by)
+	if is_me:
+		hud.energy.show_for()
+	if change.do == "eaten" and change.maker != "":
+		var item := Things.some(change.item, 1).trim_prefix("1 ")
+		if is_me:
+			around.news.say(Energy.ATE_THEIRS % [change.maker, item], 5.0)
+		elif change.maker == Session.me:
+			around.news.say(Energy.ATE_YOURS % [change.by, item], 5.0)
 
 
 # However it was I got up, even with nothing said about it, as when I'm taken home.
@@ -1906,6 +1986,8 @@ func _on_changed(change: Dictionary) -> void:
 			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
 			"watered", "poured":
 				folks.reach_for(change.by)
+			"eaten", "drank", "ate_together":
+				_heard_food(change)
 			"ordered":
 				var business: Dictionary = Pages.BUSINESSES[change.from]
 				if change.get("staff", false):
@@ -2192,6 +2274,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				_float_goods(change.gives, Plot.middle_of(change))
 			"morning":
+				hud.energy.forget()
 				close_panel()
 				close_wheel(false)
 				end_talk()
@@ -4356,6 +4439,8 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_phone()
 	elif event.is_action_pressed("business"):
 		toggle_business()
+	elif event.is_action_pressed("eat"):
+		_eat_or_drink()
 	elif event.is_action_pressed("stop"):
 		# In the mine it's my hands it stops, and he can wait.
 		if Mine.is_underground(folks.spot) and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE or not _stop_wal():

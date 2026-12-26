@@ -380,7 +380,9 @@ func _make(wanted: String) -> Control:
 				more.append_array(Miners.short_lines(Session.state))
 			if not more.is_empty():
 				report = report.merged({"rounds": more})
-			var card := MorningCard.new(report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
+			# A bed only leaves me a bit slow for half an hour, which isn't worth a line.
+			var person: Dictionary = Session.state.people[Session.me]
+			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			return card
 		"missed":

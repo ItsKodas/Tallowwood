@@ -206,7 +206,7 @@ func refresh_for(change: Dictionary) -> void:
 			_draw_head()
 			sign_tab.refresh()
 			_refresh_money()
-		"sale", "donated", "wasted":
+		"sale", "donated", "wasted", "eaten":
 			_refresh_money()
 		# A new day, with yesterday put with the others. Main closes Y at the morning card, but it's right either way.
 		"morning":
