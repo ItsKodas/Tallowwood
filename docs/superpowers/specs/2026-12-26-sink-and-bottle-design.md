@@ -11,7 +11,7 @@
 - **4 planks and 2 stone,** from the first day. It's under Kitchen, takes no metal and needs no research.
 - It joins to the tank by pipe, as a garden tap does. Building one offers to join it up.
 - Click it for a drink, or press T. **A drink there fills your water bottle too,** wherever it is on you. With a bottle or a watering can in your hand, a click just fills that.
-- F and the hint line leave it alone unless you've something to fill, so it never gets in the way of a pile or a crate beside it.
+- F leaves it alone unless you've something to fill, so it never gets in the way of a pile or a crate beside it. The hint line only adds what T does.
 - **It's never required.** Cooking doesn't use it, and kitchens without one work as they always have.
 - Farmhands don't fill their cans at it, so they don't walk through the kitchen. They use the tank, ponds and garden taps.
 
@@ -51,7 +51,7 @@
 |---|---|
 | F by a working tap had a drink and didn't pick up the pile in front of you | F and the hint line skip a tap or sink unless you've a can or a bottle to fill |
 | The tank filled a bottle in one press and a sink didn't | A drink at a tap or a sink fills it too |
-| T by the tank did nothing for a bottle with one or two drinks left | It fills it whenever it's not full |
-| Several hints left out the sink, or promised a drink with tiredness off | Fixed |
+| T by the tank drank from a bottle with one or two drinks left, and didn't fill it | It fills it whenever it's not full |
+| Several hints left out the sink, or promised a drink with tiredness off | Fixed, but for the sink's and tap's words in the build menu, which still say "Have a drink" with it off |
 | Nothing new tests any of it | Left, as tests are only written when the owner asks. It was tried out with throwaway scripts |
 | Someone whose bag was full when they joined is told to make a bottle, though a free one comes next time | Left. It's rare, and either works |
