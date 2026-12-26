@@ -705,7 +705,7 @@ func _process(delta: float) -> void:
 		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
 		hud.energy.step(delta, Energy.of(state, Session.me), Energy.is_on(state) and not folks.is_asleep())
 		var looking_at: String = panel.app if panel is PhonePanel else ""
-		if _alerts_are_old or alerts.numbers.has(looking_at):
+		if _alerts_are_old or alerts.is_news_in(state, looking_at):
 			_alerts_are_old = false
 			alerts.count(state, looking_at)
 			hud.show_new(alerts.total())
@@ -1914,7 +1914,7 @@ func _heard_tiers(change: Dictionary) -> void:
 
 # Someone else has put points in or taken them out. Research done says it by itself.
 func _heard_chip(change: Dictionary) -> void:
-	if change.by == Session.me or Unlocks.chipped_in(Session.state, change.node) >= Unlocks.cost(change.node):
+	if change.by == Session.me or Session.state.nodes.has(change.node) or Unlocks.chipped_in(Session.state, change.node) >= Unlocks.cost(change.node):
 		return
 	var many := absi(change.many)
 	around.news.say((PUT_IN if change.many > 0 else TOOK_OUT) % [change.by, many, "" if many == 1 else "s", Unlocks.node_name(change.node)], 5.0)
@@ -2178,7 +2178,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				# Whoever put it in hears how it went too.
 				if change.did == "take" and Session.me in [change.by, change.get("in_by", "")]:
-					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at, -1, true, true)
+					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at, -1, true, change.by == Session.me)
 			"milled":
 				folks.reach_for(change.by)
 				if panel is MillStrip and change.id == panel.id and change.by == Session.me:

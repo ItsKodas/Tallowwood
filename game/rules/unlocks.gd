@@ -284,7 +284,7 @@ static func drop_bad(state: Dictionary) -> void:
 	_drop_old_nodes(state)
 
 
-# What the nodes that opened each kind of stockpile cost each player.
+# What the nodes that opened each kind of stockpile cost.
 const OLD_NODES := {"garden_1": 5, "making_1": 6, "making_4": 9}
 
 
@@ -303,21 +303,28 @@ static func _drop_old_nodes(state: Dictionary) -> void:
 
 # In a save from before 26 December 2026 each player had points of their own (state.spent, what each had used), everything
 # cost that much more with a bigger crew, and state.chipped had who'd put in what. The stop gets as many as whoever had the
-# most left, of those who'd played lately if anyone had, so nobody has less than they did. What's in a node not open yet
-# stays in it, for the same share of what it costs now.
+# most left, of those who'd played lately or let the crew spend theirs if anyone had, so nobody has less than they did.
+# What's in a node not open yet stays in it, for the same share of what it costs now, but never fills one that wasn't.
 static func _share_points(state: Dictionary) -> void:
+	# Nothing in a save that isn't a number gets in the way.
+	for player: Variant in state.seen.keys():
+		if not state.seen[player] is int:
+			state.seen.erase(player)
 	if not state.get("points_used") is int:
 		var spent: Dictionary = state.spent if state.get("spent") is Dictionary else {}
 		var had := spent.keys().filter(func(player): return spent[player] is int)
-		var lately := had.filter(func(player): return state.seen.get(player, 0) > int(state.get("day", 1)) - CREW_DAYS)
+		var shares: Dictionary = state.share if state.get("share") is Dictionary else {}
+		var lately := had.filter(func(player): return shares.has(player) or state.seen.get(player, 0) > int(state.get("day", 1)) - CREW_DAYS)
 		var used: Array = (had if lately.is_empty() else lately).map(func(player): return spent[player])
 		state.points_used = 0 if used.is_empty() else used.min()
 		var times := _old_crew(state)
 		for node: Variant in state.chipped.keys():
 			var into: Variant = state.chipped[node]
 			if into is Dictionary:
-				var many: int = into.values().reduce(func(sum, one): return sum + int(one), 0)
+				var many: int = into.values().reduce(func(sum, one): return sum + (one if one is int else 0), 0)
 				state.chipped[node] = ceili(many / float(times))
+				if NODES.has(node) and many < cost(node) * times:
+					state.chipped[node] = mini(state.chipped[node], cost(node) - 1)
 	state.erase("spent")
 	state.erase("share")
 	for node: Variant in state.chipped.keys():

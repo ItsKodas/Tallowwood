@@ -105,6 +105,9 @@ func _ready() -> void:
 			_is_stale = true
 		if change.do in STANDS:
 			_stand_is_old = true)
+	Session.answered.connect(func(action: String, why: String):
+		if action in ["chip", "unchip"] and why != "":
+			map.refused())
 	# Pictures and ticks are sized for the window.
 	get_window().size_changed.connect(func():
 		_card_shows = []

@@ -2,7 +2,7 @@ class_name PhoneAlerts
 extends RefCounted
 
 # What's new on my phone: a number for each app that's got something for me, which goes on its tile and, added up, on the
-# Phone button. It buzzes once as a number goes up. Research's is the points the stop's been paid since I last had a look
+# Phone button. It buzzes once when there's more. Research's is the points the stop's been paid since I last had a look
 # at it, as long as they're still there to spend.
 
 signal buzzed
@@ -11,6 +11,8 @@ signal buzzed
 var numbers := {}
 # The points the stop had been paid in all when I last looked at Research.
 var _paid := 0
+# And when I last counted: only being paid more buzzes, not a friend taking some back out.
+var _was_paid := 0
 # Nothing's been counted in this game yet, so what's there as I come in doesn't buzz.
 var _is_new := true
 
@@ -19,11 +21,17 @@ var _is_new := true
 func forget() -> void:
 	numbers = {}
 	_paid = 0
+	_was_paid = 0
 	_is_new = true
 
 
 func total() -> int:
 	return numbers.values().reduce(func(sum, many): return sum + many, 0)
+
+
+# Whether the app I've got open has something in it I hadn't seen.
+func is_news_in(state: Dictionary, looking_at: String) -> bool:
+	return numbers.has(looking_at) or looking_at == PhonePanel.TREE and Unlocks.is_on(state) and _paid != Unlocks.earned(state)
 
 
 # Counts them again. looking_at is the app I've got open, or "", which has nothing new in it for me.
@@ -34,7 +42,9 @@ func count(state: Dictionary, looking_at: String) -> void:
 	var points := _points(state)
 	if points > 0:
 		now[PhonePanel.TREE] = points
-	var is_more := now.keys().any(func(app): return now[app] > numbers.get(app, 0))
+	var paid := Unlocks.earned(state)
+	var is_more: bool = points > 0 and paid > _was_paid
+	_was_paid = paid
 	numbers = now
 	if is_more and not _is_new:
 		buzzed.emit()

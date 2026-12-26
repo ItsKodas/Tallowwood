@@ -248,7 +248,7 @@ These came out of the first reviews and still hold for anything new.
 |---|---|
 | **It's too big to finish.** Nine chapters is years of work | Each chapter has to be whole on its own, with a stop to rethink after it. The Stall is already a real game, and stopping after any of them leaves one |
 | **"Together" slips** as staff and machines do more | Friends at the centre comes first. Staff are limited by chapter. Every new machine has to leave players something better to do |
-| One friend plays far more than the rest | Everyone earns points for what the stop does, whoever did it, bigger crews need more of them, and the big steps will need several people |
+| One friend plays far more than the rest | Everyone earns points for what the stop does, whoever did it, and anyone can spend them, and the big steps will need several people |
 | You end up waiting for someone | Nothing everyday needs a particular person |
 | Running it turns into chores | Staff take the repeat work, and storage and fields run from the phone |
 | Too much to learn at once | Things open bit by bit, the guide covers the first days, and the paper tells you what's new |

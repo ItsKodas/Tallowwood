@@ -75,7 +75,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
-  `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.
+  `whose`. It isn't always the `player` the size of the crew is counted by, as whoever hosts shares the first host's points.
   `state.played_as` is the character each player played last, and `state.was_player` leads ids that have changed to the
   ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
   one name.

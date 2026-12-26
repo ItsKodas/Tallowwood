@@ -5,7 +5,8 @@ extends Control
 # colour of the branch they come from. A capstone, like the Café, is a bar along the bottom that every branch runs down to.
 # TreeApp says what to show, and it only draws again when that changes. Clicking a node picks it.
 # A node that can take points has a minus and a plus in it. They only change the number it shows, and nothing's put in or
-# taken out till Confirm is pressed under it. One node's changed at a time.
+# taken out till Confirm is pressed under it. One node's changed at a time. One that's locked again with points in it, as
+# the Café can be, has them too, but they only come out.
 
 signal picked(node: String)
 # Confirm was pressed: points to put in, or below 0 to take out.
@@ -44,6 +45,7 @@ const WAITS := 2.0
 const TAKING := Color("ff8a75")
 const PUT := "Confirm +%d"
 const TAKE := "Confirm -%d"
+const FULL := "Confirm %s%d: %d/%d"
 const OPENS_IT := "Confirm: open it"
 const TICK := ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
 
@@ -258,7 +260,8 @@ func _point_at(node: String, sign_there: int) -> void:
 
 # How wide a node's minus and plus are.
 func _pad(node: String) -> float:
-	return clampf(floorf(_rects[node].size.x / _each / 4.0), PAD_LEAST, PAD) * _each
+	var wide: float = _rects[node].size.x
+	return minf(clampf(floorf(wide / _each / 4.0), PAD_LEAST, PAD) * _each, floorf(wide / 2.0))
 
 
 # The minus's or the plus's box in a node.
@@ -270,10 +273,15 @@ func sign_rect(node: String, sign_there: int) -> Rect2:
 
 # Which sign is at a point in a node: -1, 1, or 0 for neither.
 func _sign_at(node: String, point: Vector2) -> int:
-	if node == "" or not nodes.has(node) or nodes[node].at != Unlocks.NEXT:
+	if not _has_signs(node):
 		return 0
 	# As easy to hit from just outside as the node is.
 	return -1 if point.x < sign_rect(node, -1).end.x else 1 if point.x >= sign_rect(node, 1).position.x else 0
+
+
+# Whether points can go in a node, or come out.
+func _has_signs(node: String) -> bool:
+	return nodes.has(node) and (nodes[node].at == Unlocks.NEXT or nodes[node].at == Unlocks.LATER and nodes[node].in > 0)
 
 
 # How many points a node shows, with what I've changed.
@@ -281,19 +289,32 @@ func shown_in(node: String) -> int:
 	return nodes[node].in + (change if node == changing else 0)
 
 
+# How much is in a node, with what it costs if that fits, or "" when neither does. TreeApp's card says both.
+func _number_in(node: String) -> String:
+	var room: Vector2 = _rects[node].size - Vector2(_pad(node) * 2.0 + _each * 2.0, _each * 4.0)
+	if Unlocks.branch_of(node) == "" or Brush.capital(WORDS) > room.y:
+		return ""
+	for words: String in ["%d/%d" % [shown_in(node), nodes[node].cost], str(shown_in(node))]:
+		if Brush.words_size(words, -1.0, WORDS).x <= room.x:
+			return words
+	return ""
+
+
 # Whether a node's number can go down, or up.
 func _can(node: String, way: int) -> bool:
 	return shown_in(node) > 0 if way < 0 else shown_in(node) < _most(node)
 
 
-# The most a node could show: full, or everything there is to spend.
+# The most a node could show: full, or everything there is to spend. A locked one takes no more.
 func _most(node: String) -> int:
+	if nodes[node].at != Unlocks.NEXT:
+		return nodes[node].in
 	return maxi(mini(nodes[node].cost, nodes[node].in + to_spend), nodes[node].in)
 
 
 # Changes a node's number. Another node's change is dropped, as it wasn't confirmed. False if it can't go any further.
 func step(node: String, by: int) -> bool:
-	if _waits > 0.0 or not nodes.has(node) or nodes[node].at != Unlocks.NEXT:
+	if _waits > 0.0 or not _has_signs(node):
 		return false
 	var was := shown_in(node)
 	var now := clampi(was + by, 0, _most(node))
@@ -310,7 +331,7 @@ func step(node: String, by: int) -> bool:
 func _still_fits() -> void:
 	if _waits > 0.0:
 		return
-	if changing != "" and (not nodes.has(changing) or nodes[changing].at != Unlocks.NEXT):
+	if changing != "" and not _has_signs(changing):
 		change = 0
 	elif changing != "":
 		change = clampi(change, -nodes[changing].in, _most(changing) - nodes[changing].in)
@@ -318,7 +339,10 @@ func _still_fits() -> void:
 		changing = ""
 	confirm.visible = changing != ""
 	if confirm.visible:
-		var words := OPENS_IT if shown_in(changing) >= nodes[changing].cost else PUT % change if change > 0 else TAKE % -change
+		var words := OPENS_IT if change > 0 and shown_in(changing) >= nodes[changing].cost else PUT % change if change > 0 else TAKE % -change
+		# Where the node's too small to say it all, this does.
+		if not "/" in _number_in(changing) and Unlocks.branch_of(changing) != "":
+			words = FULL % ["+" if change > 0 else "-", absi(change), shown_in(changing), nodes[changing].cost]
 		if confirm.parts != [{"words": words, "size": WORDS}]:
 			confirm.parts = [{"words": words, "size": WORDS}]
 		_place_confirm()
@@ -348,6 +372,14 @@ func _confirm() -> void:
 	_waits = WAITS
 	confirm.visible = false
 	confirmed.emit(changing, change)
+
+
+# The host wouldn't, so there's nothing to wait for.
+func refused() -> void:
+	if _waits > 0.0:
+		_put_back()
+		_still_fits()
+		queue_redraw()
 
 
 func _put_back() -> void:
@@ -478,7 +510,7 @@ func _draw_node(brush: Brush, node: String) -> void:
 	var it: Dictionary = nodes[node]
 	var rect: Rect2 = _rects[node]
 	_box(brush, node, COLORS[Unlocks.branch_of(node)])
-	if it.at == Unlocks.LATER:
+	if not _has_signs(node) and it.at == Unlocks.LATER:
 		_write_in(Brush.trimmed(Unlocks.node_name(node), rect.size.x - _each, WORDS), rect, FAR_WORDS if it.is_far else Brush.LIGHT)
 		return
 	var is_open: bool = it.at == Unlocks.OPEN
@@ -486,15 +518,13 @@ func _draw_node(brush: Brush, node: String) -> void:
 	if not is_open:
 		_draw_signs(node)
 		inside = inside.grow_individual(-_pad(node), 0.0, -_pad(node), 0.0)
-		var bar := Rect2(inside.position.x, inside.end.y - _each * 2.0, inside.size.x, _each * 2.0)
-		_draw_bar(bar, node)
-		inside.size.y -= _each * 3.0
-		# How much is in it, or only its cost, if that's all that fits.
-		var words := "%d/%d" % [shown_in(node), it.cost]
-		if Brush.words_size(words, -1.0, WORDS).x > inside.size.x + _each * 2.0:
-			words = str(shown_in(node) if node == changing else it.cost)
+		var words := _number_in(node)
 		var tall := Brush.capital(WORDS)
-		if Brush.words_size(words, -1.0, WORDS).x <= inside.size.x + _each * 2.0 and tall <= inside.size.y:
+		# In a small window there's only room for the number.
+		if words == "" or tall <= inside.size.y - _each * 3.0:
+			_draw_bar(Rect2(inside.position.x, inside.end.y - _each * 2.0, inside.size.x, _each * 2.0), node)
+			inside.size.y -= _each * 3.0
+		if words != "":
 			# In the middle if there's no room for a picture as well.
 			var is_alone := inside.size.y - tall - _each < BuildShot.CELLS.y / Brush.screen_scale()
 			_write_in(words, inside if is_alone else Rect2(inside.position.x, inside.end.y - tall, inside.size.x, tall), _number_color(node))
@@ -566,7 +596,7 @@ func _draw_capstone(brush: Brush, node: String) -> void:
 	var icon := 13.0 * _each
 	var lights := needs.size() * icon + (needs.size() - 1) * _each
 	var name := Unlocks.node_name(node)
-	if it.at == Unlocks.NEXT:
+	if _has_signs(node):
 		_draw_signs(node)
 		name += "  %d/%d" % [shown_in(node), it.cost]
 	var wide := Brush.words_size(name).x
@@ -579,7 +609,7 @@ func _draw_capstone(brush: Brush, node: String) -> void:
 		var is_met: bool = nodes.get(before, {}).get("at", Unlocks.LATER) == Unlocks.OPEN
 		brush.picture(Icons.texture(ICONS[Unlocks.branch_of(before)]), Vector2(x, rect.position.y + (rect.size.y - icon) / 2.0), Color.WHITE if is_met else Color(0.35, 0.33, 0.42))
 		x += icon + _each
-	if it.at == Unlocks.NEXT:
+	if _has_signs(node):
 		_draw_bar(Rect2(rect.position.x + _pad(node), rect.end.y - _each * 2.0, rect.size.x - _pad(node) * 2.0, _each), node)
 
 
