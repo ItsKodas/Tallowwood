@@ -73,9 +73,9 @@ func _on_head(event: InputEvent) -> void:
 		_head.accept_event()
 
 
-# Each frame. bar is the hotbar's room, highest how far up it may go, and panel an open panel, which it's never on top of. With
+# Each frame. bar is the hotbar's room, lowest and highest how far down and up it may go, and panel an open panel, which it's never on top of. With
 # goes_under, it's cut short to fit under the panel if it can be, rather than hidden.
-func step(delta: float, folks: Folks, is_shown: bool, bar: Rect2, highest: float, panel: Rect2, goes_under := false) -> void:
+func step(delta: float, folks: Folks, is_shown: bool, bar: Rect2, lowest: float, highest: float, panel: Rect2, goes_under := false) -> void:
 	_looked += delta
 	if _looked >= LOOKS_EVERY:
 		_rows = _look(folks, minf(_looked, 60.0))
@@ -83,31 +83,32 @@ func step(delta: float, folks: Folks, is_shown: bool, bar: Rect2, highest: float
 	if not is_shown or _rows.is_empty():
 		visible = false
 		return
-	var fit := [_rows, is_folded, bar, get_parent_area_size(), highest, Brush.screen_scale(), panel if goes_under else Rect2()]
+	var fit := [_rows, is_folded, bar, get_parent_area_size(), lowest, highest, Brush.screen_scale(), panel if goes_under else Rect2()]
 	if fit != _fitted:
 		_fitted = fit
-		_place(bar, highest)
+		_place(bar, lowest, highest)
 		if goes_under and get_rect().intersects(panel):
-			_place(bar, panel.end.y + Hud.GAP)
+			_place(bar, lowest, panel.end.y + Hud.GAP)
 	visible = not get_rect().intersects(panel)
 
 
-# Beside the hotbar, or over it, short of the middle, where I am: whichever shows more people, then cuts their words shorter by the
-# least, then the first.
-func _place(bar: Rect2, highest: float) -> void:
+# Right at the bottom, beside the hotbar, however short their words are cut for it, and without when staff knock off if need be. Only a window too narrow for that has it over the hotbar, short
+# of the middle, where I am.
+func _place(bar: Rect2, lowest: float, highest: float) -> void:
 	var beside := floorf(bar.position.x - Hud.MARGIN - Hud.GAP)
 	var half := floorf(bar.get_center().x - Hud.MARGIN - Hud.GAP * 2.0)
-	var bottom := get_parent_area_size().y - Hud.MARGIN
 	highest = maxf(highest, roundf(get_parent_area_size().y * (1.0 - MOST_HIGH)))
-	var over := bar.position.y - Hud.GAP
-	var ways := [[beside, bottom, UNTIL], [beside, bottom, TO], [half, over, UNTIL]]
 	var best := []
-	var most := -1.0
-	for way: Array in ways:
+	var most := 0.0
+	for way: Array in [[beside, lowest, UNTIL], [beside, lowest, TO], [beside, lowest, ""]]:
+		if way[2] == "" and most > 0.0:
+			break
 		var score := _fit_in(way[0], way[1] - highest, way[2])
 		if score > most:
 			most = score
 			best = way
+	if best.is_empty():
+		best = [half, minf(bar.position.y - Hud.GAP, lowest), UNTIL]
 	_fit_in(best[0], best[1] - highest, best[2])
 	position = Vector2(Hud.MARGIN, best[1] - size.y).round()
 	_head.size = Vector2(size.x, _line() + PAD.y * 2.0)
@@ -189,7 +190,7 @@ func _fit_in(wide: float, high: float, until: String) -> float:
 				out = i
 				break
 		_shown.remove_at(out)
-	_drawn = _shown.map(func(row): return [row.name, row.doing, until % row.until if row.until != "" else ""])
+	_drawn = _shown.map(func(row): return [row.name, row.doing, until % row.until if row.until != "" and until != "" else ""])
 	for row: Array in _drawn:
 		for i in 3:
 			_widths[i] = maxf(_widths[i], _wide(row[i]))
