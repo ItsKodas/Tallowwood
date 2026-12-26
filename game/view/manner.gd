@@ -26,10 +26,14 @@ const HARD := Vector2(0.16, 0.6)
 const DROP_EVERY := 1.3
 const DROP_RUNS := 0.6
 const TIRED_FROM := 0.15
+# The least puffed anyone worn out gets, which shows, and isn't enough to have them leaning on their knees.
+const WORN_PUFF := 0.5
 
 # What Folks knows about them. tired is from 0 to 1, as in Tiredness.
 var tired := 0.0
 var is_sore := false
+# Worn out by hard work: they never quite get their breath back, and wipe their brow. See Energy.
+var is_worn := false
 var is_thinking := false
 # Making something by hand.
 var is_making := false
@@ -92,7 +96,7 @@ func drop() -> int:
 
 
 func is_tired() -> bool:
-	return tired > TIRED_FROM or is_sore
+	return tired > TIRED_FROM or is_sore or is_worn
 
 
 func _rest_or_puff(seconds: float, doing: String, is_still: bool) -> void:
@@ -100,7 +104,7 @@ func _rest_or_puff(seconds: float, doing: String, is_still: bool) -> void:
 		puff += seconds / PUFFED_IN[doing] * (WORN_OUT if is_tired() else 1.0)
 	else:
 		puff -= seconds / (RESTS_IN.x if is_still else RESTS_IN.y)
-	puff = clampf(puff, 0.0, 1.0)
+	puff = clampf(puff, minf(puff + seconds, WORN_PUFF) if is_worn else 0.0, 1.0)
 	is_spent = is_still and puff > (RECOVERED if is_spent else SPENT)
 	_sweat = fposmod(_sweat + seconds, DROP_EVERY)
 
@@ -131,7 +135,7 @@ func _stand_about(seconds: float, is_free: bool, hands: String) -> void:
 func _pick(hands: String) -> String:
 	var could := ["look", "shift", "hips", "scratch", "stretch"]
 	if is_tired():
-		could = ["shift", "yawn", "yawn", "stretch"]
+		could = ["wipe", "wipe", "hips", "yawn"] if is_worn else ["shift", "yawn", "yawn", "stretch"]
 	return could.filter(func(one): return one != _last and Idles.suits(one, hands)).pick_random()
 
 

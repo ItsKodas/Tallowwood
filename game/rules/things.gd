@@ -16,7 +16,7 @@ const BETTER := {"bronze_axe": AXE, "bronze_pickaxe": PICKAXE, "bronze_scythe": 
 # How much a scythe takes in one swing: this many tiles, all within this far of the one it's aimed at.
 const SWEEPS := {"many": 5, "within": 1.6}
 const BRONZE_SWEEPS := {"many": 9, "within": 2.3}
-# One that's made, so it can be put away as well.
+# Everyone gets one of these and a can as well, and more are made at an anvil, so they can be put away.
 const HOE := "hoe"
 # Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
 const WATERING_CAN := "watering_can"
@@ -32,7 +32,7 @@ const FUEL := ["charcoal", "coal"]
 const MOULDS := ["pickaxe_mould", "axe_mould", "scythe_mould", "iron_pickaxe_mould"]
 const ROUGH := ["rough_pickaxe", "rough_axe", "rough_scythe", "rough_iron_pickaxe"]
 # What the Making deeds leave out, as Metal has deeds of its own.
-const NOT_MADE := METAL + FUEL + [COPPER_CAN] + MOULDS + ROUGH
+const NOT_MADE := METAL + FUEL + [COPPER_CAN, HOE, WATERING_CAN] + MOULDS + ROUGH
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
@@ -256,11 +256,11 @@ const RECIPES := {
 	"planks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.5},
 	"bricks": {"takes": {"stone": 1}, "gives": 3, "seconds": 2.0},
 	"wood": {"takes": {"planks": 2}, "gives": 1, "seconds": 1.0},
-	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
-	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
+	"hoe": {"takes": {"copper_bars": 1, "wood": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
+	"watering_can": {"takes": {"copper_sheets": 1, "sticks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
 	"copper_sheets": {"takes": {"copper_bars": 1}, "gives": 2, "seconds": 2.0},
-	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0},
+	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0, "at": "anvil"},
 	"mine_lantern": {"takes": {"wood": 1, "glass": 1}, "gives": 1, "seconds": 2.0, "by_hand": true},
 	# Burnt down slowly at a forge, while everyone gets on with something else.
 	"charcoal": {"takes": {"wood": 2}, "gives": 1, "seconds": 6.0, "at": "forge"},
@@ -376,7 +376,7 @@ const BUILDS := {
 	"swag": {"name": "Swag", "in": "Sleeping", "tab": "Sleep", "cost": {"grass": 8, "sticks": 2}, "hits": 2, "size": Vector2i(1, 2), "is_solid": false, "is_bed": true, "sore_until": Day.SORE_AFTER_SWAG,
 		"about": "A bedroll for one. Better than the ground."},
 	"bed": {"name": "Bed", "in": "Sleeping", "tab": "Sleep", "cost": {"wood": 8, "grass": 12}, "hits": 4, "size": Vector2i(1, 2), "is_bed": true,
-		"about": "A proper bed for one. Never a sore back."},
+		"about": "A proper bed for one. The best rest there is."},
 	"workbench": {"name": "Workbench", "in": "Making", "tab": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
 		"about": "Makes planks and bricks, for real buildings."},
 	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.
@@ -388,8 +388,8 @@ const BUILDS := {
 		"about": "Drivers leave old copper and pewter here. Click it to take a piece apart for copper or tin."},
 	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1), "smokes": true,
 		"about": "Melts copper or iron, to pour into bars. Burns wood. With one of Bert's moulds, makes bronze and iron tools."},
-	"anvil": {"name": "Anvil", "in": "Making", "tab": "Making", "cost": {"stone": 6, "wood": 2}, "hits": 4, "size": Vector2i(1, 1),
-		"about": "A big flat stone on a log. Tap a tool sharp on it once it's out of the furnace. Iron needs a forge near it."},
+	"anvil": {"name": "Anvil", "in": "Making", "tab": "Making", "cost": {"stone": 6, "wood": 2}, "hits": 4, "size": Vector2i(1, 1), "makes": true,
+		"about": "A big flat stone on a log. Makes hoes and watering cans, and taps a tool sharp once it's out of the furnace. Iron needs a forge near it."},
 	"forge": {"name": "Forge", "in": "Making", "tab": "Making", "cost": {"bricks": 8, "stone": 6, "wood": 4}, "hits": 5, "size": Vector2i(2, 1), "smokes": true, "makes": true,
 		"about": "A bed of hot coals. Put it by an anvil to heat iron on. Burns charcoal, which it makes from wood."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "tab": "Land", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,

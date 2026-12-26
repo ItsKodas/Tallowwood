@@ -10,8 +10,9 @@ const TANK := "tank"
 # What opens the second size. It's never a build of its own.
 const CORRUGATED := "corrugated_tank"
 # How many tiles a can and a copper one each water.
-const CAN_HOLDS := 10
-const COPPER_CAN_HOLDS := 20
+# Enough for all of Dot's seeds, and a copper one holds twice as much.
+const CAN_HOLDS := 12
+const COPPER_CAN_HOLDS := 24
 # The sizes a tank comes in, smallest first, as its size field, from 0. All take up the same tiles, so a bigger one always fits. One
 # with money and cost can be put in where the size before it stands, once opens (see Unlocks) is open.
 const TANKS := [

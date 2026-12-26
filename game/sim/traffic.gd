@@ -3566,7 +3566,7 @@ func _drove_by(vehicle: Dictionary, why := "") -> void:
 # sitting doesn't count, so they'll still sit by whoever rang them.
 func _rung_may_sit() -> bool:
 	var free := _free_good_seats().size()
-	var ours: int = _home().state.people.values().filter(func(person): return not person.get("seat", {}).is_empty()).size()
+	var ours: int = _home().state.people.values().filter(func(person): return person.get("seat", {}).get("id", 0) != 0).size()
 	return free > 0 and free + ours >= 2
 
 

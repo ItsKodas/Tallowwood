@@ -134,6 +134,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces`, `Anvils` and `Miners`.
+  - Energy: `Energy` (`rules/energy.gd`) has every number for how work wears people out, what rest and food put back, how each night leaves them, and how much
+    slower they are for it (`slowness` and `pace`, which each PC and the host both ask). `Resting` (`sim/resting.gd`) is the host's side. It counts by the
+    clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
+    for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
+    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar beside the dark's, and the T key goes through `Main._eat_or_drink`.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
@@ -151,6 +156,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
+- `Shack.put_up` leaves a crate with the first tools and Dot's seeds in it. Whoever's first on that land starts empty-handed
+  (`Homestead.arrive`). Everyone after comes with `Bag.starting_bar`, and a hoe and a can once (`state.kits`, and `has_kit` on the
+  person), as those two are only made at an anvil (`Things.made_at`).
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
 - `ConsoleCommands` is what the host can type in the console. It's off until it's turned on in Settings, and opens on the title screen or for
   the host. `Presets` is
@@ -267,6 +275,8 @@ That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, 
 `PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
+With Roof picked, a click on a building puts its `RoofCard` just above the tray, where Pipes has its `PipeCard`. Neither is
+`Main.panel`, so the land still takes clicks beside them.
 
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.
@@ -527,6 +537,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   `{name: 0 to 1}`, sent a twentieth at a time and never saved. Swings slow by it in `Homestead.swing_seconds`, which each PC and the host both ask.
   `Mine.steps_from` is how far friends have to come for someone, and the arrow to the way out points to them by it (`Overlay`). `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
   (`view/screen/`) the bar over the hotbar, and `Tiredness` the blink near the end. `Main._my_light_left` dims my own light, only on my screen.
+- The benches at landings and by the mouth (`Landings.bench_at`) aren't builds. Someone on one has `person.seat` with `"id": 0` and the `stop` it's at, so
+  anything that looks a seat up in `state.builds` has to look for `stop` first. `Digging` sits them down with `bench_sit`.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
   The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open

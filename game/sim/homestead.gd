@@ -89,6 +89,7 @@ const NO_PLATES := "You've no plates to throw out."
 # How far, in tiles, from the middle of storage to the middle of a finished bin.
 const BIN_REACH := 4.0
 const KEEP_TOOLS := "Tools stay with you."
+const HAVE_ONE := "You've got one of those. Leave that for whoever needs it."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
 const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
@@ -107,14 +108,14 @@ const ANYWHERE: Array[String] = [
 	"promote", "board_meal", "field", "field_paint", "seed_orders",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
-# Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
-const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
+# Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either. Ringing Wal's Cabs (ring_taxi) is from the stop only.
+const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy", "eat"]
 # What can be done in Business (Y) that lights or dims what's promoted. It's worked out again at once, as nothing else would
 # while Y pauses the game for someone here alone.
 const RELIGHTS: Array[String] = [
 	"till_sells", "till_open", "till_orders", "open_up", "keep", "staff_set", "let_go", "promote", "board_meal",
 ]
-const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making"]
+const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making", "eat", "get_up"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
 const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
@@ -178,6 +179,7 @@ var farming: Farming
 var watering: Watering
 var rescue: Rescue
 var fading: Fading
+var resting: Resting
 var finding: Finding
 var larks: Larks
 var idlers: Idlers
@@ -208,7 +210,7 @@ var _until_clock := 0.0
 # {name: cook clock} of the last thing each person in state.hands_on got done.
 var _last_did := {}
 var _asleep_for := 0.0
-# Who came after bedtime, and hadn't been here earlier in the day. They never wake up sore.
+# Who came after bedtime, and hadn't been here earlier in the day. They never wake up groggy.
 var _came_late := {}
 var _luck := RandomNumberGenerator.new()
 # null when it needs working out again.
@@ -235,8 +237,12 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	}
 	if shack:
 		Shack.put_up(fresh)
+		fresh.kits = true
 	if guide:
 		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack, "piles": true, "early_pile": true}
+		# Dot's seeds are in the crate with the tools.
+		if shack:
+			fresh.tutorial.seeded = true
 	if locks:
 		fresh.merge(Unlocks.fresh())
 		fresh.discovered = {}
@@ -378,6 +384,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		person.erase("landed")
 		person.erase("lark")
 		person.moves = 0
+	Energy.fill_in(state)
 	# A save from before pipes gets one tank for all it had, joined to everything they watered.
 	var old_lines := OldTanks.convert(state)
 	var tank := missing_tank(state)
@@ -446,6 +453,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
 	fading = Fading.new(self)
+	resting = Resting.new(self)
 	finding = Finding.new(self)
 	larks = Larks.new(self)
 	idlers = Idlers.new(self)
@@ -726,6 +734,16 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("gloom", {})[change.name] = change.level
 			else:
 				to.get_or_add("gloom", {}).erase(change.name)
+		# How much energy someone has: see Energy. {} for nobody's to have. "eaten", "drank" and "ate_together" are news, apart from the books.
+		"energy":
+			if change.energy.is_empty():
+				to.get_or_add("energy", {}).erase(change.name)
+			else:
+				to.get_or_add("energy", {})[change.name] = change.energy
+		"tiring_on":
+			to.tiring = change.on
+		"eaten":
+			Books.eaten(to, change.get("cents", 0))
 		# The town's lasting facts, such as who's been there today.
 		"town":
 			to.town = change.town
@@ -1101,8 +1119,14 @@ func take_changes() -> Array[Dictionary]:
 func arrive(name: String, look: Dictionary) -> void:
 	# They may be back before it was known that they'd gone, while they were out cold.
 	rescue.forget(name)
-	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
+	# On new land the first person's tools are in the crate by the shack. Everyone after them comes with their own.
+	var finds_tools: bool = state.people.is_empty() and state.builds.values().any(Shack.has_tools)
+	var person: Dictionary = state.people.get(name, {"bar": Bag.empty(Things.BAR) if finds_tools else Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	Carry.fill_in(person)
+	if finds_tools:
+		person.has_kit = true
+	elif state.get("kits", false):
+		_give_kit(person)
 	Watering.fill_in(person)
 	# Whoever comes is at the stop, wherever they were when they went.
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
@@ -1124,10 +1148,20 @@ func arrive(name: String, look: Dictionary) -> void:
 		_came_late[name] = true
 	if not name in today.get_or_add("been_here", []):
 		today.been_here.append(name)
+	resting.arrive(name)
 	if not was_here:
 		change({"do": "came", "name": name})
 	# If a friend's borrowed their pickaxe, they've got it back.
 	digging.look_at_hook()
+
+
+# A hoe and a watering can, once for everyone who comes, as making either takes an anvil. Someone from before that gets what they
+# haven't got on them. With no room for it all, the rest waits for next time. state.kits is on land that gives them.
+static func _give_kit(person: Dictionary) -> void:
+	if person.get("has_kit", false):
+		return
+	var missing := [Things.HOE, Things.WATERING_CAN].filter(func(item): return not Carry.has_tool(person, item))
+	person.has_kit = missing.all(func(item): return Carry.put(person, item, 1) == 0)
 
 
 # Away, from wherever they were, and back at the stop next time, with no fare home.
@@ -1213,6 +1247,7 @@ func rename_person(from: String, to: String) -> void:
 	for list in [_spots, _swung, _came_late]:
 		People.rekey(list, from, to)
 	rescue.rename(from, to)
+	resting.rename(from, to)
 	idlers.rename(from, to)
 	crowd.rename(from, to, traffic.shoppers + staff.walkers)
 	traffic.rename(from, to)
@@ -1280,11 +1315,10 @@ func no_room() -> String:
 	return NO_ROOM if has_storage(state) else NO_ROOM_YET
 
 
-# How long a swing takes someone now. Sore from a car they're slow, and too long in the dark of the mine gets them there bit by bit.
+# How long a swing takes someone now. Groggy or worn out they're slow, and too long in the dark of the mine gets them there bit by bit. It's only
+# ever the worst of those.
 static func swing_seconds(in_state: Dictionary, name: String) -> float:
-	if in_state.hour < in_state.people[name].sore_until:
-		return SORE_SWING_SECONDS
-	return lerpf(SWING_SECONDS, SORE_SWING_SECONDS, Gloom.drags(Gloom.of(in_state, name)))
+	return lerpf(SWING_SECONDS, SORE_SWING_SECONDS, maxf(Energy.slowness(in_state, name), Gloom.drags(Gloom.of(in_state, name))))
 
 
 # What people ask for. Each gives "" if it's done, or why not.
@@ -1366,6 +1400,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return farming.row(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"clear_soil":
 			return farming.clear(name, args.cell, str(args.get("what", Farming.ANYTHING))) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+		"eat":
+			return resting.eat(name, args.slot, args.item) if _are(args, {"slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"drink":
+			return resting.drink(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"fill":
 			return watering.fill(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
 		"pour":
@@ -1852,6 +1890,7 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 		return ""
 	var why := ""
 	var is_first := true
+	var has_hit := false
 	for cell: Vector2i in cells:
 		if not state.wild.has(cell) or not Things.kind_of(tool) in Things.WILD[state.wild[cell]].tools:
 			continue
@@ -1863,7 +1902,11 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 			continue
 		var said := _hit(name, cell, tool, is_first)
 		is_first = false
+		has_hit = has_hit or said == ""
 		why = said if said != "" else why
+	# However much one sweep gets, it's one swing. A scythe's no work.
+	if has_hit and Things.kind_of(tool) in [Things.AXE, Things.PICKAXE]:
+		resting.worked(name, Energy.HEAVY)
 	return why
 
 
@@ -1974,6 +2017,7 @@ func _hammer(name: String, id: int) -> String:
 	if is_too_soon(name):
 		return ""
 	set_build(id, {"left": build.left - 1})
+	resting.worked(name, Energy.MEDIUM)
 	change({"do": "tap", "by": name, "id": id, "is_last": build.left == 1})
 	return ""
 
@@ -2617,6 +2661,7 @@ func _take_down(name: String, id: int) -> String:
 	if build.has("at"):
 		gone.merge({"at": build.at, "angle": build.angle})
 	change(gone)
+	resting.worked(name, Energy.MEDIUM)
 	return ""
 
 
@@ -2870,6 +2915,11 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	if why != "":
 		return why
 	var there: Array = state.builds[id].slots
+	# The first tools can't be put back or handed on, so nobody ends up with a friend's as well as their own. Nor with their hoe or
+	# can, while the rest of theirs are still in there.
+	var item: String = there[slot].item if slot >= 0 and slot < there.size() and there[slot] != null else ""
+	if (item in Things.TOOLS or Things.is_a_tool(item) and Shack.has_tools(state.builds[id])) and Carry.has_tool(state.people[name], Things.kind_of(item)):
+		return HAVE_ONE
 	if drop.has("item") and (not drop.item is String or slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
 		return GONE
 	# Food comes out a plate at a time, into your hands.
@@ -3734,6 +3784,7 @@ func tick(seconds: float) -> void:
 		var wake := wake_of(state.people[name])
 		if wake > 0.0:
 			later = minf(later, maxf(wake, state.hour))
+	resting.step(seconds, later)
 	state.hour = later
 	_wake_up()
 	# Real seconds, whatever the night is doing: oil doesn't hurry.
@@ -3931,13 +3982,11 @@ func end_day() -> void:
 			today.slept = 1
 		if is_out:
 			passed_out.append(name)
-		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if not person.asleep else Day.SORE_AFTER_GROUND
-		if state.builds.has(person.bed):
-			sore = Things.BUILDS[state.builds[person.bed].what].get("sore_until", 0.0)
+		var how := "out" if is_out else resting.slept(name) if person.asleep else "fresh"
 		# Nor does anyone who was rushed, because the others went to bed.
 		if _came_late.has(name) or is_out and is_rushed or name in rode_home:
-			sore = 0.0
-		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
+			how = "fresh"
+		set_person(name, {"asleep": false, "bed": 0}.merged(resting.wake(name, how)))
 	_came_late.clear()
 	thanks.new_day()
 	ingredients.new_day()
@@ -3998,6 +4047,7 @@ func _look_after_the_absent() -> Array:
 		var person: Dictionary = state.people[name]
 		if person.here:
 			continue
+		resting.forget(name)
 		var carry := carried(name)
 		_store_anywhere([carry.bar, carry.pack])
 		var were_making := making.store_for(name)
@@ -4125,6 +4175,7 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 # Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying, plates too, is put back
 # in the copy, and they carry on with it here.
 func saved() -> Dictionary:
+	resting.tell_all()
 	var copy := state.duplicate(true)
 	var loads := staff.put_plates_in(copy)
 	var rotted := loads.size()

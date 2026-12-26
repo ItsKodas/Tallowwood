@@ -140,6 +140,7 @@ func work(name: String, id: int) -> String:
 		var field := "pack" if end == 0 else "set_up"
 		move = move.merged({field: move[field] - 1, "worked": true}, true)
 		home.change({"do": "move_plan", "id": id, "move": move})
+		home.resting.worked(name, Energy.MEDIUM)
 		var rect: Rect2i = ends[end]
 		home.change({"do": "move_tap", "by": name, "id": id, "at": spot.clamp(Vector2(rect.position), Vector2(rect.end))})
 	if move.pack > 0 or move.set_up > 0:

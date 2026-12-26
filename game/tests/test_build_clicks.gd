@@ -1205,17 +1205,17 @@ func test_dragging_a_ghost_says_let_go(t):
 	finish()
 
 
-# Esc with Roof picked and its panel open: the panel goes, then Roof, then build mode.
-func test_esc_closes_the_roof_panel_first(t):
+# Esc with Roof picked and its card open: the card goes, then Roof, then build mode.
+func test_esc_closes_the_roof_card_first(t):
 	await begin()
 	var at := near(2, 2)
 	await shed(at)
 	main.build_mode.pick_tool(BuildMode.ROOF)
 	main.open_roofs(at)
 	await frames(1)
-	t.ok(main.panel is RoofPanel, "the roof panel")
+	t.ok(main.tray.roof_card != null, "the roof card")
 	press(KEY_ESCAPE)
-	t.ok(main.panel == null, "Esc closes it")
+	t.ok(main.tray.roof_card == null, "Esc closes it")
 	t.eq(main.build_mode.tool, BuildMode.ROOF, "and Roof stays")
 	press(KEY_ESCAPE)
 	t.eq(main.build_mode.tool, BuildMode.PLACE, "then Roof's put away")

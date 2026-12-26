@@ -82,9 +82,13 @@ const LIGHT_IN_BAG := "Drag your flashlight into the Off hand box to light it"
 const BIN_HINT := "Right click: throw out what you're holding"
 # What only works at the stop, refused in town with Homestead.AWAY.
 const STOP_KEYS := ["build_mode", "craft", "private_seat"]
+# Where I could have a drink from, looked for this often, in seconds.
+const DRINK_LOOKS_EVERY := 0.25
+var _until_drink_look := 0.0
+var _drinks_at := 0
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
-const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
+const CAB_REFUSES := ["use_facing", "eat", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
 # Seconds, for the shaders and steam. See _hold_still. It goes on from one game's screen to the next, as TIME did.
 static var land_clock := 0.0
@@ -465,6 +469,8 @@ func _ready() -> void:
 		# The strip says these itself, as it's over the news.
 		if action in WedgeStrip.ASKS and panel is WedgeStrip:
 			return
+		if action in ["roof", "unroof"] and tray.roof_card != null and Session.answer_tag == tray.roof_card.tag():
+			tray.roof_card.hear(why)
 		_hear_drop(action, why)
 		if action == "store" and why != "" and panel is StockpilePanel:
 			panel.putting = ""
@@ -485,6 +491,7 @@ func _ready() -> void:
 		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
 	hud.gloom.reached.connect(_warn_of_gloom)
+	hud.energy.worn_out.connect(func(): around.news.say(Energy.FIRST_TIME, 9.0, News.WARNING))
 	hands.opened.connect(open_build)
 	hands.binned.connect(_bin_held)
 	hud.slot_clicked.connect(_on_slot_clicked)
@@ -611,6 +618,7 @@ func _process(delta: float) -> void:
 		tray.beside = job_sheet.get_global_rect() if job_sheet.visible else Rect2()
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		tray.pipes_does = hands.pipes.does
+		_step_roof_card()
 		tray.holding = _holding() if build_mode.is_on else ""
 		tray.is_counted = hands.mode != Hands.MOVING
 		_show_selection_card()
@@ -687,6 +695,7 @@ func _process(delta: float) -> void:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding(), Gloom.of(state, Session.me))
 		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
+		hud.energy.step(delta, Energy.of(state, Session.me), Energy.is_on(state) and not folks.is_asleep())
 		# The arrow to the way out shows through a blink in the mine. Everywhere else what's over the land goes under the lids.
 		if (_tiredness.get_index() < _overlay.get_index()) != (folks.place == Mine.IN_MINE):
 			move_child(_tiredness, _overlay.get_index())
@@ -704,7 +713,7 @@ func _process(delta: float) -> void:
 	_sky.show_dome(_my_eyes.is_shown())
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
-	hud.line = _what_now()
+	hud.line = _with_food(_what_now(), delta)
 	hud.show_shapes(hands.mode, hands.what, hands.drafting.wants())
 	_overlay.note = hands.note
 	# Over the card's greyed button, the note says why, as its tooltip does.
@@ -764,8 +773,9 @@ func _process(delta: float) -> void:
 	_ask_new_piles(delta)
 	guide_card.says = guide_marks.says
 	_place_panel()
-	if panel != null and guide_card.visible and guide_card.get_global_rect().grow(Hud.GAP / 2.0).intersects(panel.get_global_rect()):
-		guide_card.visible = false
+	for over: Control in [panel, tray.roof_card]:
+		if over != null and guide_card.visible and guide_card.get_global_rect().grow(Hud.GAP / 2.0).intersects(over.get_global_rect()):
+			guide_card.visible = false
 	_place_people(delta)
 	if _my_eyes.is_shown():
 		_my_eyes.clear_screen([_overlay, _guide, guide_card, deeds_card, guide_marks, guide_marks.pulses, guide_marks.patch(), hud, orders_list, people_list, tray, job_sheet, hold_ring])
@@ -842,8 +852,8 @@ func _watch_controls(delta: float) -> void:
 # The guide's card stops above the hotbar when it's wide enough to be under it, or above the build tray and its cards.
 func _lowest_for_guide() -> float:
 	if build_mode.is_on:
-		for card: Control in [tray.selection_card, tray.card()]:
-			if card.is_visible_in_tree():
+		for card: Control in [tray.selection_card, tray.card(), tray.pipe_card(), tray.roof_card]:
+			if card != null and card.is_visible_in_tree():
 				return card.get_global_rect().position.y
 		return tray.top()
 	var room := hud.bar_room()
@@ -1072,6 +1082,7 @@ func empty() -> void:
 	_trip_from.clear()
 	_since_clock = 0.0
 	hud.gloom.forget()
+	hud.energy.forget()
 	_is_out_in_dark = false
 	_steps_round.clear()
 	shown = {}
@@ -1144,6 +1155,10 @@ func _show_cab(delta: float) -> void:
 		cab_strip.reset_size()
 		var under := talk.top_of_board() if talk != null else tray.top() if build_mode.is_on and tray.visible else hud.top_of_bar()
 		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, under - cab_strip.size.y - Hud.GAP).round()
+		# Nor on the card for pipes or a roof, or its buttons would be under the strip.
+		for card: Control in [tray.pipe_card(), tray.roof_card]:
+			if card != null and card.is_visible_in_tree() and card.get_global_rect().intersects(cab_strip.get_global_rect()):
+				cab_strip.position.y = roundf(card.global_position.y - cab_strip.size.y - Hud.GAP)
 	_radios.music.cab_level = _radios.volume.level() if riding != "" else -1.0
 
 
@@ -1280,6 +1295,79 @@ func _heard_came_to(change: Dictionary) -> void:
 			around.news.say(Gloom.THEY_WERE_WALKED_OUT % change.by, 7.0)
 		elif change.woken_by == Session.me:
 			around.news.say(Gloom.WOKE_THEM % change.by, 7.0)
+
+
+# What I'd eat now: {"slot", "item"}, or {}. A plate in my hands comes before what's picked on the hotbar, and its slot's -1. On my feet it's
+# never one I'm bringing to a customer.
+func _food() -> Dictionary:
+	var plates := Plates.dishes(Session.state.people[Session.me])
+	if not folks.is_seated():
+		for order: Dictionary in Session.state.get("meal_orders", {}).values():
+			if order.by == Session.me:
+				plates.erase(order.dish)
+	if not plates.is_empty():
+		return {"slot": -1, "item": plates[0]}
+	var item := "" if hands.is_off_hand else _held_item()
+	return {"slot": hands.slot, "item": item} if Energy.kind_of(item) != "" else {}
+
+
+# The tank I could have a drink at from here, or a tap that's joined to it, or 0.
+func _drink_from() -> int:
+	if folks.is_away() or folks.is_seated():
+		return 0
+	for id: int in Session.state.builds:
+		var build: Dictionary = Session.state.builds[id]
+		if build.what in [Water.TANK, Pipes.TAP] and build.left <= 0 and Water.fills_cans(Session.state, id) and hands.why_not_reach(build) == "":
+			return id
+	return 0
+
+
+func _eat_or_drink() -> void:
+	if panel != null or hands.mode != "" or build_mode.is_on or folks.is_larking() or folks.holding_up() != "":
+		return
+	var food := _food()
+	var from := _drink_from() if food.is_empty() else 0
+	if not food.is_empty():
+		Session.ask("eat", food)
+	elif from != 0:
+		Session.ask("drink", {"id": from})
+	else:
+		hands.said.emit(Energy.NOTHING_TO_EAT if Energy.is_on(Session.state) else Energy.OFF)
+
+
+# The line over the hotbar, with what eating or drinking would do for me after it. A plate's only for me once I'm sitting down or getting
+# worn, or it'd say so of every meal I carry out.
+func _with_food(line: Array, seconds: float) -> Array:
+	_until_drink_look -= seconds
+	if panel != null or talk != null or map.visible or hands.mode != "" or build_mode.is_on or folks.is_asleep() or folks.is_out() or folks.is_riding() \
+			or folks.is_larking() or folks.holding_up() != "" or _to_bed != null or not Energy.is_on(Session.state) or Keys.cap("eat") == "":
+		return line
+	var food := _food()
+	if not food.is_empty():
+		var is_for_me: bool = food.slot >= 0 or folks.is_seated() or Energy.of(Session.state, Session.me).now < EnergyBar.SHOWS_UNDER
+		return line + [Keys.part("eat"), {"words": Energy.words(Session.state, Session.me, food.item)}] if is_for_me else line
+	if _until_drink_look <= 0.0:
+		_until_drink_look = DRINK_LOOKS_EVERY
+		_drinks_at = _drink_from()
+	return line + [Keys.part("eat"), {"words": Energy.DRINK}] if _drinks_at != 0 else line
+
+
+# Someone's had something to eat or drink, or two of us are eating together.
+func _heard_food(change: Dictionary) -> void:
+	var is_me: bool = change.by == Session.me
+	if change.do == "ate_together":
+		if is_me:
+			around.news.say(Energy.TOGETHER_WORDS % change.with, 6.0)
+		return
+	folks.reach_for(change.by)
+	if is_me:
+		hud.energy.show_for()
+	if change.do == "eaten" and change.maker != "":
+		var item := Things.some(change.item, 1).trim_prefix("1 ")
+		if is_me:
+			around.news.say(Energy.ATE_THEIRS % [change.maker, item], 5.0)
+		elif change.maker == Session.me:
+			around.news.say(Energy.ATE_YOURS % [change.by, item], 5.0)
 
 
 # However it was I got up, even with nothing said about it, as when I'm taken home.
@@ -1898,6 +1986,8 @@ func _on_changed(change: Dictionary) -> void:
 			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
 			"watered", "poured":
 				folks.reach_for(change.by)
+			"eaten", "drank", "ate_together":
+				_heard_food(change)
 			"ordered":
 				var business: Dictionary = Pages.BUSINESSES[change.from]
 				if change.get("staff", false):
@@ -2184,6 +2274,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				_float_goods(change.gives, Plot.middle_of(change))
 			"morning":
+				hud.energy.forget()
 				close_panel()
 				close_wheel(false)
 				end_talk()
@@ -2401,6 +2492,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_business(BusinessPanel.SIGN)
 	elif build.what == Mailbox.WHAT:
 		_open(PaperPanel.new(id))
+	elif build.what == Sharpening.ANVIL and Sharpening.next_for(Session.state.people[Session.me], _held_item()) != "":
+		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting(id)
 	elif Hands.is_seat(build):
@@ -2434,8 +2527,6 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 			around.news.say(why, 4.0)
 	elif build.what == Smelting.FURNACE:
 		_use_furnace(id)
-	elif build.what == Sharpening.ANVIL:
-		_use_anvil(id)
 	elif build.what == "menu_board":
 		# Its meal's chosen on its till's card in Y. A till in no shop has none.
 		var till := Promotion.till_of(Session.state, id)
@@ -2489,19 +2580,28 @@ func sit_on(id: int, is_by_mouse: bool) -> void:
 # For the building under the pointer.
 func open_roofs(at: Vector2i) -> void:
 	hands.stop()
-	_open(RoofPanel.new(at, _houses, hands.has_of))
+	var card := RoofCard.new(at, _houses, hands.has_of)
+	card.closed.connect(close_roofs)
+	tray.show_roof_card(card)
+	_sounds.play("open_up")
 
 
-# Opens or shuts it, if the hammer's out and there's a building to choose one for. Gives whether it did anything.
-func _toggle_roofs() -> bool:
-	if panel is RoofPanel:
-		close_panel()
-		return true
-	var at: Variant = hands.house_at_pointer() if panel == null else null
-	if at == null:
-		return false
-	open_roofs(at)
-	return true
+# Whatever was only being shown comes off the building too.
+func close_roofs() -> void:
+	if tray.roof_card == null:
+		return
+	tray.show_roof_card(null)
+	_houses.preview = {}
+	hands.roof_shut_at = Time.get_ticks_msec()
+	_sounds.play("shut")
+
+
+# Walking away from the building closes it.
+func _step_roof_card() -> void:
+	var card := tray.roof_card
+	if card != null and Plot.far_from(folks.spot, Rect2i(card.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
+		close_roofs()
+	hands.roof_for = tray.roof_card.cells if tray.roof_card != null else {}
 
 
 # Not under a roof, unless I'm in it.
@@ -3175,12 +3275,14 @@ func _can_ask() -> bool:
 		return false
 	if hands.is_dragging() or _since_click == 0.0:
 		return false
-	return build_mode.is_on and _since_click > CLICKS_OVER or not build_mode.is_on and worker.jobs.list.is_empty()
+	# Nor over a roof that's being chosen.
+	return build_mode.is_on and tray.roof_card == null and _since_click > CLICKS_OVER or not build_mode.is_on and worker.jobs.list.is_empty()
 
 
 func _open(with: ChunkyPanel) -> void:
 	take_over()
 	close_panel()
+	close_roofs()
 	panel = with
 	panel.connect("closed", _close_sell if panel is SellPanel else _close_pile if panel is StockpilePanel else close_panel)
 	_sounds.play("store_open" if panel is StoragePanel or panel is BinPanel else "open_up")
@@ -3314,12 +3416,6 @@ func _place_panel() -> void:
 			return
 		var land := Vector2(size.x, size.y - tray.height())
 		panel.position = ((land - panel.size) / 2.0).round().max(Vector2.ZERO)
-		return
-	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
-	if panel is RoofPanel:
-		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
-		if Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
-			close_panel()
 		return
 	if panel is PhonePanel:
 		return
@@ -3638,7 +3734,9 @@ func _what_now() -> Array:
 			var is_empty: bool = Bag.count(build.slots, Things.piled_in(build.what)) == 0
 			return [{"words": Things.BUILDS[build.what].name + (", empty" if is_empty else "")}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
-			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put in what matches"}]
+			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything" if StoragePanel.is_for_taking(build) else "Put in what matches"}]
+		if build.what == Sharpening.ANVIL and Sharpening.next_for(state.people[Session.me], _held_item()) != "":
+			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		if build.what == "prep_table":
@@ -3652,8 +3750,6 @@ func _what_now() -> Array:
 			var by := Homestead.hands_on_by(state, hands.usable())
 			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0 and not (Smelting.is_cast_cool(build, Ages.cook_now) and Smelting.casting(build).by == Session.me)
 			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
-		if build.what == Sharpening.ANVIL:
-			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -3711,8 +3807,6 @@ func _what_now() -> Array:
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if customer != 0:
 		return order_hint(state, Session.me, customer)
-	if panel is RoofPanel:
-		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
 	# The Off hand picked, with the flashlight in it: a click lights it.
@@ -4081,9 +4175,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			hands.call_off_drag()
 		elif build_mode.is_on and not around.has_menu() and hands.has_selection():
 			hands.clear_selection()
-		# The roof panel, then Roof, then build mode.
-		elif build_mode.is_on and not around.has_menu() and panel is RoofPanel:
-			close_panel()
+		# The roof card, then Roof, then build mode.
+		elif build_mode.is_on and not around.has_menu() and tray.roof_card != null:
+			close_roofs()
 		elif build_mode.is_on and not around.has_menu():
 			build_mode.back()
 		elif map.visible and hands.mode != "":
@@ -4239,6 +4333,9 @@ func _right_click() -> void:
 	elif hands.mode != "":
 		hands.stop()
 		_stopped_at = Time.get_ticks_msec()
+	elif tray.roof_card != null:
+		close_roofs()
+		_stopped_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
 		pass
 	elif build_mode.is_on:
@@ -4307,8 +4404,6 @@ func _hear_key(event: InputEvent) -> void:
 			pass
 		elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
 			sit_on(hands.seat_beside(), false)
-		elif not panel is RoofPanel and _toggle_roofs():
-			pass
 		elif panel != null:
 			close_panel()
 		elif hands.usable() != 0:
@@ -4327,10 +4422,7 @@ func _hear_key(event: InputEvent) -> void:
 		else:
 			hands.point_out_front()
 	elif event.is_action_pressed("turn"):
-		if panel is RoofPanel:
-			panel.turn_it()
-		else:
-			hands.start_spinning()
+		hands.start_spinning()
 	elif event.is_action_pressed("place_freely"):
 		if hands.can_tilt():
 			hands.toggle_grid()
@@ -4347,6 +4439,8 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_phone()
 	elif event.is_action_pressed("business"):
 		toggle_business()
+	elif event.is_action_pressed("eat"):
+		_eat_or_drink()
 	elif event.is_action_pressed("stop"):
 		# In the mine it's my hands it stops, and he can wait.
 		if Mine.is_underground(folks.spot) and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE or not _stop_wal():

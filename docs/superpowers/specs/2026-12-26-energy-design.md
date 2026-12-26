@@ -1,6 +1,6 @@
 # Energy, food and a good night's sleep
 
-*Asked for by the owner on 26 December 2026. Not approved yet. Two critics have been through it, and this is the version after them: what they found is at the end. The numbers are tried out in a quick calculation, not in the game.*
+*Asked for by the owner on 26 December 2026. The owner approved it the same day, with its three open choices as they're written here: being worn out only ever slows you, a bed leaves you half as groggy till 6:30 am, and there's a switch for the whole save that starts on. Everything but coffee is built, and not released. Eating and drinking are on T, and Dot doesn't leave any sandwiches yet. Two critics have been through it, and this is the version after them: what they found is at the end. The numbers are tried out in a quick calculation, not in the game.*
 
 ## What the owner asked for
 

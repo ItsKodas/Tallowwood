@@ -20,6 +20,8 @@ const KEPT_OUT := "Kicked. They can't join until you let them back, or next open
 const LARKS := "Mucking around"
 const LARKS_ARE := "Click a friend beside you to pick them up, and click again to throw them. Holding any key for a second gets you down."
 const LARKS_OFF := "The host has it switched off."
+const TIRING := "Getting tired"
+const TIRING_IS := "Hard work wears you out and slows you down till you sit, eat or sleep. Nobody ever has to stop."
 
 var _rows := Chunky.stack([], 8)
 # What's shown, as _wanted gives it, so the rows are only made again when who's here changes and never under the mouse.
@@ -67,7 +69,7 @@ func look() -> void:
 	if not Session.is_in():
 		return
 	var players := in_order()
-	var wanted := [players, Session.host_name(), Session.kicked(), _asked, Larks.are_on(Session.state)]
+	var wanted := [players, Session.host_name(), Session.kicked(), _asked, Larks.are_on(Session.state), Energy.is_on(Session.state)]
 	if wanted != _shown:
 		_shown = wanted
 		_fill(players)
@@ -88,7 +90,8 @@ func _fill(players: Array) -> void:
 		_rows.add_child(Chunky.paragraph(ALONE, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	else:
 		_rows.add_child(Chunky.paragraph(LATENCY_IS, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	_add_larks()
+	_add_switch(LARKS, LARKS_ARE, Larks.are_on(Session.state), _press_larks)
+	_add_switch(TIRING, TIRING_IS, Energy.is_on(Session.state), _press_tiring)
 	var out := Session.kicked()
 	if not out.is_empty():
 		_rows.add_child(Chunky.paragraph(KEPT_OUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
@@ -97,17 +100,21 @@ func _fill(players: Array) -> void:
 	reset_size()
 
 
-# Whether friends can pick each other up. Only the host can change it.
-func _add_larks() -> void:
-	var is_on := Larks.are_on(Session.state)
+# One of the host's switches for the whole land, which everyone can see.
+func _add_switch(called: String, about: String, is_on: bool, pressed: Callable) -> void:
 	var words := "On" if is_on else "Off"
-	var part: Control = _button(words, _press_larks.bind(not is_on), is_on, "Switch it %s for everyone" % ("off" if is_on else "on")) if Session.is_host() else Chunky.label(words, Brush.WORDS, Chunky.FAINT)
-	_rows.add_child(_row([_name(LARKS, Brush.LIGHT), part]))
-	_rows.add_child(Chunky.paragraph(LARKS_ARE if is_on or Session.is_host() else LARKS_OFF, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	var part: Control = _button(words, pressed.bind(not is_on), is_on, "Switch it %s for everyone" % ("off" if is_on else "on")) if Session.is_host() else Chunky.label(words, Brush.WORDS, Chunky.FAINT)
+	_rows.add_child(_row([_name(called, Brush.LIGHT), part]))
+	_rows.add_child(Chunky.paragraph(about if is_on or Session.is_host() else LARKS_OFF, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 
 
 func _press_larks(on: bool) -> void:
 	Session.set_larks(on)
+	look()
+
+
+func _press_tiring(on: bool) -> void:
+	Session.set_tiring(on)
 	look()
 
 

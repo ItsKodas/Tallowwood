@@ -120,7 +120,7 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 
 # Part 4: The paper
 
-**Smoko** (the owner's pick, 25 December 2026) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
+**The Tallowwood Times** (first called Smoko, changed on 26 December 2026 as the owner wanted something more generic) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
 
 | Part | What's in it |
 |---|---|

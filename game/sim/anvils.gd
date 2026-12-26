@@ -117,6 +117,7 @@ func tap(name: String, id: int, item: String, taps: int) -> String:
 	if lands <= 0:
 		return ""
 	taps = had + lands
+	home.resting.worked(name, Energy.MEDIUM, lands)
 	var sharpened: Dictionary = person.get("sharpened", {}).duplicate()
 	if taps < Sharpening.TAPS:
 		sharpened[item] = taps

@@ -41,6 +41,8 @@ const SEATS := Rest.SITS
 # This close to a seat they sit, and they get up this far in front of it.
 const SITS_FROM := 0.5
 const IN_FRONT := 0.72
+# In front of one of the mine's benches, clear of the tiles it's on.
+const OFF_BENCH := 1.0
 const GETS_UP_SPEED := 5.5
 # How high they sit on the edge, and how far down they lie: under the blanket, head on the pillow.
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
@@ -436,7 +438,8 @@ func _look_about(seconds: float) -> void:
 		var gloom := Gloom.of(Session.state, player)
 		manner.tired = maxf(Tiredness.at(Session.state.hour), Gloom.felt(gloom))
 		_people[player].unsteady = Gloom.stumbles(gloom)
-		manner.is_sore = Session.state.hour < person.sore_until
+		manner.is_sore = Energy.groggy(Session.state, player) > 0.0
+		manner.is_worn = Energy.is_on(Session.state) and Energy.of(Session.state, player).now < Energy.WORN_FROM
 		manner.is_making = not making.is_empty() and not making.jobs.is_empty() and making.ready.is_empty()
 		var nearest := NEAR
 		_people[player].friend = null
@@ -987,7 +990,13 @@ func _sit(player: String, at: Vector2, their_facing: float, seconds: float) -> b
 # {at, facing, high}, or {}.
 func seat_of(player: String) -> Dictionary:
 	var seat: Dictionary = Session.state.people[player].get("seat", {})
-	if player == Session.me and _has_got_up or seat.is_empty() or not Session.state.builds.has(seat.id):
+	if player == Session.me and _has_got_up or seat.is_empty():
+		return {}
+	# One of the mine's benches, which nobody built.
+	if seat.has("stop"):
+		var bench := Landings.seat(Session.state, seat.stop, seat.place) if place == Mine.IN_MINE and Homestead.where_of(Session.state, player) == Mine.IN_MINE else {}
+		return bench.merged({"high": Landings.SEAT_HIGH}) if not bench.is_empty() else {}
+	if not Session.state.builds.has(seat.id):
 		return {}
 	var build: Dictionary = Session.state.builds[seat.id]
 	var out := Plot.seat(build, seat.place, seat.is_turned)
@@ -1012,7 +1021,8 @@ func _take_seat() -> void:
 	var seat := seat_of(Session.me)
 	_holds_on = true
 	facing = seat.facing
-	var front: Vector2 = Plot.off_seat(Session.state.builds[Session.state.people[Session.me].seat.id], seat, IN_FRONT)
+	var on: Dictionary = Session.state.people[Session.me].seat
+	var front: Vector2 = seat.at + Vector2.from_angle(seat.facing) * OFF_BENCH if on.has("stop") else Plot.off_seat(Session.state.builds[on.id], seat, IN_FRONT)
 	if Walking.is_free(front, blocked()) and Edges.is_clear(seat.at, front, blocked().edges):
 		spot = front
 
@@ -1064,7 +1074,7 @@ func _walk(seconds: float) -> void:
 	_slides_for = 0.0
 	# Too long in the dark, and my feet don't quite go where I send them. Never while I'm swinging.
 	var how := _unsteady.step(seconds, Gloom.of(Session.state, Session.me), work == "")
-	spot = Walking.step(spot, direction.rotated(how.veers), seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing) * how.pace)
+	spot = Walking.step(spot, direction.rotated(how.veers), seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing) * minf(how.pace, Energy.pace(Session.state, Session.me)))
 	walked = direction.angle()
 	if work == "" and not aims_light and looks_out == null:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
