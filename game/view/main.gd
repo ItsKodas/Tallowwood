@@ -129,6 +129,8 @@ var talk: Talk
 var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
+# How big a unit was on the screen as the signs were painted, each way round.
+var _signs_seen_by := []
 # How many tiles were dug when I last looked at the foot of the walls.
 var _soil_tiles := -1
 # A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
@@ -345,6 +347,7 @@ func _ready() -> void:
 	_builds.can_see_in = _houses.can_point_at
 	_builds.roof_over = _houses.roof_over
 	_builds.smokes_from = _houses.smokes_from
+	_builds.sign_dots = func(build: Dictionary) -> Vector2: return screen.sign_dots(Plot.angle_of(build))
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -617,8 +620,11 @@ func _process(delta: float) -> void:
 			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
-		if _signs_are_old and is_here:
+		# The name's painted to go on whole dots, so again when the camera's in closer, further out or round another way.
+		var seen_by := [screen.sign_dots(0.0), screen.sign_dots(PI / 2.0)]
+		if (_signs_are_old or seen_by != _signs_seen_by) and is_here:
 			_signs_are_old = false
+			_signs_seen_by = seen_by
 			_builds.show_signs(state)
 		_builds.tucked_in = folks.tucked_in() if is_here else []
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
@@ -1962,7 +1968,7 @@ func _on_changed(change: Dictionary) -> void:
 					folks.ground_changed()
 			"plans":
 				_houses.change()
-			"rest_open", "called", "promotes", "promo_lit":
+			"rest_open", "called", "sign_letters", "promotes", "promo_lit":
 				_signs_are_old = true
 			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_cells":
 				var line := zone_line(change, Session.me)

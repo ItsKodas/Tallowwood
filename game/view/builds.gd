@@ -57,18 +57,16 @@ const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
 	"w...w...w.w...w.w...w.w",
 	".ww.www..w..ww..www.ww.",
 ]}
-# The sign's first line: no taller than this, and no wider than the board, with its top this high.
-const SIGN_LINE := 0.24
-const SIGN_WIDE := 1.74
-const SIGN_TOP := 1.82
+# The words on the sign go no wider than this. Its first line has the room from SIGN_FOOT up to SIGN_TOP to itself, over a line
+# for each thing it promotes, and the board goes up by that much (BuildLook.SIGN_LINE). Promoted ones that are dim are in faded
+# ink: the paint's cut out, so it can't be see-through.
+const SIGN_WIDE := 3.0
+const SIGN_TOP := 3.15
+const SIGN_FOOT := 1.77
 const SIGN_INK := Color("3b2f3f")
-# What it promotes goes under that, three lines at most, each this high with this much over it. The third ends where the white
-# board does. A letter's PROMO_ROWS dots high with its edge, whatever hangs under it. Dim ones are in faded ink: the paint's cut
-# out, so it can't be see-through.
-const PROMO_LINE := 0.16
-const PROMO_GAP := 0.02
-const PROMO_ROWS := PixelFont.TALL + 2
 const SIGN_DIM := Color("93858a")
+# The room there is for CLOSED and REST AREA, hung between the posts under it.
+const PLATE_ROOM := Vector2(2.4, 0.6)
 # The meal's picture on the top of a menu board's front: how big, and how far up and out from its middle (BuildLook.BOARD_AT).
 const MEAL_SIZE := 0.3
 const MEAL_AT := Vector3(0.0, 0.13, -0.026)
@@ -443,9 +441,15 @@ static func sign_rows(state: Dictionary) -> Array:
 	return out
 
 
+# How high the top of the road sign is, with the board taller for each thing promoted.
+static func sign_high(state: Dictionary) -> float:
+	return SIGN_TOP + 0.2 + state.get("promotes", []).size() * BuildLook.SIGN_LINE
+
+
 # What each sign says, and what each menu board shows.
 func show_signs(state: Dictionary) -> void:
 	var lines := sign_rows(state)
+	var letters := SignLettering.of(state)
 	var boards: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
@@ -458,7 +462,7 @@ func show_signs(state: Dictionary) -> void:
 			continue
 		if one.build.what != "sign":
 			continue
-		var says := [lines, one.build.left > 0]
+		var says := [lines, one.build.left > 0, letters, sign_dots.call(one.build)]
 		if one.says != says:
 			one.says = says
 			_paint_sign(one)
@@ -546,6 +550,10 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			one.pop = maxf(one.pop - seconds, 0.0)
 			one.node.scale = Vector3.ONE * (1.0 + sin(one.pop / POP_SECONDS * PI) * 0.09)
 		one.lit = 0.0
+		# What's painted on the sign goes where the board round it goes see-through, so it's never left over whoever's behind.
+		if one.build.what == "sign":
+			for face: MeshInstance3D in one.faces:
+				face.visible = gone_at(one.node.transform * face.position, Iso.camera_basis().z) < DIAL_GONE
 		# Neon and lamps from town shine only while they count as lit, as Rest has it: the OPEN sign while we're open, by
 		# day too, and the rest at night. Like a radio's dial, the lit part goes while what's round it goes see-through.
 		var is_town_lit: bool = one.has("town_lit") and one.build.left <= 0 and TownStock.is_lit(shown.call(), one.build.what, hour)
@@ -1007,8 +1015,9 @@ static func _stakes(build: Dictionary) -> Blocks:
 	return out
 
 
-# The first line goes across the top of the board, with what's promoted under it. CLOSED under a name hangs between the posts,
-# and REST AREA under that.
+# The first line has most of the board, with what's promoted under it. A name is as big as that leaves room for, over as many
+# lines as it takes. CLOSED under a name hangs between the posts, and REST AREA under that. Every dot of all of it is a whole
+# number of the screen's, or strokes would go missing.
 func _paint_sign(one: Dictionary) -> void:
 	for face in one.faces:
 		face.queue_free()
@@ -1017,41 +1026,45 @@ func _paint_sign(one: Dictionary) -> void:
 	var is_unfinished: bool = one.says[1]
 	if is_unfinished:
 		return
+	var dots: Vector2 = one.says[3]
+	var promoted: int = lines.filter(func(row): return row.kind in ["promo", "promo_dim"]).size()
+	one.shape.mesh = BuildLook.mesh("sign", promoted)
 	var promos := 0
 	for i in lines.size():
 		var row: Dictionary = lines[i]
-		var face := MeshInstance3D.new()
-		face.mesh = QuadMesh.new()
-		if row.kind == "rest":
-			face.mesh.size = Vector2(1.38, 0.3)
-			face.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
-			face.position = Vector3(0.0, 0.34, -0.1)
-		elif row.kind in ["promo", "promo_dim"]:
-			var words := _promo_picture(row.text, row.kind == "promo")
-			var wide := Vector2(words.albedo_texture.get_size())
-			var dot := minf(PROMO_LINE / PROMO_ROWS, SIGN_WIDE / wide.x)
-			face.mesh.size = wide * dot
-			face.material_override = words
-			# The letters go in the middle of the line, and a comma's tail hangs under them.
-			var top := SIGN_TOP - SIGN_LINE - PROMO_GAP - promos * (PROMO_LINE + PROMO_GAP)
-			face.position = Vector3(0.0, top - PROMO_LINE / 2.0 - (wide.y - PROMO_ROWS) * dot / 2.0, -0.13)
+		if row.kind in ["promo", "promo_dim"]:
+			var middle := SIGN_FOOT + (promoted - promos - 0.5) * BuildLook.SIGN_LINE
+			_put_on_sign(one, _promo_picture(row.text, row.kind == "promo"), Vector2(SIGN_WIDE, BuildLook.SIGN_LINE), dots, Vector2(middle, -0.13))
 			promos += 1
+		elif row.kind == "rest":
+			_put_on_sign(one, Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA)), PLATE_ROOM, dots, Vector2(0.9, -0.1))
 		elif i > 0:
-			face.mesh.size = Vector2(1.08, 0.36)
-			face.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED))
-			face.position = Vector3(0.0, 0.76, -0.1)
+			_put_on_sign(one, Blocks.keep("sign closed", _plate_paint.bind(CLOSED)), PLATE_ROOM, dots, Vector2(1.36, -0.1))
 		else:
-			var picture: StandardMaterial3D = _name_picture(row.text) if row.kind == "name" \
+			var room := Vector2(SIGN_WIDE, SIGN_TOP - SIGN_FOOT)
+			var paint: StandardMaterial3D = _name_picture(row.text, one.says[2], (room * dots).floor()) if row.kind == "name" \
 				else Blocks.keep("sign %s" % row.kind, _plate_paint.bind(OPEN if row.kind == "open" else CLOSED))
-			var wide := Vector2(picture.albedo_texture.get_size())
-			var dot := minf(SIGN_LINE / wide.y, SIGN_WIDE / wide.x)
-			face.mesh.size = wide * dot
-			face.material_override = picture
-			face.position = Vector3(0.0, SIGN_TOP - SIGN_LINE / 2.0, -0.13)
-		# A quad faces +z. The road's the other way.
-		face.rotation.y = PI
-		one.node.add_child(face)
-		one.faces.append(face)
+			_put_on_sign(one, paint, room, dots, Vector2((SIGN_TOP + SIGN_FOOT) / 2.0 + promoted * BuildLook.SIGN_LINE, -0.13))
+
+
+# A picture on the sign, as big as room has space for, with its middle this high and this far out from the posts.
+func _put_on_sign(one: Dictionary, paint: StandardMaterial3D, room: Vector2, dots: Vector2, at: Vector2) -> void:
+	var face := MeshInstance3D.new()
+	face.mesh = QuadMesh.new()
+	face.mesh.size = sign_size(Vector2(paint.albedo_texture.get_size()), room, dots)
+	face.material_override = paint
+	face.position = Vector3(0.0, at.x, at.y)
+	# A quad faces +z. The road's the other way.
+	face.rotation.y = PI
+	one.node.add_child(face)
+	one.faces.append(face)
+
+
+# How big a picture this many dots each way is in this much room, where a unit's this many of the screen's dots.
+static func sign_size(picture: Vector2, room: Vector2, dots: Vector2) -> Vector2:
+	# A hair over, as plates and lines are made to only just fit.
+	var by := floorf(minf(room.x * dots.x / picture.x, room.y * dots.y / picture.y) + 0.001)
+	return picture * by / dots if by > 0.0 else picture * minf(room.x / picture.x, room.y / picture.y)
 
 
 # The meal it shows over the top of its front, faded while it's dim, with chalk under it. Blank, there's only the chalk.
@@ -1078,32 +1091,25 @@ func _paint_board(one: Dictionary) -> void:
 		one.faces.append(part)
 
 
-# The place's name as painted, kept only while it's the name: {words: material}.
+# How many of the screen's dots a unit of this sign is across and up, for the camera as it is now. Main sets it.
+var sign_dots := func(_build: Dictionary) -> Vector2: return Vector2(23.0, 28.0)
+
+# The place's name as painted, kept only while it's painted that way: {[words, style, room]: material}. See SignPainter.fit.
 static var _names := {}
 
 
-static func _name_picture(words: String) -> StandardMaterial3D:
-	if not _names.has(words):
-		_names = {words: _name_paint(words)}
-	return _names[words]
+static func _name_picture(words: String, style: String, room: Vector2) -> StandardMaterial3D:
+	var key := [words, style, room]
+	if not _names.has(key):
+		var fits := SignPainter.fit(words, style, room)
+		_names = {key: _flat(ImageTexture.create_from_image(SignPainter.picture(fits.lines, fits.style, style)))}
+	return _names[key]
 
 
-# A line for something promoted, lit or dim.
+# A line for something promoted, lit or dim, in the game's own letters.
 static func _promo_picture(words: String, is_lit: bool) -> StandardMaterial3D:
-	return Blocks.keep("sign promo %s %s" % [is_lit, words], _name_paint.bind(words, SIGN_INK if is_lit else SIGN_DIM))
-
-
-# The place's name in the game's letters, painted on the board.
-static func _name_paint(words: String, ink := SIGN_INK) -> StandardMaterial3D:
-	var rows := PixelFont.rows_of(words)
-	var wide: int = rows[0].length() if not rows.is_empty() else 1
-	var image := Image.create_empty(wide + 2, rows.size() + 2, false, Image.FORMAT_RGBA8)
-	image.fill(Color(Paint.CHINA, 0.0))
-	for y in rows.size():
-		for x in rows[y].length():
-			if rows[y][x] == "#":
-				image.set_pixel(x + 1, y + 1, ink)
-	return _flat(ImageTexture.create_from_image(image))
+	return Blocks.keep("sign promo %s %s" % [is_lit, words],
+		func() -> StandardMaterial3D: return _flat(ImageTexture.create_from_image(SignPainter.picture([words], SignPainter.SMALL, SignPainter.SMALL, SIGN_INK if is_lit else SIGN_DIM))))
 
 
 # w is the writing and everything else is the plate. around is how much plate there is round the writing, its edge included.

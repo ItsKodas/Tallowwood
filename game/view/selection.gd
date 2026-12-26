@@ -261,6 +261,9 @@ static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> v
 		out.name = Things.BUILDS[out.what].name
 		# Who found a find, or who a town pallet's from.
 		out.line = TownWords.pallet(build.from_town) if build.get("from_town") is Array else TownWords.found_by(state, out.what)
+		# Or what a bench or storage works with from there, as Hands marks out on the land.
+		if out.line == "" and StorageReach.shows(out.what):
+			out.line = StorageReach.of(state, build, held.builds[0]).words
 	elif not held.pieces.is_empty():
 		out.what = Carpentry.piece_at(state, held.pieces[0]).what
 		out.name = Things.PIECES[out.what].name
@@ -270,6 +273,8 @@ static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> v
 	else:
 		out.what = state.wanted[held.wants[0]].what
 		out.name = "Plan: %s" % Things.BUILDS[out.what].name
+		if StorageReach.shows(out.what):
+			out.line = StorageReach.of(state, state.wanted[held.wants[0]], held.wants[0]).words
 
 
 # How far the work on a move has got at each end. What's done is worked out from what's left, as the move only keeps that,

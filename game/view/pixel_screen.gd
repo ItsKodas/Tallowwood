@@ -381,6 +381,14 @@ func view_height() -> float:
 	return zooms()[_zoom]
 
 
+# How many of the picture's chunky dots a unit is, along the front of something turned this far, and up. See Builds.sign_dots.
+func sign_dots(facing: float) -> Vector2:
+	var each := _each_unit * _shrink / SHRINK
+	var across := absf(Iso.right().dot(Vector2.from_angle(facing)))
+	# Seen from its end there's nothing to read.
+	return Vector2(each * (across if across > 0.5 else sqrt(0.5)), each * cos(Iso.SLOPE))
+
+
 # How big something a unit high is in the window.
 func unit() -> float:
 	return _each_unit * _shrink * _window_scale()

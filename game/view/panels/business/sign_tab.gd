@@ -6,6 +6,7 @@ extends VBoxContainer
 # sign promotes (Promotion), a tile each: its name, whether it's lit or why it's dim, and who put it up. With no sign up, what
 # goes on the next one can still be picked, and nothing shows as lit.
 
+const LETTERS := "Lettering"
 const NO_SEAT := "No free seat at a good spot"
 const REST := "REST AREA"
 const SAYS := "On the road sign"
@@ -29,6 +30,9 @@ var says_words := Chunky.paragraph("", TillCard.WIDTH, TillCard.WORDS, Chunky.FA
 # The sign's top line: the place's name, or with none OPEN or CLOSED, as the sign itself has it (Builds.sign_rows).
 var name_words := Chunky.label("", Brush.WORDS + 2)
 var rest_words := Chunky.label("")
+# {style: ChunkyButton}, how the name's painted, each in its own letters.
+var letter_buttons := {}
+var letter_words := Chunky.label(LETTERS)
 var open_words := Chunky.paragraph("", TillCard.WIDTH, TillCard.WORDS, Chunky.FAINT)
 # {item: ChunkyPanel}, a tile for each promoted thing, and {item: TillCard.Off}, the x on each.
 var tiles := {}
@@ -54,6 +58,11 @@ func _init() -> void:
 	# The place's name is at the top of the screen too, so this says why it's here.
 	add_child(says_words)
 	add_child(name_words)
+	for style: String in SignLettering.STYLES:
+		letter_buttons[style] = ChunkyButton.new([], func() -> void: Session.ask("sign_letters", {"style": style}))
+	add_child(letter_words)
+	var rows: Array = letter_buttons.values()
+	add_child(Chunky.stack([Chunky.row(rows.slice(0, 3), 6), Chunky.row(rows.slice(3), 6)], 6))
 	promote_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for part: Control in [_tiles, about_words, promote_button, _picking]:
 		add_child(part)
@@ -70,6 +79,7 @@ func refresh() -> void:
 	says_words.text = SAYS if has_sign else NO_SIGN
 	name_words.text = Builds.sign_rows(state)[0].text
 	name_words.color = Brush.LIGHT if has_sign else Chunky.FAINT
+	_light_letters(SignLettering.of(state))
 	var has_rest: bool = state.get("rest_open", false)
 	rest_words.text = REST if has_rest else NO_SEAT
 	rest_words.color = Brush.LIGHT if has_rest and has_sign else Chunky.FAINT
@@ -81,6 +91,22 @@ func refresh() -> void:
 	for item: String in _on_tiles:
 		_light(state, item, has_sign)
 	_say_about()
+
+
+# The one it's in now is lit.
+func _light_letters(now: String) -> void:
+	for style: String in letter_buttons:
+		var button: ChunkyButton = letter_buttons[style]
+		if button.parts.is_empty() or button.is_main != (style == now):
+			button.is_main = style == now
+			button.parts = [{"picture": _letters_in(style, button.is_main)}]
+
+
+# The style's name in its own letters. Sunset keeps its colors, unless the button's lit, as they'd be lost on that.
+static func _letters_in(style: String, is_lit: bool) -> Texture2D:
+	return Blocks.keep("letters %s %s" % [style, is_lit], func() -> Texture2D:
+		var is_sunset := style == "sunset" and not is_lit
+		return ImageTexture.create_from_image(SignPainter.picture([SignLettering.STYLES[style]], style, style, null if is_sunset else Brush.DARK if is_lit else Brush.LIGHT)))
 
 
 func _draw_tiles(state: Dictionary) -> void:

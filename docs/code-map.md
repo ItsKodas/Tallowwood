@@ -107,6 +107,12 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   good moment, and each person's page, worked out from `state.paper` and their own `paper`. `PaperStories` has the local stories.
   The host's side is `Moments` in `sim/`, which notes the good moments from the changes going past and makes each morning's page.
 - `GuideSpots` finds good free spots for what the first-days guide says to build, by the placing rules.
+- `StorageReach` is what a bench, some storage or a till works with from where it stands, and how far it reaches, by the
+  same rules the host goes by (`Homestead.storage_for`, `Kitchen.cooks_from`, `Tills.would_sell_from`). `Hands` marks it
+  out with `ReachMarks` while one's being placed, moved or selected in build mode, and `Selection.card` says it.
+- `SignLettering` is the letterings the road sign can be in (`state.sign_letters`). `SignPainter` (`view/`) draws them, as
+  big as the board has room for. Every dot of a letter is a whole number of the screen's, so it's painted again when the
+  camera zooms or turns.
 - `OldLand`, `OldRacks`, `OldShops` and `OldTanks` turn what an older save has into what there is now. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. See Characters below.
 

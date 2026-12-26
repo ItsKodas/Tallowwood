@@ -61,7 +61,6 @@ const COUNTER_NEAR := 7.0
 const SIGN_NEAR := 5.5
 const BOARD_NEAR := 3.2
 # How high over the ground the tag's foot is, just clear of the top of each.
-const SIGN_HIGH := 2.15
 const BOARD_HIGH := 1.05
 # How often a tag that's moved aside looks for a nearer place.
 const READ_LOOKS := 1.0
@@ -797,7 +796,7 @@ func _draw_words(on: CanvasItem) -> void:
 	var build: Dictionary = Session.state.builds[_reads]
 	var lines := words_on(Session.state, _reads)
 	var middle := Plot.middle_of(build)
-	var foot := _main.screen.on_screen(Vector3(middle.x, SIGN_HIGH if build.what == "sign" else BOARD_HIGH, middle.y))
+	var foot := _main.screen.on_screen(Vector3(middle.x, Builds.sign_high(Session.state) + 0.15 if build.what == "sign" else BOARD_HIGH, middle.y))
 	var brush := Brush.new(on)
 	var gap := brush.each * 2.0
 	var land := Rect2(Vector2.ZERO, Vector2(size.x, _main.hud.bar_room().position.y)).grow(-gap)

@@ -202,7 +202,7 @@ func test_found_by_and_from_town_on_the_card(t):
 	var other := put({"what": "pallet", "cell": AT + Vector2i(4, 3), "slots": Bag.empty(Pages.STACKS)}, null)
 	t.eq(Selection.card(land.state, Selection.of_one("builds", other), spot).line, "", "an ordinary pallet")
 	var crate := put({"what": "crate", "cell": AT + Vector2i(8, 0), "slots": Bag.empty(4)})
-	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), spot).line, "", "")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), spot).line, "Reaches 16 tiles", "")
 
 
 func test_a_friends_things_are_open(t):
@@ -268,4 +268,4 @@ func test_a_moves_card_says_whose_and_how_far(t):
 	var card := Selection.card(land.state, Selection.of_one("moves", 90), Vector2(41.0, 23.0))
 	t.eq(card.name, "Kim's move: %s" % Things.BUILDS.shelves.name, "")
 	t.eq(card.line, "Packed 1/%d, set up 0/%d" % [whole.x, whole.y], "")
-	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), Vector2(41.0, 23.0)).line, "", "only a move has a second line")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), Vector2(41.0, 23.0)).line, "Reaches 16 tiles", "only a move says whose it is")
