@@ -75,7 +75,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
-  `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.
+  `whose`. It isn't always the `player` the size of the crew is counted by, as whoever hosts shares the first host's points.
   `state.played_as` is the character each player played last, and `state.was_player` leads ids that have changed to the
   ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
   one name.
@@ -84,8 +84,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   past level 5, first in front, as each after the first costs more. Till they say, they stay at 5 and what they learn waits
   (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`),
   how soon a tray came out (`Baking.how_well`), or how a crop was looked after (`Garden.care`, from `parched` and `tended` on its soil).
-  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none. Metal has none either, as a Miner's grade is only in
-  what they learn (`Miners`, see The mine).
+  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none, but for an Old hand's (`Skills`). Metal has none either, as a
+  Miner's grade is only in what they learn (`Miners`, see The mine).
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
   their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
   score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low, when
@@ -110,12 +110,13 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `state.books` is today's and the last 13. Every PC adds them up from the same changes (`sale`, `money` with its `got` or
   `spent`, `donated`, `wasted`, `morning`), so a new way to earn or spend says what kind it is, or it isn't on the page. A
   day's lines always come to its profit, which is the morning card's and the one at the top of the screen.
-- `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay each player points, the
-  stop's tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
-  `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `spent`, `chipped`, `share` and `seen` hold it, and each person's
+- `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay the stop points, the
+  stop's tree (`NODES`) those points are put into, and the build menu's open, next and later cards. `state.open`,
+  `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `points_used`, `chipped` and `seen` hold it, and each person's
   `player` is who plays them (a Steam ID, `local` or `pc:<code>`). Land without `open` has everything open, as tests
-  have. The host's side is `Progress` in `sim/`: tiers, chipping in, and `meet`, which `Session` calls as each player
-  comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the nodes and links. The build tray's "Tree:"
+  have. The host's side is `Progress` in `sim/`: tiers, `chip` (many is below 0 to take some back), and `meet`, which `Session` calls as each player
+  comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the nodes and links and the − and + inside them. `PhoneAlerts` (`view/`) counts what's new
+  for the red numbers on the phone and its button. The build tray's "Tree:"
   cards open it at their node.
 - `Paper` is the town's paper in the mailbox: its name, the big stories that light the "!" (`BIG`, one entry each), the kinds of
   good moment, and each person's page, worked out from `state.paper` and their own `paper`. `PaperStories` has the local stories.
@@ -168,6 +169,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     brought home).
   - People: `Staff`, `Idlers`, `Larks` (picking friends up), `Moments`, `Tutorial` and `Progress`.
 - `Staff.most` is how many staff there can be: one in the first chapter, and one more each chapter up to four.
+- `Skills` is what staff have learnt: hours in four areas (counter, kitchen, stock, garden), five steps, and how quick each makes them. Whatever
+  gets something done tells `Staff.did`, and `Staff._learn` hands out the hours. An Old hand's food is Good if a player's in `state.showed` for
+  that dish. At bedtime whoever's learnt the most is paid first (`Staff.paid_first`), and whoever
+  can't be paid in full leaves. `state.unpaid` is who that'd be now, from the host.
   `StaffWorth` works out what each one makes the stop. `Doings` is what everyone's up to, in a few words.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
@@ -204,7 +209,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
 - `DeedsCard` (`panels/`) takes the guide's place once it's over: the next deed for each branch, nearest done first
-  (`TreeApp.nearest`), and the points there are to spend. Hiding it is kept in `ViewSettings`.
+  (`TreeApp.nearest`), and the points the stop has to spend. Hiding it is kept in `ViewSettings`.
 - `ServePulse` is the warm edge that breathes round what takes the food in my hands: the counter or bell it's ordered at, or whoever's
   waiting for it. `ServePulse.wanted()` says which, by the host's own rule for a plate (`Service.in_hand`), so a new way to hand food
   over goes in there too. It's drawn by `serve_fill.gdshader` and `serve_edge.gdshader`, put over the thing's own shapes.
@@ -259,7 +264,8 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
   false while away.
 - Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`, and
   planned moves in `moves`.
-- `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
+- `staff` (`{name: {look, job, post, skill, ...}}`: who we've hired, what they do and what they've learnt), `showed` (`{dish: [player ids]}`:
+  who's made a Good one of each), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `pipes`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`, `stop_lines`.
 - `cook_clock` (what cooking and metal go by), `prepping` and `hands_on` (who's working at what), `meal_orders` and

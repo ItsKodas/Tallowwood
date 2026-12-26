@@ -43,6 +43,8 @@ const GLASS := Color("1e2a3a")
 # Where it was last left, while the game's open: the app, and the page in it, which the app says.
 static var last_app := HOME
 static var last_page: Variant = null
+# The numbers on the apps: Main's.
+static var alerts: PhoneAlerts = null
 
 var app := HOME
 # Whether it's turned for an app in SIDEWAYS.
@@ -348,6 +350,8 @@ func refresh() -> void:
 	if app == HOME:
 		var whose := Whose.id_of(Session.state, Session.me)
 		app_tile(TRADES).number = Perks.to_pick_in_all(Session.state, whose) + Perks.asks(Session.state, whose).size()
+		for one: String in alerts.numbers if alerts != null else {}:
+			app_tile(one).number = alerts.numbers[one]
 	_even_ends()
 
 
@@ -377,7 +381,6 @@ class AppTile extends BaseButton:
 	const WIDE := 100.0
 	const PAD := 10.0
 	const ICON_SCALE := 2.0
-	const NUMBER := Brush.WORDS - 2
 
 	var number := 0:
 		set(value):
@@ -418,11 +421,7 @@ class AppTile extends BaseButton:
 		var words := Brush.words_size(_name)
 		Brush.write(self, _name, Vector2((size.x - words.x) / 2.0, PAD + big.y + PAD / 2.0 + Brush.line_up()), Brush.LIGHT)
 		if number > 0:
-			var need := Brush.words_size(str(number), -1.0, NUMBER)
-			var high := Brush.capital(NUMBER) + brush.each * 4.0
-			var box := Rect2(Vector2(size.x - maxf(need.x + brush.each * 4.0, high) - brush.each * 2.0, brush.each * 2.0), Vector2(maxf(need.x + brush.each * 4.0, high), high))
-			brush.box(box, PlainLook.HIGHLIGHT, Brush.DARK)
-			Brush.write(self, str(number), Vector2(box.get_center().x - need.x / 2.0, box.get_center().y + Brush.capital(NUMBER) / 2.0), Brush.DARK, NUMBER)
+			brush.number(number, Vector2(size.x - brush.each * 2.0, brush.each * 2.0))
 
 
 # A small button on the bar, drawn in chunky pixels. The shapes are rows of dots: # is line, o is the inside.

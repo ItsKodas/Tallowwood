@@ -1,45 +1,32 @@
 class_name TreeApp
 extends VBoxContainer
 
-# Research on the phone, the stop's tree (Unlocks): the branches, and beside them the picked node with its buttons for
-# chipping points in and taking them back, or everyone's points and the next deeds that pay. The phone turns sideways for
-# it. It works the same for everyone: each button asks the host, who knows whose points they are.
+# Research on the phone, the stop's tree (Unlocks), across the whole of it: anyone puts the stop's points in with the plus
+# on a node and takes them back with the minus (TreeMap). Beside the one that's pointed at or picked is a card saying what's
+# in it and what it needs, and Deeds opens a list of what pays next. The phone turns sideways for it.
 
 const TITLE := "Research"
-const HOW := "Deeds pay every player points. Click something to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
+const HOW := "Everyone shares the stop's points. Press + on something to put some in, then Confirm. Once it's full, what's in it opens."
 const ALL_OPEN := "Everything's open on this land, so there's nothing to research."
-const YOURS := "You've got %d point%s"
-const SECRET := "You'll see what's in it once you can chip in."
-const NEEDS_FIRST := "needs %s first"
-# For one that waits till somebody's been out to the mine, in a tip and in what it needs.
-const MINE_TRIP := "a trip to the old mine"
+const HAS := "%d point%s to spend"
+const SECRET := "You'll see what's in it once you can put points in."
+# For one that waits till somebody's been out to the mine.
 const HEAR_WAL := "Take a cab to the old mine and hear Wal out"
 const COMES_LATER := "Still to come, in chapter %d."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
 const NEEDS_TOO := "%s (needs %s too)"
 const GUIDE_FREE := "The first-days guide opens this free."
-const CREW_WHY := "That counts who's played today and who shares points, or the usual crew over %d days if it's more." % Unlocks.CREW_DAYS
-const CAFE_ENDS := "Open %s to finish it. Click it on the left to see how."
+const CAFE_ENDS := "Open %s to finish it. Point at it to see how."
 const ANY_OF := "Any %d of these"
 const AND_ANY_OF := "And any %d of these"
-const IN := "%d of %d in"
-const MINE := "%d of them yours"
-const FROM_SHARED := "%d from crew who share"
-const NONE_TO_SPEND := "You've got no points to spend. Deeds pay more."
-const NONE_TO_TAKE := "None of yours to take back."
-const TAKE_BACK := "Take back"
-const NONE_IN := "Take back (none of yours in it)"
-const SHARES := "Let the crew spend my points"
+const NONE_TO_SPEND := "There are no points to spend. Deeds pay more."
 const DUE := "Done, pays at dawn"
 const PAYS := "%s, pays %d point%s"
 const AT_THE_TOP := "Every deed done"
-# The two sides of the panel.
-const NODE := "node"
-const POINTS := "points"
 const DAYS := "Days"
 # What can change what's shown.
-const HEARS := ["deeds", "tiers", "chip", "unlock", "share", "player", "seen", "crew_days", "build", "piece", "roof", "unroof", "person", "renamed", "tutorial", "morning"]
+const HEARS := ["deeds", "tiers", "chip", "points", "unlock", "seen", "crew_days", "build", "piece", "roof", "unroof", "tutorial", "morning"]
 # What changes what stands, for the deeds counted from it.
 const STANDS := ["build", "piece", "roof", "unroof"]
 const WORDS := Brush.WORDS - 1
@@ -48,24 +35,23 @@ const INNER := ParkingApp.INNER
 const GOOD := Color("9be07a")
 
 var map := TreeMap.new()
-var panel: ChunkyPanel
-var node_tab: ChunkyButton
-var points_tab: ChunkyButton
-var tab := POINTS
-# {"chip 1": its button} for what's showing: chip or unchip and how many, and "share".
-var buttons := {}
-var _yours := Chunky.label("", Brush.WORDS, GOOD)
+# What's in the node pointed at or picked, and the deeds that pay next.
+var card: ChunkyPanel
+var deeds: ChunkyPanel
+var deeds_button: ChunkyButton
+var _has := Chunky.label("", Brush.WORDS, GOOD)
 var _none := PhonePanel.words(ALL_OPEN, Brush.WORDS, Brush.LIGHT)
-var _body: HBoxContainer
-var _below := Chunky.stack([], 8)
-var _scroll := ChunkyScroll.new(_below)
+var _body := Control.new()
+var _on_card := Chunky.stack([], 8)
+var _on_deeds := Chunky.stack([], 8)
 var _is_stale := true
-# What stands (Unlocks.standing), counted again only when the Points tab needs it: nothing on Node goes by it.
+# What stands (Unlocks.standing), counted again only for the deeds or a capstone, as nothing else goes by it.
 var _stand := {}
 var _stand_is_old := true
-var _were_here := []
-# What the panel's showing, as _node_parts and _points_parts say it, so it's only made again when that changes.
-var _shown := []
+# What each is showing, as node_parts and deeds_parts say it, so it's only made again when that changes, and which node.
+var _card_shows := []
+var _deeds_show := []
+var _card_for := ""
 # The node to pick once the phone's up, as it says where to go before it is.
 var _waits_for := ""
 
@@ -75,111 +61,138 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(Chunky.row([PhonePanel.head(TITLE), _yours], 10))
+	deeds_button = ChunkyButton.new([{"words": "Deeds"}], func(): show_deeds(not deeds.visible))
+	deeds_button.tooltip_text = "What pays the stop more points"
+	_has.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add_child(Chunky.row([PhonePanel.head(TITLE), _has, deeds_button], 12))
 	add_child(_none)
 	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := ChunkyScroll.new(map)
-	left.at_most = 0.0
-	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tree := ChunkyScroll.new(map)
 	# As tall as there's room for, and it scrolls only when that's too little.
 	map.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	node_tab = ChunkyButton.new([{"words": "Picked"}], show_tab.bind(NODE))
-	points_tab = ChunkyButton.new([{"words": "Points"}], show_tab.bind(POINTS))
-	for button: ChunkyButton in [node_tab, points_tab]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.at_most = 0.0
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel = ChunkyPanel.new([Chunky.row([node_tab, points_tab], 6), _scroll], ParkingApp.PAD, 8)
-	panel.line = PhonePanel.EDGE
-	panel.custom_minimum_size.x = WIDE
-	_body = Chunky.row([left, panel], 10)
+	card = _over([_on_card])
+	_let_through(card)
+	var scroll := ChunkyScroll.new(_on_deeds)
+	scroll.at_most = 0.0
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	deeds = _over([scroll])
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for part: Control in [tree, card, deeds]:
+		_body.add_child(part)
+	tree.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	deeds.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	deeds.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(_body)
 	map.picked.connect(pick)
+	map.confirmed.connect(func(node: String, many: int): Session.ask("chip" if many > 0 else "unchip", {"node": node, "many": absi(many)}))
+
+
+# A box that goes over the tree.
+func _over(children: Array) -> ChunkyPanel:
+	var out := ChunkyPanel.new(children, ParkingApp.PAD, 8)
+	out.line = PhonePanel.EDGE
+	out.solid = true
+	out.custom_minimum_size.x = WIDE
+	out.visible = false
+	return out
 
 
 func _ready() -> void:
 	Session.changed.connect(func(change: Dictionary):
-		# A person changes with every pocketful. Only who's here matters.
-		if change.do in HEARS and (change.do != "person" or Session.people_here() != _were_here) or change.do == "mine" and change.field == "heard":
+		if change.do in HEARS or change.do == "mine" and change.field == "heard":
 			_is_stale = true
 		if change.do in STANDS:
 			_stand_is_old = true)
+	Session.answered.connect(func(action: String, why: String):
+		if action in ["chip", "unchip"] and why != "":
+			map.refused())
 	# Pictures and ticks are sized for the window.
 	get_window().size_changed.connect(func():
-		_shown = []
+		_card_shows = []
+		_deeds_show = []
 		_is_stale = true)
 	refresh()
 
 
-# The picked node, for the phone to come back to, or "" on Points.
+# The picked node, for the phone to come back to, or "".
 func where() -> Variant:
-	return map.picked_node if tab == NODE else ""
+	return map.picked_node
 
 
 func go_to(page: Variant) -> void:
 	if page is String and page != "":
 		_waits_for = page
-		_is_stale = true
-		refresh()
+		show_deeds(false)
 
 
-# Shows a node, if there is one.
+# Shows a node till another's pointed at, or none with "".
 func pick(node: String) -> void:
-	if map.nodes.has(node):
-		map.picked_node = node
-		show_tab(NODE)
-
-
-func show_tab(which: String) -> void:
-	if tab != which:
-		_scroll.scroll_vertical = 0
-	tab = which
+	map.picked_node = node if map.nodes.has(node) else ""
 	_is_stale = true
 	refresh()
 
 
-# Looks every frame, but only works anything out when something's changed, and not while a button's held down, which
-# making it again would lose.
+func show_deeds(is_up: bool) -> void:
+	deeds.visible = is_up
+	deeds_button.is_main = is_up
+	_is_stale = true
+	refresh()
+
+
+# Looks every frame, but only works anything out when something's changed.
 func refresh() -> void:
-	if not _is_stale or not Session.is_in() or not is_inside_tree() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not _shown.is_empty() and _is_pointed_at():
+	if not Session.is_in() or not is_inside_tree():
 		return
+	var wanted := map.pointed if map.pointed != "" else map.picked_node if not deeds.visible else ""
+	if _is_stale or wanted != _card_for:
+		_work_out(wanted)
+	if card.visible:
+		_place_card()
+
+
+func _work_out(wanted: String) -> void:
 	_is_stale = false
 	var state := Session.state
 	var is_on := Unlocks.is_on(state)
 	_none.visible = not is_on
-	_body.visible = is_on
-	_yours.visible = is_on
+	for part: Control in [_body, _has, deeds_button]:
+		part.visible = is_on
 	if not is_on:
 		return
-	_were_here = Session.people_here()
-	if _stand_is_old and tab == POINTS:
+	var needs_stand: bool = deeds.visible or Unlocks.NODES.get(wanted, {}).has("capstone") or map.nodes.is_empty()
+	if _stand_is_old and needs_stand:
 		_stand_is_old = false
 		_stand = Unlocks.standing(state)
-	var stand := _stand
-	var me := Unlocks.player_of(state, Session.me)
-	map.nodes = shown_nodes(state, stand)
+	var points := Unlocks.balance(state)
+	map.nodes = shown_nodes(state, _stand)
+	map.to_spend = points
+	_has.text = HAS % [points, "" if points == 1 else "s"]
 	if map.nodes.has(_waits_for):
 		map.picked_node = _waits_for
-		tab = NODE
+		wanted = _waits_for
 	_waits_for = ""
-	var mine := balance_of(state, me)
-	_yours.text = YOURS % [mine, "" if mine == 1 else "s"]
-	node_tab.is_main = tab == NODE
-	points_tab.is_main = tab == POINTS
-	var parts := node_parts(state, map.picked_node, me, stand) if tab == NODE else points_parts(state, Session.me, stand)
-	if parts != _shown:
-		_shown = parts
-		_fill(parts)
+	_card_for = wanted
+	card.visible = wanted != ""
+	if card.visible:
+		_card_shows = _fill(_on_card, node_parts(state, wanted, _stand), _card_shows)
+	if deeds.visible:
+		_deeds_show = _fill(_on_deeds, deeds_parts(state, _stand), _deeds_show)
 
 
-func _is_pointed_at() -> bool:
-	return buttons.values().any(func(button): return button.is_hovered())
-
-
-static func balance_of(state: Dictionary, player: String) -> int:
-	return maxi(Unlocks.balance(state, player), 0) if player != "" else 0
+# Beside its node, on whichever side has room, or over it for a bar right across. Clicks go through it to what's under.
+func _place_card() -> void:
+	card.reset_size()
+	var node := map.taken_by(_card_for)
+	node.position += map.global_position - _body.global_position
+	var gap := Brush.new(self).each * 2.0
+	var at := Vector2(node.end.x + gap, node.position.y)
+	if at.x + card.size.x > _body.size.x:
+		at.x = node.position.x - gap - card.size.x
+	if at.x < 0.0:
+		at = Vector2(node.get_center().x - card.size.x / 2.0, node.position.y - gap - card.size.y)
+	card.position = at.clamp(Vector2.ZERO, (_body.size - card.size).max(Vector2.ZERO)).round()
 
 
 # What the map shows of each node. One that can't be bought yet only says roughly what it's about, never what's in it, and
@@ -190,21 +203,8 @@ static func shown_nodes(state: Dictionary, stand: Dictionary) -> Dictionary:
 		var is_open: bool = state.nodes.has(node)
 		var is_next := not is_open and Unlocks.why_not(state, node, stand) == ""
 		var inside := Unlocks.things_in(node) if is_open or is_next else []
-		var price := Unlocks.cost(state, node)
-		var many := Unlocks.chipped_in(state, node)
-		var told := Things.names(inside.map(func(what): return Unlocks.thing_name(what))) if not inside.is_empty() else TreeMap.UNKNOWN
-		var is_far := is_to_come(state, node)
-		if is_far:
-			told = COMES_LATER % Unlocks.NODES[node].chapter
-		elif Unlocks.NODES[node].has("capstone"):
-			told = NEW_CHAPTER
-		elif not is_open and not is_next:
-			var before: Array = Unlocks.NODES[node].after.filter(func(one): return not state.nodes.has(one)).map(func(one): return Unlocks.node_name(one))
-			if Unlocks.waits_for_mine(state, node):
-				before.append(MINE_TRIP)
-			told = NEEDS_FIRST % " and ".join(before) if not before.is_empty() else TreeMap.UNKNOWN
-		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "is_far": is_far, "in": many, "cost": price,
-			"shows": inside[0] if not inside.is_empty() else "", "tip": "%s: %s%s" % [Unlocks.node_name(node), told, "\n" + IN % [many, price] if is_next else ""]}
+		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "is_far": is_to_come(state, node), "in": Unlocks.chipped_in(state, node),
+			"cost": Unlocks.cost(node), "shows": inside[0] if not inside.is_empty() else ""}
 	return out
 
 
@@ -213,10 +213,8 @@ static func is_to_come(state: Dictionary, node: String) -> bool:
 	return Unlocks.NODES[node].chapter > int(state.get("chapter", 1)) and not state.nodes.has(node)
 
 
-# What the panel says, as plain parts (see _fill).
-static func node_parts(state: Dictionary, node: String, me: String, stand: Dictionary) -> Array:
-	if node == "" or not Unlocks.NODES.has(node):
-		return [["words", HOW, Brush.LIGHT]]
+# What the card says, as plain parts (see _made).
+static func node_parts(state: Dictionary, node: String, stand: Dictionary) -> Array:
 	var it: Dictionary = Unlocks.NODES[node]
 	var why := Unlocks.why_not(state, node, stand)
 	var is_open: bool = state.nodes.has(node)
@@ -239,7 +237,6 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 			out.append(["words", GUIDE_FREE, GOOD])
 	if is_open:
 		return out
-	# What it needs goes last once that's all there, so the buttons are near the top.
 	var needs := []
 	if not it.after.is_empty():
 		needs.append(["words", "Needs", Chunky.FAINT])
@@ -259,38 +256,10 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 			out.append(["words", AND_ANY_OF % cap.some, Chunky.FAINT])
 			for deed: Array in Unlocks.scaled(state, cap.of):
 				out.append(_deed_check(state, deed, stand))
-	var price := Unlocks.cost(state, node)
 	var many := Unlocks.chipped_in(state, node)
-	out.append(["words", Unlocks.cost_words(state, node), Brush.LIGHT])
-	var mine := Unlocks.own_in(state, me, node)
-	out.append(["bar", many, price])
-	out.append(["words", IN % [many, price] + (". " + MINE % mine if mine > 0 else "") + ".", Brush.LIGHT])
-	if why == "":
-		var purse := Unlocks.purse(state, me)
-		var left := maxi(price - many, 0)
-		var chips := []
-		for some: int in [1, 5]:
-			chips.append([str(some), some, "" if some <= mini(purse, left) else "Only %d more fit%s." % [left, "s" if left == 1 else ""] if some <= purse else "You've only got %d to spend." % purse])
-		# As much as I can, if that isn't enough to fill it.
-		var is_enough := purse >= left
-		chips.append(["Fill it" if is_enough or purse == 0 else "All %d" % purse, left if is_enough else purse, "" if purse > 0 and left > 0 else NONE_TO_SPEND])
-		out.append(["buttons", "Chip in", "chip", node, chips])
-		var shared := purse - balance_of(state, me)
-		if purse == 0:
-			out.append(["words", NONE_TO_SPEND, Chunky.FAINT])
-		elif shared > 0:
-			out.append(["words", "You've got %d, and %s." % [purse - shared, FROM_SHARED % shared], Chunky.FAINT])
-	# Points can come back out even if what the node needs has changed since.
-	if why == "" or mine > 0:
-		var takes := []
-		for some: int in [1, 5]:
-			takes.append([str(some), some, "" if some <= mine else NONE_TO_TAKE if mine == 0 else "Only %d to take back." % mine])
-		takes.append(["All", mine, "" if mine > 0 else NONE_TO_TAKE])
-		out.append(["buttons", TAKE_BACK if mine > 0 else NONE_IN, "unchip", node, takes])
-	if why == "":
-		out.append_array(needs)
-	if Unlocks.cost_crew(state) > 1:
-		out.append(["words", CREW_WHY, Chunky.FAINT])
+	out.append(["words", Unlocks.cost_words(node) + (", and %d in it." % many if many > 0 else "."), Brush.LIGHT])
+	if why == "" and Unlocks.balance(state) == 0:
+		out.append(["words", NONE_TO_SPEND, Chunky.FAINT])
 	return out
 
 
@@ -315,15 +284,10 @@ static func _goal_parts(state: Dictionary, stand: Dictionary) -> Array:
 	return out
 
 
-# Everyone's points, whether the crew can spend mine, and the deed nearest paying for each kind of business.
-static func points_parts(state: Dictionary, my_name: String, stand: Dictionary) -> Array:
-	var me := Unlocks.player_of(state, my_name)
-	var out := [["title", Unlocks.chapter_name(int(state.get("chapter", 1))), ""]]
+# How it works, what finishes the chapter, and the deed nearest paying for each kind of business.
+static func deeds_parts(state: Dictionary, stand: Dictionary) -> Array:
+	var out := [["words", HOW, Brush.LIGHT], ["title", Unlocks.chapter_name(int(state.get("chapter", 1))), ""]]
 	out.append_array(_goal_parts(state, stand))
-	out.append(["title", "To spend", ""])
-	for one: Dictionary in crew_of(state, my_name):
-		out.append(["player", one.name, one.points, one.is_here, one.shares])
-	out.append(["share", state.share.has(me)])
 	out.append(["title", "Next deeds", ""])
 	for branch: String in Unlocks.BRANCHES + [DAYS]:
 		# Nobody can get anything from scrap until Metal's first is within reach, so its deeds aren't offered before.
@@ -354,31 +318,25 @@ static func nearest(state: Dictionary, stand: Dictionary) -> Array:
 	return out
 
 
-# Each player once, me first, then who's here, then the rest: {name, points, is_here, shares}. One with several characters
-# goes by the one who's here, or their first.
-static func crew_of(state: Dictionary, my_name: String) -> Array:
-	var by_player := {}
-	for name: String in state.people:
-		var person: Dictionary = state.people[name]
-		var player := Unlocks.player_of(state, name)
-		if player == "" or not state.spent.has(player):
-			continue
-		var is_here: bool = person.get("here", false)
-		if not by_player.has(player) or name == my_name or is_here and not by_player[player].is_here and by_player[player].rank > 0:
-			by_player[player] = {"name": "You" if name == my_name else name, "points": balance_of(state, player), "is_here": is_here,
-				"shares": state.share.has(player), "rank": 0 if name == my_name else 1 if is_here else 2}
-	var out := by_player.values()
-	out.sort_custom(func(one, other): return one.rank < other.rank or one.rank == other.rank and one.name.naturalnocasecmp_to(other.name) < 0)
-	return out
+# Puts these on a card, if they aren't what it had, and gives them back.
+func _fill(on: Control, parts: Array, had: Array) -> Array:
+	if parts != had:
+		for part in on.get_children():
+			on.remove_child(part)
+			part.queue_free()
+		for part: Array in parts:
+			var made := _made(part)
+			if on == _on_card:
+				_let_through(made)
+			on.add_child(made)
+	return parts
 
 
-func _fill(parts: Array) -> void:
-	buttons = {}
-	for part in _below.get_children():
-		_below.remove_child(part)
-		part.queue_free()
-	for part: Array in parts:
-		_below.add_child(_made(part))
+static func _let_through(part: Control) -> void:
+	part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in part.get_children():
+		if child is Control:
+			_let_through(child)
 
 
 func _made(part: Array) -> Control:
@@ -390,14 +348,6 @@ func _made(part: Array) -> Control:
 			return _thing(part[1], part[2])
 		"check":
 			return _check(part[1], part[2], part[3])
-		"bar":
-			return Bar.new(part[1], part[2])
-		"buttons":
-			return _amounts(part[1], part[2], part[3], part[4])
-		"player":
-			return _player(part[1], part[2], part[3], part[4])
-		"share":
-			return _share(part[1])
 		"deed":
 			var lines := Chunky.stack([PhonePanel.words("%s: %s" % [part[1], part[3]], WORDS, part[2], INNER)], 2)
 			if part[4] != "":
@@ -427,36 +377,7 @@ func _check(words: String, is_met: bool, progress: String) -> Control:
 	return Chunky.row([tick, PhonePanel.words(said, WORDS, GOOD if is_met else Brush.LIGHT, INNER - tick.custom_minimum_size.x - 6.0)], 6)
 
 
-# A row of amounts, each asking the host for that many: [words, how many, why not or ""].
-func _amounts(words: String, does: String, node: String, amounts: Array) -> Control:
-	var row := Chunky.row([], 6)
-	for one: Array in amounts:
-		var many: int = one[1]
-		var button := ChunkyButton.new([{"words": one[0], "size": WORDS}], func(): Session.ask(does, {"node": node, "many": many}), does == "chip" and one[2] == "")
-		button.disabled = one[2] != ""
-		button.tooltip_text = one[2]
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		buttons["%s %s" % [does, one[0]]] = button
-		row.add_child(button)
-	return Chunky.stack([Chunky.label(words, WORDS, Chunky.FAINT), row], 4)
-
-
-func _player(name: String, points: int, is_here: bool, shares: bool) -> Control:
-	var label := Chunky.label(name + (" (shares)" if shares else ""), WORDS, Brush.LIGHT if is_here else Chunky.FAINT)
-	label.can_trim = true
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return Chunky.row([label, Chunky.label(str(points), WORDS, GOOD if is_here else Chunky.FAINT)], 6)
-
-
-func _share(is_on: bool) -> Control:
-	var button := ChunkyButton.new([{"words": "On" if is_on else "Off", "size": WORDS}], func(): Session.ask("share", {"on": not is_on}), is_on)
-	button.tooltip_text = "Whoever's playing can chip your points in, while you're here or away"
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	buttons["share"] = button
-	return Chunky.row([button, PhonePanel.words(SHARES, WORDS, Brush.LIGHT, INNER - 70.0)], 8)
-
-
-# How full a node is.
+# How full something is.
 class Bar extends Control:
 	const HIGH := 12.0
 	var _share := 0.0

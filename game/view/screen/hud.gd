@@ -11,6 +11,8 @@ signal sleep_pressed
 # The way drawing goes: see Drafting.
 signal shape_picked(shape: String)
 
+# How long the Phone button shakes as the phone buzzes, as long as its sound.
+const SHAKES_FOR := 0.6
 const MARGIN := 12.0
 const GAP := 8.0
 # Today's profit beside the money, up and down.
@@ -51,6 +53,7 @@ var _line := ChunkyButton.new([])
 var _line_room := MarginContainer.new()
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, Keys.part("sleep")], func(): sleep_pressed.emit())
 var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")], func(): pages_pressed.emit())
+var _shakes: Tween
 var _shapes: HBoxContainer
 # The keys I had when the caps here were made.
 var _keys_were := -1
@@ -245,6 +248,27 @@ func _lift_pages() -> void:
 		_pages.offset_bottom = -up
 		# Not its size now, which is still the old one just after the window's changed.
 		_pages.offset_top = -up - _pages.get_combined_minimum_size().y
+
+
+# How many things are new on the phone.
+func show_new(many: int) -> void:
+	_pages.number = many
+
+
+# The Phone button shakes from side to side, twice, as the phone buzzes.
+func shake_phone() -> void:
+	if _shakes != null:
+		_shakes.kill()
+	_shakes = create_tween()
+	_shakes.tween_method(_push_pages, 0.0, SHAKES_FOR, SHAKES_FOR)
+
+
+func _push_pages(at: float) -> void:
+	# Still between the two buzzes, and at the end.
+	var is_on := fmod(at, SHAKES_FOR / 2.0) < SHAKES_FOR * 0.3 and at < SHAKES_FOR
+	var over := Pixels.of(self) * (1.0 if int(at / 0.035) % 2 == 0 else -1.0) if is_on else 0.0
+	_pages.offset_right = -MARGIN + over
+	_pages.offset_left = _pages.offset_right - _pages.get_combined_minimum_size().x
 
 
 # Beside the clock, because it goes on wherever I walk.

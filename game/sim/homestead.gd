@@ -289,6 +289,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	Skills.drop_bad(state)
+	# Worked out again in a moment (Staff.would_leave).
+	state.unpaid = []
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
@@ -805,6 +808,17 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {}).erase(change.name)
 			else:
 				to.get_or_add("staff", {})[change.name] = change.staff
+		# What they've learnt (Skills). ups is the areas they've got to a new step in, for the news.
+		"staff_skill":
+			if to.get("staff", {}).has(change.name):
+				to.staff[change.name].skill = change.skill
+		# Whoever there isn't the money to pay, if the day ended now.
+		"unpaid":
+			to.unpaid = change.names
+		# A player's made a Good one of a dish. to is the Old hands who can now.
+		"showed":
+			var showed: Dictionary = to.get_or_add("showed", {})
+			showed[change.dish] = showed.get(change.dish, []) + [change.player]
 		"applicant":
 			to.applicant = change.applicant
 		# The farmer who drops by once: see Farmer.
@@ -849,8 +863,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				open[what] = true
 			to.chapter = change.chapter
 			Unlocks.apply(to, change)
-		# The stop's tree: tiers paid, points chipped in, who plays, and who lets the crew spend theirs.
-		"tiers", "chip", "player", "seen", "share", "crew_days":
+		# The stop's tree: tiers paid, points put in or given, and who plays.
+		"tiers", "chip", "points", "player", "seen", "crew_days":
 			Unlocks.apply(to, change)
 		"tutorial":
 			if to.get("tutorial") is Dictionary:
@@ -1399,8 +1413,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return finding.skip(name)
 	if Finding.is_on(state):
 		return NONSENSE
-	if action == "share":
-		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
 	# Passed out in the dark of the mine, they can ask to be walked out.
 	if action == "walk_me_out":
 		return fading.walk_me_out(name)

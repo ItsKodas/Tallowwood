@@ -285,6 +285,7 @@ func _water(walker: Dictionary, cells: Array) -> bool:
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
 			walker.farm.did = "watering"
+			home.staff.did(walker.name, Skills.GARDEN)
 			walker.wait = WATERS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -308,6 +309,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
 			walker.farm.did = "picking"
+			home.staff.did(walker.name, Skills.GARDEN)
 			walker.wait = PICKS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -587,6 +589,7 @@ func _did(walker: Dictionary, cell: Vector2i, does: String, what: String, second
 	_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 	walker.farm.erase("cell")
 	walker.farm.did = "planting" if does == "plant" else "digging"
+	_home().staff.did(walker.name, Skills.GARDEN)
 	walker.wait = seconds
 
 

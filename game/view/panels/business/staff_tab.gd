@@ -23,6 +23,17 @@ const JOB_IS := {
 const WORKS_IN := "Works in"
 const ANYWHERE := "Anywhere"
 const JOB := "Job"
+const SKILLS := "Skills"
+# As a bar's pointed at.
+const SKILL_IS := {
+	Skills.COUNTER: "Goes up as they serve. They're quicker to serve whoever's next.",
+	Skills.KITCHEN: "Goes up as they prep food. They're quicker over each lot, and an Old hand makes Good food of anything one of you has made Good.",
+	Skills.STOCK: "Goes up as they restock and tidy. They walk faster while they do.",
+	Skills.GARDEN: "Goes up as they work the garden. They walk faster while they do.",
+}
+# Of an Old hand in the kitchen.
+const MAKES_GOOD := "Makes Good %s."
+const MAKES_NONE := "Once one of you makes a dish Good, they can too."
 # Under the cards.
 const NOTE := "$%d an hour, paid each night." % Staff.WAGE
 # How many work here, of how many there's room for (Staff.most).
@@ -30,6 +41,9 @@ const ROOM := "%d of %d staff."
 const ROOM_LATER := "%d of %d staff. The next chapter makes room for another."
 const TOO_MANY := "%d staff, and this chapter has room for %d. They can stay as long as they're paid, but you can't hire anyone else yet."
 const MOVED := "Works in %s now, to match the post."
+const NO_PAY := "There isn't the money to pay them yet. If there still isn't at bedtime, they'll leave."
+const UNTIL := "Until %s, $%d a day"
+const NO_PAY_YET := ". There isn't the money yet."
 const NO_PARK := "Can't find a park. Clear a spot by the highway."
 const TAKEN := "%s has this %s. Helping out instead."
 # A Counter or Prep hand nobody's shown where to work.
@@ -41,6 +55,8 @@ const SURE := "Fire %s?"
 const SURE_SAYS := "They'll drop what they're doing and leave straight away."
 const SURE_OFF := "They won't come in any more."
 # With more staff than there's room for, from before the limit.
+# With anything they've learnt here.
+const SURE_SKILL := "What they've learnt goes with them: %s."
 const SURE_LAST := "You can't hire anyone in their place yet: this chapter only has room for %d."
 # After No, how many seconds before their controls take a press, as they come back under the mouse.
 const SETTLES := 0.4
@@ -63,6 +79,10 @@ var _jobs := {}
 # {name: {zone id: the button for that zone}}
 var _zones := {}
 var _shown_staff := {}
+# The SkillBars of whoever's controls are showing.
+var _bars := []
+# When they finish and what it costs, and whether there's the money.
+var _until: PixelLabel
 
 
 func _init() -> void:
@@ -111,12 +131,14 @@ func _shown() -> Dictionary:
 		# These two change all day on the host, and nothing here shows them.
 		staff[name].erase("worked")
 		staff[name].erase("made")
+		# Their hours go up all day. A bar follows them by itself, and only a new step draws the rest again.
+		staff[name].skill = Skills.AREAS.map(func(area): return Skills.step(state.staff[name], area)) if editing in ["", name] else []
 		on[name] = Staff.is_on(state.staff[name], state.hour)
 		where[name] = [Staff.zone_shown(state, state.staff[name]), state.builds.has(state.staff[name].get("post", 0))]
 	var zones := {}
 	for id in state.get("zones", {}):
 		zones[id] = state.zones[id].name
-	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure, "most": Staff.most(state)}
+	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure, "most": Staff.most(state), "showed": state.get("showed", {}).keys(), "unpaid": state.get("unpaid", []) if editing == "" else []}
 
 
 func refresh() -> void:
@@ -128,7 +150,12 @@ func refresh() -> void:
 		_is_sure = false
 	var shown := _shown()
 	if shown == _shown_staff and _staff.get_child_count() > 0:
+		for bar in _bars:
+			bar.show_for(Session.state.staff[editing])
+		_say_until()
 		return
+	_bars = []
+	_until = null
 	_shown_staff = shown
 	var staff: Dictionary = shown.staff
 	_cards = {}
@@ -175,11 +202,14 @@ static func wants_post(one: Dictionary) -> bool:
 	return NO_POST.has(one.job) and not Session.state.builds.has(one.get("post", 0))
 
 
-# What needs seeing to, or has just changed, a line each.
-static func warnings(name: String, one: Dictionary) -> Array:
+# What needs seeing to, or has just changed, a line each. Beside their controls the money's said by their hours instead, as it comes and goes and
+# mustn't move anything under the mouse.
+static func warnings(name: String, one: Dictionary, with_pay := true) -> Array:
 	var state: Dictionary = Session.state
 	var out := []
 	var is_on := Staff.is_on(one, state.hour)
+	if with_pay and name in state.get("unpaid", []):
+		out.append(NO_PAY)
 	if one.get("no_park", false) and is_on:
 		out.append(NO_PARK)
 	if wants_post(one):
@@ -208,7 +238,7 @@ func _person(name: String, one: Dictionary) -> Control:
 	var fire := RedButton.new([{"words": FIRE}], _ask_if_sure.bind(true))
 	fire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var parts := [Chunky.row([back, face_of(name, one), _gap(12.0), fire], 12)]
-	for warning: String in warnings(name, one):
+	for warning: String in warnings(name, one, false):
 		parts.append(_words(warning, TillCard.WORDS, News.COLORS[News.WARNING]))
 	var shown := Staff.zone_shown(state, one)
 	var zone_ids: Array = state.zones.keys()
@@ -241,9 +271,28 @@ func _person(name: String, one: Dictionary) -> Control:
 	], 8)
 	for part in hours.get_children():
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_until = _words(" ")
+	_say_until()
 	parts.append_array([Chunky.stack([_words(WORKS_IN), _flow(zone_chips)], 4), Chunky.stack([_words(JOB), _flow(job_chips), _words(JOB_IS.get(one.job, "")), at], 4),
-		Chunky.stack([hours, _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])], 4)])
+		Chunky.stack([hours, _until], 4)])
+	_bars = Skills.AREAS.map(func(area): return SkillBar.new(one, area))
+	var skills := [_words(SKILLS), _flow(_bars, SkillBar.GAP)]
+	if Skills.step(one, Skills.KITCHEN) == Skills.OLD_HAND:
+		var goods := Skills.makes(state)
+		skills.append(_words(MAKES_GOOD % Things.names(goods) if not goods.is_empty() else MAKES_NONE))
+	parts.append(Chunky.stack(skills, 4))
 	return Chunky.stack(parts, 12)
+
+
+func _say_until() -> void:
+	if _until == null:
+		return
+	var one: Dictionary = Session.state.staff[editing]
+	var is_unpaid: bool = editing in Session.state.get("unpaid", [])
+	var says := UNTIL % [clock(one.end), Staff.hours_of(one) * Staff.WAGE] + (NO_PAY_YET if is_unpaid else "")
+	if _until.text != says:
+		_until.text = says
+		_until.color = News.COLORS[News.WARNING] if is_unpaid else Chunky.FAINT
 
 
 static func _gap(wide: float) -> Control:
@@ -260,6 +309,9 @@ func _asks_if_sure(name: String) -> Array:
 	var state: Dictionary = Session.state
 	var most := Staff.most(state)
 	var says := SURE_SAYS if Staff.is_on(state.staff[name], state.hour) else SURE_OFF
+	var knows := Skills.AREAS.filter(func(area): return Skills.step(state.staff[name], area) > 0)
+	if not knows.is_empty():
+		says += " " + SURE_SKILL % ", ".join(knows.map(func(area): return Skills.in_words(state.staff[name], area)))
 	if state.staff.size() > most:
 		says += " " + SURE_LAST % most
 	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(says),
@@ -359,3 +411,42 @@ class StaffFace extends Control:
 	func _draw() -> void:
 		var brush := Brush.new(self)
 		brush.line(parts, Vector2(0.0, (size.y - brush.line_size(parts).y) / 2.0).round())
+
+
+# One of their skills: what it is, how far through the step they are, and the step. Two fit side by side.
+class SkillBar extends Control:
+	const GAP := 14
+	const HIGH := 6.0
+	# A bar's this many bits, so it only moves now and then.
+	const BITS := 10
+	var _area: String
+	var _step := ""
+	var _filled := 0
+
+
+	func _init(one: Dictionary, area: String) -> void:
+		_area = area
+		show_for(one)
+		tooltip_text = StaffTab.SKILL_IS[area]
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		custom_minimum_size = Vector2((StaffTab.WIDTH - GAP) / 2.0, Brush.capital(TillCard.WORDS) + HIGH + 10.0)
+
+
+	func show_for(one: Dictionary) -> void:
+		_step = Skills.STEPS[Skills.step(one, _area)]
+		_filled = floori(Skills.progress(one, _area) * BITS)
+		queue_redraw()
+
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return PixelLabel.new(for_text, Brush.LIGHT, Brush.WORDS, StaffTab.WIDTH * 0.7)
+
+
+	func _draw() -> void:
+		var base := Brush.capital(TillCard.WORDS) + 2.0
+		Brush.write(self, Skills.NAMES[_area], Vector2(0.0, base), Chunky.FAINT, TillCard.WORDS)
+		Brush.write(self, _step, Vector2(size.x - Brush.words_size(_step, -1.0, TillCard.WORDS).x, base), Brush.LIGHT, TillCard.WORDS)
+		var box := Rect2(0.0, roundf(base + 5.0), roundf(size.x), HIGH)
+		draw_rect(box, Brush.DARK.darkened(0.5))
+		draw_rect(Rect2(box.position, Vector2(roundf(box.size.x * _filled / BITS), HIGH)), PlainLook.HIGHLIGHT)
+		draw_rect(box, PlainLook.FAINT.darkened(0.35), false, 2.0)

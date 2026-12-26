@@ -1,7 +1,7 @@
 class_name StaffCard
 extends ChunkyPanel
 
-# One person on Y's Staff tab: what they do, where, when, what they're paid a day and what they make us a day, with
+# One person on Y's Staff tab: what they do, how good they are at it, where, when, what they're paid a day and what they make us a day, with
 # anything that needs seeing to, and Edit, which opens their controls. Two fit side by side.
 
 # Their Edit: I'd like to change what they do.
@@ -14,6 +14,7 @@ const WORDS := TillCard.WORDS
 const EDIT := "Edit"
 # What each line's called, down the left.
 const JOB := "Job"
+const SKILL := "Skill"
 const WORKS_IN := "Works in"
 const HOURS := "Hours"
 const PAY := "Pay"
@@ -37,13 +38,17 @@ func _init(name: String, one: Dictionary) -> void:
 	var zone := Staff.zone_shown(state, one)
 	var lines := [
 		[JOB, StaffTab.JOB_NAMES.get(one.job, "")],
+		[SKILL, skill_words(one)],
 		[WORKS_IN, StaffTab.ANYWHERE if zone == Staff.ANYWHERE else state.zones[zone].name],
 		[HOURS, HOURS_ARE % [StaffTab.clock(one.start), StaffTab.clock(one.end)]],
 		[PAY, A_DAY % (Staff.hours_of(one) * Staff.WAGE)],
 	]
 	var made: Variant = StaffWorth.a_day(one)
 	profit = Chunky.label(profit_words(made), WORDS, Chunky.FAINT if made == null else PlainLook.RATINGS.poor if made < 0 else PlainLook.RATINGS.good)
-	var parts := [StaffTab.face_of(name, one, WIDTH - ROOM * 2.0), Chunky.stack(lines.map(func(each): return _line(each[0], Chunky.label(each[1], WORDS))), 3)]
+	var rows := lines.map(func(each): return _line(each[0], Chunky.label(each[1], WORDS)))
+	rows[1].tooltip_text = skill_tip(one)
+	rows[1].mouse_filter = Control.MOUSE_FILTER_PASS
+	var parts := [StaffTab.face_of(name, one, WIDTH - ROOM * 2.0), Chunky.stack(rows, 3)]
 	for warning: String in StaffTab.warnings(name, one):
 		parts.append(Chunky.paragraph(warning, WIDTH - ROOM * 2.0, WORDS, News.COLORS[News.WARNING]))
 	# Cards side by side are as tall as each other, with Edit at the foot of both.
@@ -67,6 +72,17 @@ func _init(name: String, one: Dictionary) -> void:
 	size_flags_vertical = Control.SIZE_FILL
 	# The list behind it still scrolls.
 	mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+# The step they're on at their job, and for Whatever's needed what at.
+static func skill_words(one: Dictionary) -> String:
+	var area := Skills.area_of(one)
+	var words: String = Skills.STEPS[Skills.step(one, area)]
+	return words if Skills.OF_JOB.has(one.job) or Skills.step(one, area) == 0 else "%s, %s" % [words, Skills.NAMES[area].to_lower()]
+
+
+static func skill_tip(one: Dictionary) -> String:
+	return "\n".join(Skills.AREAS.map(func(area): return "%s: %s" % [Skills.NAMES[area], Skills.STEPS[Skills.step(one, area)]]))
 
 
 static func profit_words(made: Variant) -> String:
