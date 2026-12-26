@@ -394,7 +394,7 @@ func _make(wanted: String) -> Control:
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
-			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)))
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), MissedCard.season_words(Session.state))
 			card.closed.connect(_heard_missed)
 			return card
 	return null
@@ -762,6 +762,12 @@ func _on_changed(change: Dictionary) -> void:
 			# Once, the morning the paper starts.
 			if Session.state.paper.first == Session.state.day and Mailbox.id_in(Session.state) != 0:
 				news.say(Paper.TOLD_OF % Keys.cap("use_facing"), News.SECONDS * 2.0)
+		"order":
+			if showing == "morning" and change.order != null and change.order.from == Pages.WATER and screen is MorningCard:
+				(screen as MorningCard).has_rung()
+		"field_stand_in":
+			if showing == "morning" and screen is MorningCard:
+				(screen as MorningCard).has_filled(change.crop)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)

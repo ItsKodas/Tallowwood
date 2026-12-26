@@ -42,6 +42,13 @@ const ONE_WAITS := "%s is waiting for %s."
 const FIELDS_WAIT := "%d fields are waiting for their season."
 const FILL := "Grow %s till then"
 const FILLED := "They'll do"
+# All there's room for on the short card.
+const SEASON_SHORT := {
+	Seasons.AUTUMN: "Autumn's here.",
+	Seasons.WINTER: "Winter's here, and so is the dry.",
+	Seasons.SPRING: "Spring's here.",
+	Seasons.SUMMER: "Summer's here. The rain's ten days off.",
+}
 const DYING := "%s will die by the morning after next with no water."
 # Once some of them have only today left.
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
@@ -59,6 +66,8 @@ var _sore_until := 0.0
 var _is_named := true
 var _has_rung := false
 var _has_filled := false
+var _ring_button: ChunkyButton = null
+var _fill_button: ChunkyButton = null
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
 # Nor anything about fields.
@@ -167,13 +176,15 @@ func _rows(gone: Array, sold: int) -> Array:
 	var rows := [Chunky.label("%s is done" % Seasons.words(report.day), Chunky.TITLE)]
 	if report.has("season"):
 		rows = [_title(report.season.title, report.season.icon)]
-		if not _is_short:
+		if _is_short:
+			rows.append(Chunky.paragraph(SEASON_SHORT[report.season.icon], WIDTH, Brush.WORDS - 1))
+		else:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
 		if not _is_shortest and not report.season.get("fields", []).is_empty():
 			rows.append_array(_field_rows(report.season.fields))
 		if not _is_short:
-			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
+			rows.append(Chunky.label("%s is done" % Seasons.words(report.day), Brush.WORDS + 1))
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]
@@ -235,25 +246,35 @@ func _field_rows(fields: Array) -> Array:
 	var button := ChunkyButton.new([{"icon": crop}, {"words": FILLED if _has_filled else FILL % FieldNotes.name_of(crop)}])
 	button.disabled = _has_filled
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_fill_button = button
 	button.pressed.connect(func():
-		_has_filled = true
-		button.parts = [{"icon": crop}, {"words": FILLED}]
-		button.disabled = true
 		for field: Dictionary in fields:
 			filled.emit(field.id, crop))
 	return out + [button]
 
 
-# The card stays up, so it says it's done.
+# Someone's filled them, here or on their own card, so this one says so.
+func has_filled(crop: String) -> void:
+	_has_filled = true
+	if _fill_button != null:
+		_fill_button.parts = [{"icon": crop}, {"words": FILLED}]
+		_fill_button.disabled = true
+
+
+# Someone's rung Merv, here or on their own card, so this one says so.
+func has_rung() -> void:
+	_has_rung = true
+	if _ring_button != null:
+		_ring_button.parts = [{"icon": "water_truck"}, {"words": RUNG}]
+		_ring_button.disabled = true
+
+
 func _ring(many: int) -> ChunkyButton:
 	var out := ChunkyButton.new([{"icon": "water_truck"}, {"words": RUNG if _has_rung else RING_SHORT % Pages.water_price(many) if _is_short else RING % [many, Pages.water_price(many)]}])
 	out.disabled = _has_rung
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	out.pressed.connect(func():
-		_has_rung = true
-		out.parts = [{"icon": "water_truck"}, {"words": RUNG}]
-		out.disabled = true
-		rang.emit())
+	out.pressed.connect(func() -> void: rang.emit())
+	_ring_button = out
 	return out
 
 
@@ -283,11 +304,11 @@ static func notes(report: Dictionary) -> Array:
 
 
 # For a season's first morning, and the first there are any on an old save: {icon, title, lines, fields}, with fields the ones that are
-# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other.
+# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other, and any before that.
 static func season_note(state: Dictionary) -> Dictionary:
 	var day := int(state.day)
 	var is_start := day == Seasons.began(state) and day > 1
-	if day <= 1 or not is_start and not Seasons.is_first(day):
+	if day <= 1 or day < Seasons.began(state) or not is_start and not Seasons.is_first(day):
 		return {}
 	var season := Seasons.of(day)
 	var lines := [SEASONS_BEGIN % Seasons.words(day) if is_start and not Seasons.is_first(day) else SEASON[season]]
@@ -307,11 +328,13 @@ static func season_note(state: Dictionary) -> Dictionary:
 	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "fields": fields}
 
 
-# How much water to offer to ring for: a load, if the sprinklers ran dry, something's about to die, and it can be ordered now. 0 for none.
+# How much water to offer to ring for: enough for everything the sprinklers missed, if some of it's about to die, as far as the tank and
+# our money go. 0 for none.
 static func water_to_ring(state: Dictionary, report: Dictionary) -> int:
-	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
+	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0 or not Watering.can_save(state, int(state.day)):
 		return 0
-	return Pages.BY if Pages.most_water(state) >= Pages.BY and state.money >= Pages.water_price(Pages.BY) else 0
+	var can_pay: int = maxi(state.money, 0) / Pages.water_price(Pages.BY) * Pages.BY
+	return mini(ceili(report.ran_dry / float(Pages.BY)) * Pages.BY, mini(Pages.most_water(state), can_pay))
 
 
 # What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.

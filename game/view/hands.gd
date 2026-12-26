@@ -345,6 +345,8 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 		for z in [-1.0, 1.0]:
 			corners.box(Vector3(x * 0.42, 0.07, z * 0.5), Vector3(0.24, 0.03, 0.08), Color.WHITE)
 			corners.box(Vector3(x * 0.5, 0.07, z * 0.42), Vector3(0.08, 0.03, 0.24), Color.WHITE)
+			corners.box(Vector3(x * 0.42, 0.04, z * 0.5), Vector3(0.38, 0.02, 0.2), Color.BLACK)
+			corners.box(Vector3(x * 0.5, 0.04, z * 0.42), Vector3(0.2, 0.02, 0.38), Color.BLACK)
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_far_mark.mesh = _mark.mesh

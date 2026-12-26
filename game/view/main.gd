@@ -208,6 +208,10 @@ var _no_parking := NoParkingLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
+# The day the land was last coloured for and the first day it has seasons, how it looks then (see SeasonLook), and its morning mist.
+var _season_of := Vector2i.ZERO
+var _season := SeasonLook.TODAY
+var _mist := Mist.new()
 # Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
@@ -342,7 +346,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
@@ -798,8 +802,9 @@ func _hold_still(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
 
 
-# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
+# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
 func _place_people(delta: float) -> void:
+	hud.place_energy()
 	var bar := hud.bar_room()
 	var is_shown := hud.visible and not build_mode.is_on and not map.visible
 	var highest := maxf(hud.corner().end.y, _guide.bottom())
@@ -808,8 +813,13 @@ func _place_people(delta: float) -> void:
 	if deeds_card.visible:
 		highest = maxf(highest, deeds_card.get_global_rect().end.y)
 	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
-	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
-	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
+	people_list.step(delta, folks, is_shown, bar, hud.lowest_left(), highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
+	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else hud.lowest_left())
+	var corners: Array[Rect2] = []
+	for one: Control in [people_list, orders_list, hud.energy]:
+		if one.is_visible_in_tree():
+			corners.append(one.get_global_rect())
+	hud.keep_line_clear(corners)
 
 
 # Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
@@ -1026,6 +1036,8 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
+	# Drawn with the rest of it, with none of it there yet, so the first misty morning doesn't stop for it. empty() puts it away.
+	_mist.visible = true
 	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
@@ -1101,7 +1113,10 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
-	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
+	_season_of = Vector2i.ZERO
+	_put_season(SeasonLook.TODAY)
+	_mist.visible = false
+	# No lamps, night or season are left behind for the title or the character's screen, which share the shaders.
 	LampList.show([])
 	StringList.show([])
 	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
@@ -1994,7 +2009,8 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say("Staff ordered seeds: $%d" % change.paid, 5.0)
 				elif change.by != Session.me:
 					around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
-				else:
+				# The morning card says so itself, and this would be behind it.
+				elif around.showing != "morning":
 					around.news.say("%s: %s" % [business.short, business.righto], 5.0)
 			"called_off":
 				around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
@@ -4929,11 +4945,29 @@ func _light_world(seconds: float) -> void:
 	_sky.underground = 0.0 if is_map else _mine_look.underground
 	_sky.wet = 0.0 if is_map else maxf(_weather.wet, _weather.cloud)
 	_sky.storm = 0.0 if is_map else _weather.storm
+	_show_season()
+	_mist.lie(_season.mist if folks.place != Mine.IN_MINE and not is_map else 0.0, fposmod(Session.state.hour, 24.0), _sky.wet)
 	_sky.map_turn = map.turn() if is_map else -1
 	_sky.show_hour(BigMap.MIDDAY if is_map else Session.state.hour)
 	_sky.step(seconds)
 	for ground in [_land, _town, _mine_look]:
 		ground.soak(0.0 if is_map else _weather.ground)
+
+
+# The land's colours for the time of year. They only change with the day, which turns while everyone's asleep.
+func _show_season() -> void:
+	var now := Vector2i(Session.state.day, mini(Seasons.began(Session.state), int(Session.state.day) + 1))
+	if now != _season_of:
+		_season_of = now
+		_put_season(SeasonLook.of(now.x, now.y))
+
+
+func _put_season(look: Dictionary) -> void:
+	_season = look
+	SeasonLook.show(look)
+	_sky.haze = look.haze
+	_sky.crisp = look.crisp
+	_land_sounds.cicadas = look.cicadas
 
 
 # The rain and the lightning. There's none on the map.

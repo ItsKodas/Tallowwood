@@ -823,6 +823,11 @@ func _make(build: Dictionary) -> Dictionary:
 	node.transform = BuildLook.standing_at(build, Tops.high_of(shown.call(), build, lowered))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
+	if stakes.mesh != null:
+		var shade := MeshInstance3D.new()
+		shade.mesh = Blocks.keep("string shade " + build.what, _string_shade.bind(build.what))
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stakes.add_child(shade)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern", "copper_lamp"] or INDOOR_LAMPS.has(build.what):
 		_add_light(out)
@@ -1015,6 +1020,16 @@ static func _stakes(build: Dictionary) -> Blocks:
 	for z in [-half.y, half.y]:
 		out.box(Vector3(0.0, 0.4, z), Vector3(half.x * 2.0, 0.03, 0.03), Paint.ROPE)
 	return out
+
+
+# A dark line under the string, while the grass is so pale it'd be lost. See corners.gdshader.
+static func _string_shade(what: String) -> Mesh:
+	var blocks := Blocks.new()
+	var half: Vector2 = Vector2(Things.BUILDS[what].size) / 2.0 - Vector2.ONE * 0.04
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(half.x * side, 0.33, 0.0), Vector3(0.03, 0.1, half.y * 2.0), Color.BLACK)
+		blocks.box(Vector3(0.0, 0.33, half.y * side), Vector3(half.x * 2.0, 0.1, 0.03), Color.BLACK)
+	return blocks.mesh(Blocks.keep("string shade", Hands.corner_paint.bind(Color.WHITE)))
 
 
 # The first line has most of the board, with what's promoted under it. A name is as big as that leaves room for, over as many

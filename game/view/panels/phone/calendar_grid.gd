@@ -107,16 +107,17 @@ func _draw_day(brush: Brush, day: int) -> void:
 	var number := str(Seasons.day_in(day))
 	var ink := PlainLook.FAINT.darkened(0.45) if is_past else PlainLook.HIGHLIGHT if day == today else Brush.LIGHT
 	if icons.has(day):
-		_draw_icons(brush, rect.grow(-brush.each), icons[day], is_past)
-		# In a small window an icon reaches the number, which keeps a bit of dark behind it so it's always easy to read.
-		draw_rect(Rect2(corner, Vector2(Brush.words_size(number, -1.0, WORDS).x, Brush.capital(WORDS) + brush.each)), fill)
+		_draw_icons(brush, rect.grow(-brush.each), icons[day], is_past, Rect2(corner, Vector2(Brush.words_size(number, -1.0, WORDS).x, Brush.capital(WORDS))).grow(brush.each))
 	Brush.write(self, number, corner + Vector2(0.0, Brush.capital(WORDS)), ink, WORDS)
 
 
-# Along the bottom from the right, the first of them in front. Any there's no room for are a dot each in the top corner.
-func _draw_icons(brush: Brush, inside: Rect2, names: Array, is_past: bool) -> void:
+# Along the bottom from the right, the first of them in front, and clear of the number. Any there's no room for are a dot each in the top corner.
+func _draw_icons(brush: Brush, inside: Rect2, names: Array, is_past: bool, number: Rect2) -> void:
 	var each := brush.each
 	var wide := (IconPictures.SIZE + 2) * each
+	# Beside the number if they can't go under it.
+	if inside.end.y - IconPictures.SIZE * each < number.end.y:
+		inside = Rect2(number.end.x, inside.position.y, inside.end.x - number.end.x, inside.size.y)
 	var fit := mini(1 + maxi(floori((inside.size.x - wide) / (wide * MOST_OVER)), 0), names.size())
 	var step := minf(floorf((inside.size.x - wide) / maxi(fit - 1, 1) / each) * each, wide)
 	for i in range(fit - 1, -1, -1):
