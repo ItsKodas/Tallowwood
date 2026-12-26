@@ -25,7 +25,7 @@ var bar := SlotRow.new(Things.BAR)
 var off_hand := SlotRow.new(1)
 # Right over the hotbar, only while there's any to show.
 var gloom := GloomBar.new()
-# Beside it.
+# At the very bottom left, under who's here.
 var energy := EnergyBar.new()
 # A line of parts for Brush above the hotbar, or [].
 # In build mode the tray takes the bottom of the screen, so the hotbar, the hint line, Sleep and the phone go.
@@ -34,17 +34,21 @@ var is_building := false:
 		is_building = value
 		_bottom.visible = not value
 		_pages.visible = not value
+		_under.visible = not value
 var line := []:
 	set(value):
 		if line != value:
 			line = value
 			_line.parts = value
 			_line.visible = not value.is_empty()
+			_line_room.visible = _line.visible
 
 var _clock := ChunkyButton.new([])
 # What I'm making by hand.
 var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
+# Room on its left that moves it over (see keep_line_clear).
+var _line_room := MarginContainer.new()
 var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, Keys.part("sleep")], func(): sleep_pressed.emit())
 var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")], func(): pages_pressed.emit())
 var _shapes: HBoxContainer
@@ -53,7 +57,8 @@ var _keys_were := -1
 var _bottom: VBoxContainer
 # The hotbar and the Off hand, side by side.
 var _row: HBoxContainer
-var _bars: HBoxContainer
+# Holds the energy bar, which shows and hides itself.
+var _under := Control.new()
 
 
 func _init() -> void:
@@ -61,9 +66,12 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for note in [_clock, _line, _making]:
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part in [_line, _sleep]:
+	for part in [_line_room, _sleep]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		part.visible = false
+	_line.visible = false
+	_line_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_line_room.add_child(_line)
 	bar.fit_to(Things.BAR)
 	bar.clicked.connect(func(slot, is_right): slot_clicked.emit(slot, is_right))
 	off_hand.clicked.connect(func(_slot, is_right): if not is_right: off_hand_clicked.emit())
@@ -80,10 +88,7 @@ func _init() -> void:
 	_row = Chunky.row([bar, off_hand], 14)
 	# In the middle however long the line over it is.
 	_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_bars = Chunky.row([gloom, energy], STACKED)
-	_bars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_bars.visible = false
-	_bottom = Chunky.stack([_sleep, _shapes, _line, _bars, _row], STACKED)
+	_bottom = Chunky.stack([_sleep, _shapes, _line_room, gloom, _row], STACKED)
 	for row in [bar, off_hand]:
 		row.tips_above = _bottom
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -100,6 +105,9 @@ func _init() -> void:
 	add_child(_pages)
 	add_child(_making)
 	add_child(_bottom)
+	_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_under.add_child(energy)
+	add_child(_under)
 
 
 # The hotbar corners and the Phone button, in my keys as they are now.
@@ -164,7 +172,6 @@ static func _profit_part(state: Dictionary) -> Dictionary:
 
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
-	_bars.visible = gloom.visible or energy.visible
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
 	if _clock.parts != parts:
@@ -190,6 +197,43 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 		_sleep.parts = [{"icon": "bed"}, {"words": words}, Keys.part("sleep")]
 	if _clock.is_main != is_late:
 		_clock.is_main = is_late
+
+
+# At the very bottom left, drawn shorter if the hotbar's close, or over the hotbar if there's no room even then.
+func place_energy() -> void:
+	var room := _row.get_global_rect().position.x - MARGIN - GAP
+	energy.fit_to(room)
+	energy.size = energy.custom_minimum_size
+	var bottom := bar_room().position.y - GAP if energy.size.x > room else size.y - MARGIN
+	energy.position = Vector2(MARGIN, bottom - energy.size.y).round()
+
+
+# How far down anything else at the bottom left may go.
+func lowest_left() -> float:
+	return energy.position.y - GAP if energy.is_visible_in_tree() else size.y - MARGIN
+
+
+# Moves the hint line to the right, off whatever's beside it at the bottom left, as far as there's room.
+func keep_line_clear(corners: Array[Rect2]) -> void:
+	if not _line.is_visible_in_tree():
+		return
+	# By what it needs now: its own box is still the last hint's until the frame after the words change.
+	var needs := _line.get_combined_minimum_size()
+	var left := (size.x - needs.x) / 2.0
+	var under: Control = gloom if gloom.visible else _row
+	var at := Rect2(left, under.get_global_rect().position.y - STACKED - needs.y, needs.x, needs.y)
+	var ends := size.x - MARGIN
+	var phone := _pages.get_global_rect()
+	if _pages.is_visible_in_tree() and phone.position.y < at.end.y and phone.end.y > at.position.y:
+		ends = phone.position.x - GAP
+	var over := 0.0
+	for one in corners:
+		if one.position.y < at.end.y and one.end.y > at.position.y:
+			over = maxf(over, one.end.x + GAP - left)
+	# It's in the middle with its room, so it moves half as far as the room's wide.
+	var room := ceili(clampf(over, 0.0, maxf(ends - at.end.x, 0.0)) * 2.0)
+	if _line_room.get_theme_constant("margin_left") != room:
+		_line_room.add_theme_constant_override("margin_left", room)
 
 
 # Over the end of the hotbar if the window's too narrow for both.
