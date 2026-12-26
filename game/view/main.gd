@@ -422,6 +422,7 @@ func _ready() -> void:
 	alerts.buzzed.connect(func():
 		_sounds.play("buzz")
 		hud.shake_phone())
+	alerts.quietened.connect(func(): _alerts_are_old = true)
 	map.closed.connect(func():
 		folks.keys.give_back(map)
 		hands.let_go()
@@ -2010,6 +2011,8 @@ func _on_changed(change: Dictionary) -> void:
 		_heard_chip(change)
 	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "points", "seen", "crew_days"] or change.do == "mine" and change.field == "heard":
 		tray.deeds_changed()
+		_alerts_are_old = true
+	if change.do in ["seeds_low", "morning"]:
 		_alerts_are_old = true
 	# Only what the selection card reads: what can take away what's picked out, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "person" and change.get("name") == Session.me:

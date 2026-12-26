@@ -131,6 +131,8 @@ func cancel(name: String, id: int) -> String:
 	if SeedOrders.is_theirs(order):
 		land.today.no_seed_orders = true
 	land.change({"do": "order", "id": id, "order": null})
+	if order.from == "seeds":
+		land.staff.seed_orders.called_off()
 	land.change({"do": "called_off", "by": name, "from": order.from, "paid": order.paid})
 	return ""
 
