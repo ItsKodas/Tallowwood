@@ -40,8 +40,8 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 
 - **When she first comes:** from the fourth day, once there's food on sale that one of you made or grew. An old save past that gets her
   soon after it's opened. She never comes to a stop that sells no food.
-- **She takes the place of the next customer who'd have bought something,** whatever they were driving, so she doesn't change what the
-  stop earns. She buys what they'd have bought, a meal included. She doesn't use up one of the places for people who come back, and
+- **She takes the place of the next customer who'd have bought food,** whatever they were driving, once there's room for a semi. So she
+  doesn't change what the stop earns. She buys what they'd have bought, a meal included. She doesn't use up one of the places for people who come back, and
   never drifts off.
 - **A step happens when someone talks to her.** She has a small mark over her head and stays longer than most. You can talk to her
   standing by Duchess, so a stop with no seats works too. If nobody gets to her, nothing's lost: she's back one to three days later
@@ -49,7 +49,8 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 - **After a step she's away until the next real day,** so she never turns up in between having forgotten what she just told you.
 - **One of you talks, and anyone near hears it,** as with travellers now.
 - **She buys something first,** so there's something to talk about. Visits 2 and 4 need it to be something one of you made or grew. If
-  it hasn't been twice running, she takes what your staff made and names them, so the story can't stall.
+  it hasn't been twice running, she takes what your staff made and names them, so the story can't stall. Nobody's name goes on what staff
+  grow, so for that she says it came out of your garden.
 - **If what she had is two people's work,** she names one, picked the way drivers pick now.
 - **The last visit waits** for half of whoever's been on lately to be on together, or a real week. Solo it doesn't wait. Until then she
   still calls in, and says Wilf's still thinking.
@@ -65,7 +66,7 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 | {me} | Whoever's talking to her |
 | {place} | What you've called the stop, or "this place" |
 | {maker} | Whoever made or grew what she had. When that's the one talking, she says the "yours" line instead |
-| {someone} | Whoever served her, or else built the nearest seat. She leaves that line out if there's nobody, or it's {maker} |
+| {someone} | Whoever served her, or else built the nearest seat. She leaves that line out if there's nobody, or it's {maker} again |
 | {teller} | Whoever she told a step to |
 
 ## The six visits
@@ -116,7 +117,13 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 > **You** *(happy)*: That was me.
 > **N** *(cheeky)*: Was it? Then I came an hour out of my way for you, {me}. Don't let it go to your head.
 >
-> **N** *(plain)*: And {someone} looked after me. That goes in too. *(or "And you looked after me, {me}.")*
+> *If staff grew it*
+> **You** *(happy)*: Straight out of the garden.
+> **N** *(cheeky)*: The garden. Right. Tell the garden I came an hour out of my way.
+>
+> *If someone else served her*: **N** *(plain)*: And {someone} looked after me. That goes in too.
+> *Or if you did*: **N** *(plain)*: And you looked after me, {me}. That goes in too.
+> *Or if one of you built a seat here*: **N** *(plain)*: And there's a seat here {someone} built. That goes in too.
 
 ### 3. Third gear
 
@@ -169,6 +176,10 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 > *If it's yours*
 > **You** *(surprised)*: That's mine. You're taking Wilf mine?
 > **N** *(happy)*: I am. If that doesn't do it, nothing will.
+>
+> *If staff grew it*
+> **You** *(happy)*: Is that out of our garden?
+> **N** *(happy)*: It is. If that doesn't do it, nothing will.
 
 What she takes is remembered: what it was, whose, and whether it was Plain, Good or Ripper. She never takes wheat or flour. If she had
 more than one of something, it's "some of these for Wilf".
@@ -183,7 +194,7 @@ more than one of something, it's "some of these for Wilf".
 > *Good*: **N** *(happy)*: Ten minutes, that door was shut. Wilf never stops for ten minutes.
 > *Plain*: **N** *(happy)*: Then it opened, and Wilf said, "That's honest, that is." From Wilf, that's a speech.
 > *Hot chips, before any of those*: **N** *(laugh)*: Stone cold by then, too. Wilf ate every one.
-> *Something you'd cook first, such as a pumpkin, instead of those*: **N** *(laugh)*: Next morning Wilf was in early, to tell me how it got cooked.
+> *Something you'd cook first, such as a pumpkin, instead of those*: **N** *(laugh)*: Wilf took it home. Came in early next morning to tell me how to cook it.
 >
 > **N** *(surprised)*: And then Wilf asked for the book.
 > **N** *(happy)*: Read the front half standing up. Laughed at some. Went quiet at others.
@@ -194,6 +205,9 @@ more than one of something, it's "some of these for Wilf".
 > *If it's yours*
 > **N** *(happy)*: Then it was, "Whose is this?" I gave Wilf your name, {me}. And Wilf wrote it down.
 >
+> *If staff grew it*
+> **N** *(happy)*: Then it was, "Whose is this?" I said it came out of your garden. And Wilf wrote that down.
+>
 > **N** *(thinking)*: First thing Wilf's put in that book in nine years.
 >
 > → **You** *(happy)*: So you're keeping the old road?
@@ -202,7 +216,7 @@ more than one of something, it's "some of these for Wilf".
 > → **You** *(thinking)*: What about the new truck?
 > **N** *(plain)*: Still sitting there with its warm seat. I haven't looked at it. Much.
 >
-> *With friends*: **N** *(happy)*: I'll know next time. Get the others here, would you? I hate telling a thing twice.
+> *With friends*: **N** *(happy)*: I'll know soon. Get the others here, would you? I hate telling a thing twice.
 > *Solo*: **N** *(happy)*: I'll know next time. Keep a seat for me.
 
 ### 6. In pen
@@ -241,7 +255,8 @@ covers the screen of someone down the mine:
 
 **Who's on the page:** everyone who's played in the last 14 real days, on or not. Anyone who joins later, or comes back after a long
 while, is added before they're shown it. Each gets one line, for what they do most here, with two or three to pick from for each so two
-cooks don't get the same. "One of this lot" is for someone new, and changes once there's something to say. It never says who she likes
+cooks don't get the same. The line in Wilf's writing is for whoever made what Wilf had, who's always on the page, and says what it was. If
+staff made or grew it, no line's in Wilf's writing. "One of this lot" is for someone new, and changes once there's something to say. It never says who she likes
 best. After this you can ask to see the page whenever she's in.
 
 ## If you missed one
@@ -254,7 +269,7 @@ says enough by itself.
 | 1 | Did {teller} tell you about the book? I write down every good feed on the run. You lot are on trial. |
 | 2 | Did {teller} tell you? This place is in my book of good feeds. In pencil, mind. |
 | 3 | Did {teller} tell you about the gearbox? That noise is Duchess, my truck. Wilf's offered me a new one. Wilf's the boss, and taught me to drive. |
-| 4 | Did {teller} tell you? The new truck never leaves the motorway. So I'm taking Wilf, my boss, a feed from here. |
+| 4 | Did {teller} tell you? Wilf, my boss, wants me in a new truck that never leaves the motorway. So last time I took Wilf a feed from here. |
 | 5 | Did {teller} tell you? Wilf, my boss, had some of your lot's food, then wrote in my book. First time in nine years. |
 | 6 | Did {teller} show you the page? Here. This place is in my book, in pen. |
 
@@ -276,14 +291,14 @@ none comes twice in a row.
 - Don't mind me. I'm only here to be fussy.
 - I've eaten at every servo on the motorway. That's why I'm here.
 - The radio's stuck on one station. I know a lot about tractors now.
-- Duchess says g'day. She'd come in, but she's shy.
+- Duchess says g'day. She'd come in, but she's shy. *(after the first visit)*
 
 **Waiting for the last visit**
 
 - Wilf's still thinking. The plant's worried.
 - No news. Wilf went for a walk. Wilf doesn't walk.
 - Came the whole way in fourth. Don't tell Wilf.
-- Ask me when there's more of you about. *(not solo)*
+- There's news coming. I'd rather only tell it once. *(not solo)*
 
 **Afterwards**
 
@@ -297,7 +312,8 @@ none comes twice in a row.
 The last of those is where her big night can start, once big nights are built: "I've got a few mates coming through. Reckon you'd feed us?"
 
 **In The Tallowwood Times,** the morning after the sixth: **TRUCKIE'S BOOK GETS A PAGE.** "A truckie's notebook of good feeds has a new
-page in it, for {place}, and it's in pen. The council has asked if it can be in the book too. It can't."
+page in it, for {place}, and it's in pen. The council has asked if it can be in the book too. It can't." A stop with no name is "the stop on
+the highway" there, as the paper has it now.
 
 ## What it keeps clear of
 
@@ -317,8 +333,8 @@ page in it, for {place}, and it's in pen. The council has asked if it can be in 
 
 ## What a reviewer found
 
-A fresh reviewer read the first draft with the approved design and the code beside it. They thought the story was good and nobody could be
-left behind by it, once these were fixed:
+A fresh reviewer read the first draft with the approved design and the code beside it. They thought the story was good and
+the voice fitted, and asked for these to be fixed. They've since checked the fixes:
 
 - She could have turned up several times in one evening having forgotten what she'd just said. Now she's away until the next real day.
 - At a stop with no seats, nobody could have talked to her.
@@ -326,6 +342,7 @@ left behind by it, once these were fixed:
 - The page said "Haven't met properly" about anyone who doesn't play much. Miners had no line at all.
 - Catch-up lines never said who Wilf is.
 - "Did you hear that?" about a truck that's already parked. It now answers the third visit.
+- The story would have stopped at a place where staff do all the cooking or growing.
 - Lines that were wrong for a pumpkin, for chips, for a sandwich or for something staff made.
 
 **Still thin:** servers and builders get one mention before the last page, and miners none. On your own, the page has one name on it.
@@ -336,7 +353,7 @@ Nearest thing elsewhere is *Ratatouille*'s critic, won over by one plate. The re
 - Another session is changing how people choose what to say, so start once that's in main.
 - Today you can only talk to someone who's sitting. She has to be able to chat standing by her truck.
 - Today only drivers of cars and utes come for a meal. She has to be able to order one.
-- She needs room for a semi. If there's none, she drives by, and tries again the next day.
+- She only takes a customer's place once there's room for a semi. Until there is, she isn't on the road.
 - New to draw: the mark over her head, and the page, with two sorts of handwriting in pixel text. New to hear: a grinding gear as she pulls
   in, from the third visit until the last.
 - Whoever made what Wilf had, and whoever she told each step to, are kept by their id, so they need moving when a player's id changes.
