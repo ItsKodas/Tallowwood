@@ -99,13 +99,13 @@ static func players_of(shopper: Dictionary) -> Dictionary:
 	var out := {}
 	for one: Dictionary in shopper.get("had", []):
 		if not Whose.is_staff(one.by):
-			out.get_or_add(one.by, {})["made" if one.how in ["made", "grew"] else "served"] = true
+			out.get_or_add(one.by, {})["made" if one.how in Thanks.WORK else "served"] = true
 	if shopper.get("sat_by", "") != "":
 		out.get_or_add(shopper.sat_by, {}).built = true
 	return out
 
 
-# How good the best thing they had was. Staff's dishes are plain, and whatever else has nothing to say so is as if it were good.
+# How good the best thing they had was, whatever went into it. Staff's dishes are plain, and whatever else has nothing to say so is as if it were good.
 static func _best_of(shopper: Dictionary) -> int:
 	var best := 0
 	for one: Dictionary in shopper.get("had", []):
@@ -189,11 +189,11 @@ static func _get_to_know(face: Dictionary, who: Dictionary, got: Array) -> void:
 			face.had[item] = many
 
 
-# Whose of what they had this time, for the players who made or grew it. _get_to_know has counted the visit already.
+# Whose of what they had this time, for the players who made or grew it. Of a dish somebody only grew or baked for, it's the crop or the bread. _get_to_know has counted the visit already.
 static func _note_ate(face: Dictionary, shopper: Dictionary) -> void:
 	var by_player := {}
 	for one: Dictionary in shopper.get("had", []):
-		if one.how in ["made", "grew"] and not Whose.is_staff(one.by):
+		if one.how in Thanks.WORK and not Whose.is_staff(one.by):
 			by_player.get_or_add(one.by, {})[one.item] = true
 	for player: String in by_player:
 		var known: Dictionary = face.knows[player]

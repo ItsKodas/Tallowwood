@@ -94,12 +94,21 @@ func _put_in(name: String, fryer: Dictionary, held: String, slot: int, all: bool
 	var got := 0
 	if not Ages.is_food(food) and carry.bar[slot] != null and carry.bar[slot].item == food:
 		got += Bag.take_from(carry.bar, slot, wanted)
-	got += Carry.take(carry, food, wanted - got)
+	var took := []
+	got += Carry.take(carry, food, wanted - got, took)
 	home.set_carried(name, carry)
 	var in_by: Array = basket.get("in_by", [])
 	if not name in in_by:
 		in_by.append(name)
 	basket.merge({"food": food, "count": basket.get("count", 0) + got, "in_by": in_by}, true)
+	# Whose potatoes they are, once each.
+	var grew: Array = basket.get("grew", [])
+	for record: Dictionary in took:
+		var one := Trades.part_of(record, "grew")
+		if not one.is_empty() and not one in grew:
+			grew.append(one)
+	if not grew.is_empty():
+		basket.grew = grew
 	return {"basket": basket, "many": got}
 
 
@@ -129,6 +138,10 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 	home.costs.turned({food: count}, dish, count, true)
 	# It's whoever lowered it's, whoever lifts it.
 	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well, name != record.down_by)
+	# They were counted as named when they were cut.
+	var grew := home.ingredients.pick(basket.get("grew", []).filter(func(one): return not Trades.part_of({"grew": one}, "grew").is_empty()) if basket.get("grew") is Array else [], whose.get("by", ""))
+	if not grew.is_empty():
+		whose.grew = grew
 	var left := count
 	for box in Frying.hotboxes_for(state, fryer):
 		var slots: Array = state.builds[box].get("slots", []).duplicate(true)

@@ -149,7 +149,7 @@ func _finish(name: String, job: Dictionary) -> void:
 	home.staff.worth.made(name, job.dish, recipe.gives)
 	var left: int = recipe.gives
 	var whose := Trades.mark(home.state, name, Trades.of_item(job.dish), job.get("care", -1.0)) if Trades.of_item(job.dish) != "" else Whose.mark(home.state, name)
-	var like := Ages.stamp(job.dish, "fridge").merged(whose)
+	var like := Ages.stamp(job.dish, "fridge").merged(whose).merged(home.ingredients.marks(took, whose.get("by", ""), recipe.gives))
 	if is_home_batch(took):
 		like[Ages.HOME] = true
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):

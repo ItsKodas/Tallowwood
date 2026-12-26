@@ -34,6 +34,15 @@ const LINES := {
 	"ripper_grew": ["{by} grew this? That's a ripper.", "Haven't seen any this good in years. Tell {by} from me."],
 	"ripper_grew_self": ["You grew this, {by}? That's a ripper.", "Haven't seen any this good in years, {by}."],
 	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],
+	# In a dish they didn't make: {crops} is what of theirs, such as "tomatoes".
+	"grew_in": ["Are those {by}'s {crops} in here? Beauty.", "You can taste {by}'s {crops} in this."],
+	"grew_in_self": ["Are those your {crops} in here, {by}? Beauty.", "You can taste your {crops} in this, {by}."],
+	"ripper_grew_in": ["Ripper {crops} in this. Tell {by} from me."],
+	"ripper_grew_in_self": ["Ripper {crops} in this, {by}."],
+	"baked_in": ["Is that {by}'s bread? Beauty.", "Good bread, this. Tell {by} from me."],
+	"baked_in_self": ["Is that your bread, {by}? Beauty.", "Good bread, this, {by}."],
+	"ripper_baked_in": ["Ripper bread, this. Tell {by} from me."],
+	"ripper_baked_in_self": ["Ripper bread, this, {by}."],
 	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}."],
 	"took": ["{by} took my order. Tell {by} thanks.", "Say thanks to {by} for taking my order."],
 	"seat": ["Good spot for a feed. Tell {by} thanks.", "Good seat, this. Cheers to {by}."],
@@ -51,6 +60,8 @@ const LINES := {
 	"knows": ["Good to see you, {by}.", "Me again, {by}.", "How's things, {by}?"],
 	"again": ["{by}'s again? Beauty.", "I was hoping for some of {by}'s.", "Can't go wrong with {by}'s."],
 	"again_self": ["Yours again, {by}? Beauty.", "I was hoping for some of yours, {by}."],
+	"again_in": ["{by}'s {crops} again? Beauty.", "I was hoping for some of {by}'s {crops}."],
+	"again_in_self": ["Your {crops} again, {by}? Beauty.", "I was hoping for some of your {crops}, {by}."],
 	"back": ["Back again. I'm {me}, by the way.", "Me again. Name's {me}.", "Couldn't stay away. I'm {me}.", "Reckoned I'd stop in again. {me}'s the name.",
 		"Good to be back. {me}, by the way."],
 	"back_known": ["Back again. Couldn't stay away.", "Reckoned I'd stop in again.", "Me again. Good to be back."],
@@ -128,6 +139,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	FamiliarFaces.changed(to, from, player)
 	Trades.changed(to, from, player)
 	Perks.changed(to, from, player)
+	Ingredients.changed(to, from, player)
 
 
 # A broken save's are mended.
@@ -151,6 +163,9 @@ static func drop_bad(state: Dictionary) -> void:
 static func lines_for(one: Dictionary, is_to_them: bool, is_signed := false) -> Array:
 	var kinds: Array = [one.how + "_self" if is_to_them and LINES.has(one.how + "_self") else one.how]
 	match one.how:
+		"grew_in", "baked_in":
+			if Trades.grade_of(one) == Trades.RIPPER:
+				kinds.append("ripper_" + one.how + ("_self" if is_to_them else ""))
 		"made":
 			if Trades.grade_of(one) == Trades.RIPPER:
 				kinds.append("ripper_self" if is_to_them else "ripper")

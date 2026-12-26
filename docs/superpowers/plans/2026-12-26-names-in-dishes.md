@@ -37,11 +37,11 @@
 
 **Produces:** `Trades.PARTS := {"baked": BAKER, "grew": GROWER}`; `Trades.part_of(food: Dictionary, part: String) -> Dictionary`, the mark, or `{}` when there's none or it's junk.
 
-- [ ] `Bag.STAMP` and `Plates.KEEPS` get `baked` and `grew`.
-- [ ] `Bag.with_lots`: only lots with the same maker, grade and marks are the same lot. With too many, the first to go together are two of one maker's within `JOINS`, chosen by what's lost: nothing, then a grower, then a baker, then a grade, and after that by nearest in age.
-- [ ] `Bag._together` and `Ages.older`: a mark stays only when both have the same one.
-- [ ] `Plates.fill_old` drops a mark that's junk.
-- [ ] Check: 36 lots of 5, six cooks by six growers, into one fridge and served one at a time. Every plate still has its Cook and grade. Count how many still have their grower.
+- [x] `Bag.STAMP` and `Plates.KEEPS` get `baked` and `grew`.
+- [x] `Bag.with_lots`: only lots with the same maker, grade and marks are the same lot. With too many, the first to go together are two of one maker's within `JOINS`, chosen nearest in age as now, and of any as near as each other by what's lost: a grower, then a baker, then a grade.
+- [x] `Bag._together` and `Ages.older`: a mark stays only when both are the same player's, as good as the worse.
+- [x] `Plates.fill_old` drops a mark that's junk.
+- [x] Check: 36 lots of 5, six cooks by six growers, into one fridge and served one at a time. Every plate still has its Cook and grade. Count how many still have their grower.
 
 ### Task 2: Who's in it
 
@@ -49,41 +49,67 @@
 
 **Produces:** `Ingredients.marks(took: Dictionary, maker: String, plates: int) -> Dictionary`, `{baked, grew}` or fewer, from `Pockets.take`'s records and the maker's id. It counts `plates` towards whoever's named, on the host only, for today. `Ingredients.fried(grew: Array, maker: String) -> Dictionary`, the same from marks already on what went in the basket, counting nothing as they were counted when cut.
 
-- [ ] `Kitchen._finish` adds them for every lot, staff's and cut chips too.
-- [ ] Of a grower's crops in a lot, `what` is the first in the recipe's order, and `grade` their best of it.
-- [ ] `Fryers._put_in` keeps each different `grew` it takes in `basket.grew`, and `_lift` puts one on the batch.
-- [ ] Check: each recipe, by a player and by staff; six lettuces against thirty tiles; the maker's own; chips all the way to a sale.
+- [x] `Kitchen._finish` adds them for every lot, staff's and cut chips too.
+- [x] Of a grower's crops in a lot, `what` is the first in the recipe's order, and `grade` their best of it.
+- [x] `Fryers._put_in` keeps each different `grew` it takes in `basket.grew`, and `_lift` puts one on the batch.
+- [x] Check: each recipe, by a player and by staff; six lettuces against thirty tiles; the maker's own; chips all the way to a sale.
 
 ### Task 3: Wheat
 
 **Files:** `game/sim/ingredients.gd`, `game/sim/farming.gd`, `game/sim/farmhands.gd`, `game/sim/homestead.gd`, `game/rules/garden.gd`, `game/rules/whose.gd`
 
-**Produces:** `state.sheaves`, `{player's id: {grade: how many}}`, changed by `{"do": "sheaves", "player", "has"}`; `Ingredients.picked(soil: Dictionary, many: int, is_by_staff := false)`; `Ingredients.sheaves_sold(item: String, took: Array, maker: String) -> Dictionary`, who the wheat was, as `{by, grade}`, or `{}`.
+**Produces:** `state.sheaves`, `{player's id: {grade: how many}}`, changed by `{"do": "sheaves", "player", "has"}`; `Ingredients.picked(soil: Dictionary, many: int, is_by_staff := false)`; `Ingredients.sheaves_sold(item: String, took: Array) -> Dictionary`, called once for each sale by `Thanks.sold` before anything else,, who the wheat was, as `{by, grade}`, or `{}`.
 
-- [ ] Every way of picking calls `picked`. The grade is what a crop as well looked after would get. At most 200 are kept for each player, as some of it goes into sandwiches or the bin and is never counted off.
-- [ ] Whoever's had the fewest sheaves used today is next, best grade first, and the maker only when nobody else has any.
-- [ ] `Whose.changed` moves a player's count to their new id. Opening a save drops whatever's junk.
-- [ ] Check: loaves, pastries, flour and raw wheat; two growers taking turns; a baker who grew their own.
+- [x] Every way of picking calls `picked`. The grade is what a crop as well looked after would get. At most 200 are kept for each player, as some of it goes into sandwiches or the bin and is never counted off.
+- [x] Whoever's had the fewest sheaves used today is next, best grade first, and the maker only when nobody else has any.
+- [x] `Whose.changed` moves a player's count to their new id. Opening a save drops whatever's junk.
+- [x] Check: loaves, pastries, flour and raw wheat; two growers taking turns; a baker who grew their own.
 
 ### Task 4: Lessons, thanks and who comes back
 
 **Files:** `game/sim/learning.gd`, `game/sim/thanks.gd`, `game/sim/regulars.gd`, `game/rules/whose.gd`, `game/view/panels/phone/trades_app.gd`
 
-- [ ] `Learning.sold` goes through Cook, Baker, Grower. A player who's had their turn from this sale is passed over, unless that trade's at level 10. A customer still teaches each trade once.
-- [ ] `Thanks.sold` puts `{by, how: "grew_in" or "baked_in", item: what, grade}` in `shopper.had`. They count towards what an absent friend's told they missed, and not towards whose food goes out first.
-- [ ] Lines, `{crops}` being "tomatoes": "Are those {by}'s {crops} in here? Beauty.", "You can taste {by}'s {crops} in this.", with ones for a Ripper, for bread, and said to the grower.
-- [ ] `Regulars`: they get to know the grower and the baker, by the crop or bread and not the dish, so the Trades app lists them under the right trade. `_best_of` leaves them out.
-- [ ] "Jo off today?" is never said when Jo's crop is in it.
-- [ ] The Trades app says meals with your crops in count, and that what you made yourself counts for the job nearest the plate.
-- [ ] Check: every line with every crop; every row of the one-lesson rule; a face who had Jo's lettuce in Sam's salad.
+- [x] `Learning.sold` goes through Cook, Baker, Grower. A player who's had their turn from this sale is passed over, unless that trade's at level 10. A customer still teaches each trade once.
+- [x] `Thanks.sold` puts `{by, how: "grew_in" or "baked_in", item: what, grade}` in `shopper.had`. They count towards what an absent friend's told they missed, and not towards whose food goes out first.
+- [x] Lines, `{crops}` being "tomatoes": "Are those {by}'s {crops} in here? Beauty.", "You can taste {by}'s {crops} in this.", with ones for a Ripper, for bread, and said to the grower.
+- [x] `Regulars`: they get to know the grower and the baker, by the crop or bread and not the dish, so the Trades app lists them under the right trade. `_best_of` leaves them out.
+- [x] "Jo off today?" is never said when Jo's crop is in it, or of somebody who's never done that job for them.
+- [x] The Trades app says meals with your crops in count, and that what you made yourself counts for the job nearest the plate.
+- [x] Check: every line with every crop; every row of the one-lesson rule; a face who had Jo's lettuce in Sam's salad.
 
 ### Task 5: Measure, review, documents, merge
 
-- [ ] Run `zz_grows` with crops' names in the dishes: truck stop and diner, four players, before and after. If a Grower's days to level 5 fall well under a Cook's, raise `EACH[GROWER]`.
-- [ ] Rerun the touched test files, an old save, and two windows with somebody joining midway.
+- [x] Run `zz_grows` with crops' names in the dishes: truck stop and diner, four players, before and after. If a Grower's days to level 5 fall well under a Cook's, raise `EACH[GROWER]`.
+- [x] Rerun the touched test files, an old save, and two windows with somebody joining midway.
 - [ ] Fresh reviewers, fixes, a check of the fixes.
 - [ ] `docs/README.md`, `docs/game-plan.md` Parts 2 and 3, `docs/trades.md`, `docs/code-map.md`, the design's status line. Merge into local main.
 
 ## Left out, to tell the owner
 
 - What goes in a pastry (Jo's pumpkins in Sam's pies) teaches nobody but through its wheat: raw pastry can't carry a name.
+
+## As built
+
+- **Being in a meal or a loaf counts double for the Grower.** Far more people buy crops off the shelf than sit down to a meal, so without that
+  somebody who only grows for the kitchen would take about 200 days to get to level 5.
+- **After the stop's first 15 Grower lessons in a day, each counts half.** Without that, a group with a big garden and a kitchen got to level 5 in
+  about 23 days, against 40 for a Cook.
+
+What people learn each day, with everything Good, each of us cooking and growing, and nobody's meal having their own crops in it:
+
+| Stop | Players | Crops a day | Cook | Grower | Days to level 5, Cook | Grower |
+|---|---|---|---|---|---|---|
+| Diner | 1 | 28 | 27 | 42 | 37 | 60 |
+| Diner | 1 | 63 | 25 | 73 | 40 | 34 |
+| Diner | 4 | 63 | 16 | 61 | 61 | 41 |
+| Diner, no crops on the shelf | 4 | 0 | 17 | 33 | 58 | 75 |
+| Truck stop | 4 | 140 | 29 | 87 | 35 | 29 |
+| Truck stop, no crops on the shelf | 4 | 0 | 29 | 47 | 34 | 53 |
+
+- **Names in a full fridge:** six cooks by six growers, 36 lots with three plates sold for each lot made. All 180 plates kept their Cook, and 133 to 155 kept their grower.
+
+**The plan's review** found that wheat could go uncounted, that "Jo off today?" would be said about the wrong job, and that crops would have lost freshness for nothing.
+All three are fixed above. Two of its points are left as the approved design has them:
+
+- **Friends still share.** If Jo and Sam each cook with the other's lettuce, they both learn as Cooks and as Growers from each other's customers. Somebody alone only learns as the Cook.
+- **A meal staff make can win its grower a regular,** as the design counts those meals for the grower.

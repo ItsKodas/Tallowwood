@@ -7,6 +7,11 @@ extends RefCounted
 
 # What a customer teaches, by how good it was, to go with Trades.to_reach. With nothing to say how good, it's as if it were GOOD.
 const TEACHES := {Trades.PLAIN: 2.0, Trades.GOOD: 3.0, Trades.RIPPER: 4.0}
+# Far more people buy crops off the shelf than sit down to a meal. So what's in something made counts for this many times as much to the
+# Grower, or whoever only grows for the kitchen would take months. And past the stop's first MANY of them in a day each counts for half, or
+# a big garden would have everyone at the top long before the Cook.
+const GREW_IN := 2.0
+const MANY := 15
 # Learning from someone this many levels ahead, or more, counts for this much.
 const AHEAD := 2
 const FROM_AHEAD := 2.0
@@ -49,23 +54,50 @@ func tip_for(who: int, item: String, took: Array) -> int:
 	return tip
 
 
-# They've paid for these (Thanks.sold). Each trade learns from a customer once, the first time they have something a player made in it.
-func sold(who: int, item: String, took: Array) -> void:
+# They've paid for these (Thanks.sold). Each trade learns from a customer once, the first time they have something a player did in it. And
+# one thing sold teaches a player in one trade: whichever was nearest the plate, so the Cook's, the Baker's and then the Grower's. That's
+# even if this customer's taught that trade already. Whoever's at the top of one learns in the next. wheat is whose was in it
+# (Ingredients.sheaves_sold).
+func sold(who: int, item: String, took: Array, wheat := {}) -> void:
 	var home := _home()
-	var trade := Trades.of_item(item)
 	var shopper := home.traffic.shopper(who)
-	if trade == "" or shopper.is_empty() or shopper.get("taught", {}).has(trade):
+	if shopper.is_empty():
 		return
-	for record: Dictionary in took:
-		var by := Whose.now(home.state, record.get("by", ""))
-		if by == "" or Whose.is_staff(by):
+	# [[trade, by, grade, how many times as much]], nearest the plate first.
+	var done := []
+	if Trades.of_item(item) != "":
+		done = took.map(func(record): return [Trades.of_item(item), record.get("by", ""), Trades.grade_of(record), 1.0])
+	for part: String in Trades.PARTS:
+		for record: Dictionary in took:
+			var one := Trades.part_of(record, part)
+			if not one.is_empty():
+				done.append([Trades.PARTS[part], one.by, one.grade, GREW_IN if part == "grew" else 1.0])
+	if not wheat.is_empty():
+		done.append([Trades.GROWER, wheat.by, wheat.grade, GREW_IN if Baking.is_home(item) else 1.0])
+	# More of the hungry come with more of us here, so each teaches less. As many shoppers do however many we are.
+	var is_hungry: bool = Dishes.is_dish(item) or shopper.get("lunch", false)
+	var each: float = 1.0 / home.more_hands() if is_hungry else 1.0
+	var had := {}
+	# All of them before anyone's taught, as this could be what gets somebody to the top.
+	var lessons := []
+	for one: Array in done:
+		var trade: String = one[0]
+		var by := Whose.now(home.state, one[1])
+		if by == "" or Whose.is_staff(by) or had.get(by, trade) != trade:
 			continue
-		shopper.get_or_add("taught", {})[trade] = true
-		var grade := Trades.grade_of(record)
-		# More of the hungry come with more of us here, so each teaches less. As many shoppers do however many we are.
-		var is_hungry: bool = Dishes.is_dish(item) or shopper.get("lunch", false)
-		_teach(by, trade, TEACHES[grade if grade > 0 else Trades.GOOD] / (home.more_hands() if is_hungry else 1.0))
-		return
+		if Trades.level(home.state, by, trade) < Trades.MOST:
+			had[by] = trade
+		if not shopper.get_or_add("taught", {}).has(trade):
+			shopper.taught[trade] = true
+			lessons.append([by, trade, TEACHES[one[2] if TEACHES.has(one[2]) else Trades.GOOD] * each * one[3] * _counts(trade)])
+	for lesson: Array in lessons:
+		_teach(lesson[0], lesson[1], lesson[2])
+
+
+# How much of a lesson one more customer today is.
+func _counts(trade: String) -> float:
+	var today: int = _home().today.get("learnt", {}).get(trade, {}).values().reduce(func(sum, row): return sum + row.size(), 0)
+	return 0.5 if trade == Trades.GROWER and today >= MANY else 1.0
 
 
 # today.learnt is {trade: {player's id: what each of their customers today taught, in order}}.
