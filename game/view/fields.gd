@@ -59,6 +59,10 @@ const PLACES := {
 	"pineapples": [Vector2(-0.24, 0.0), Vector2(0.24, 0.0)],
 	"potatoes": [Vector2(-0.26, -0.2), Vector2(0.26, -0.2), Vector2(0.0, 0.27)],
 	"wheat": [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)],
+	"beetroot": [Vector2(-0.27, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.27, 0.25)],
+	"sweet_corn": [Vector2(-0.25, -0.24), Vector2(0.25, -0.24), Vector2(0.0, 0.26)],
+	"sweet_potatoes": [Vector2(-0.24, -0.2), Vector2(0.24, 0.2)],
+	"watermelons": [Vector2.ZERO],
 }
 
 var _soil := {}

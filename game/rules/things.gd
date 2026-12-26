@@ -199,21 +199,34 @@ const _ITEMS := {
 	"iron_pickaxe_mould": {"name": "Iron pickaxe mould", "many": "iron pickaxe moulds", "stack": 1, "tags": ["Gear"]},
 	"rough_iron_pickaxe": {"name": "Rough iron pickaxe", "many": "rough iron pickaxes", "stack": 1, "tags": ["Gear"]},
 	"iron_pickaxe": {"name": "Iron pickaxe", "many": "iron pickaxes"},
+	"beetroot_seeds": {"name": "Beetroot seeds", "tags": ["Farming"]},
+	"corn_seeds": {"name": "Sweet corn seeds", "tags": ["Farming"]},
+	"sweet_potato_slips": {"name": "Sweet potato slips", "tags": ["Farming"]},
+	"watermelon_seeds": {"name": "Watermelon seeds", "tags": ["Farming"]},
+	"beetroot": {"name": "Beetroot", "one": "beetroot", "on_sign": "Beetroot", "price": 5, "tags": ["Produce", "Food"]},
+	"sweet_corn": {"name": "Sweet corn", "one": "cob of corn", "many": "cobs of corn", "on_sign": "Sweet corn", "price": 4, "tags": ["Produce", "Food"]},
+	"sweet_potatoes": {"name": "Sweet potatoes", "one": "sweet potato", "on_sign": "Sweet potatoes", "price": 4, "tags": ["Produce", "Food"]},
+	"watermelons": {"name": "Watermelons", "on_sign": "Watermelons", "price": 18, "bulk": 3, "tags": ["Produce", "Food"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
 static var ITEMS: Dictionary = _ITEMS.merged(Pastries.items())
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
-const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
+const _FIRST_PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
+# These came with the seasons, so they go on the end of the lists below.
+const _LATER_PRODUCE := ["beetroot", "sweet_corn", "sweet_potatoes", "watermelons"]
+const _LATER_SEEDS := ["beetroot_seeds", "corn_seeds", "sweet_potato_slips", "watermelon_seeds"]
+const PRODUCE := _FIRST_PRODUCE + _LATER_PRODUCE
 # Grain and what's made from it, which keep without a fridge. Drivers want these as they do produce.
 const PANTRY := ["wheat", "flour", "loaves"]
 # What can go on the sign, and be sold anywhere. New ones go on the end, as a good's place in here is how it's sent: baked
-# pastries come last.
-const _GOODS := GATHERED + PRODUCE + PANTRY
-static var GOODS: Array = _GOODS + ThunderEggs.items() + Pastries.baked_ids()
+# pastries came last until the seasons did.
+const _GOODS := GATHERED + _FIRST_PRODUCE + PANTRY
+static var GOODS: Array = _GOODS + ThunderEggs.items() + Pastries.baked_ids() + _LATER_PRODUCE
 # The same as sets, for the checks that run per vehicle or per frame.
 static var IS_GOOD: Dictionary = _set_of(GOODS)
-const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
+const _FIRST_SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
+const SEEDS := _FIRST_SEEDS + _LATER_SEEDS
 # Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
 	"valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani",
@@ -224,8 +237,8 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"find_tin_truck", "find_typewriter", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle",
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
-static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
+static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + _FIRST_SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids() + _LATER_PRODUCE + _LATER_SEEDS
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -246,6 +259,10 @@ const CROPS := {
 	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1, "in": Seasons.ALL},
 	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
 	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]},
+	"beetroot": {"seed": "beetroot_seeds", "days": 4, "gives": 2, "in": [Seasons.WINTER, Seasons.SPRING]},
+	"sweet_corn": {"seed": "corn_seeds", "days": 5, "gives": 3, "in": [Seasons.SPRING, Seasons.SUMMER]},
+	"sweet_potatoes": {"seed": "sweet_potato_slips", "days": 6, "gives": 4, "in": [Seasons.AUTUMN, Seasons.SUMMER]},
+	"watermelons": {"seed": "watermelon_seeds", "days": 7, "gives": 1, "in": [Seasons.SUMMER]},
 }
 
 # What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says. None of them is worth

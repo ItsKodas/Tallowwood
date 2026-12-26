@@ -61,7 +61,7 @@ const SORE := {"swag": Day.SORE_AFTER_SWAG, "ground": Day.SORE_AFTER_GROUND, "ou
 const JOINS_WITH := 75.0
 
 # What can be eaten as it is. Meals are every dish, and everything that's been baked with a filling. Nothing raw that shouldn't be is here.
-const SNACKS := ["strawberries", "tomatoes", "radishes", "lettuces", "pineapples", "loaves"]
+const SNACKS := ["strawberries", "tomatoes", "radishes", "lettuces", "pineapples", "loaves", "watermelons"]
 
 const FIRST_TIME := "You're knackered. Have a sit-down or something to eat."
 const OFF := "Nobody gets tired here."

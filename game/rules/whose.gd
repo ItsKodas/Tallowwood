@@ -73,7 +73,7 @@ const LINES := {
 	"usual": ["The usual, thanks.", "Just the usual, thanks.", "Same as always, thanks."],
 }
 # What's in something, when it isn't said as many: "Jo's lettuce", but "Jo's tomatoes".
-const PART_WORDS := {"lettuces": "lettuce", "pumpkins": "pumpkin", "pineapples": "pineapple", "wheat": "wheat", "loaves": "bread"}
+const PART_WORDS := {"lettuces": "lettuce", "pumpkins": "pumpkin", "pineapples": "pineapple", "wheat": "wheat", "loaves": "bread", "beetroot": "beetroot", "sweet_corn": "corn", "watermelons": "watermelon"}
 # The seats there's something to say about.
 const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 

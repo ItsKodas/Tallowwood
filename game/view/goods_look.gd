@@ -5,7 +5,8 @@ extends RefCounted
 
 const FULL := Things.STACK
 # What's grown.
-const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a"), "wheat": Color("d9b45a")}
+const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a"), "wheat": Color("d9b45a"),
+	"beetroot": Color("8a2550"), "sweet_corn": Color("f2cc4a"), "sweet_potatoes": Color("c8653a"), "watermelons": Color("4f8a45")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],

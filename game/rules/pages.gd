@@ -27,7 +27,7 @@ const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
 	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "righto": "Lovely. They'll be on the truck.", "icon": "tomatoes",
-		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2, "wheat_seeds": 1},
+		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2, "wheat_seeds": 1, "beetroot_seeds": 1, "corn_seeds": 2, "sweet_potato_slips": 3, "watermelon_seeds": 3},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
 	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "righto": "Righto. I'll pick you out some nice ones.", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},
@@ -45,7 +45,7 @@ const BUSINESSES := {
 		"sells": {"day_pack": 40, "hiking_pack": 100},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
 	"veg": {"name": "Kerr's Fruit & Veg", "short": "Kerr's", "about": "Fresh every morning. Well, most mornings.", "phone": "5550 0151", "righto": "No worries. Fresh as we can get it.", "icon": "lettuces",
-		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4, "potatoes": 6},
+		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4, "potatoes": 6, "beetroot": 10, "sweet_corn": 8, "sweet_potatoes": 8, "watermelons": 36},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
 	"butcher": {"name": "Hollis Butchery & Deli", "short": "Hollis's", "about": "Good meat, cut to order. Ask about the snags.", "phone": "5550 0157", "righto": "Righto. Wrapped and on the truck.", "icon": "wings",
 		"sells": {"wings": 26, "butter": 3},
