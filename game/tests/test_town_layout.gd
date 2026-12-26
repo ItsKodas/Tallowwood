@@ -100,7 +100,6 @@ func test_the_street(t):
 	for verandah: Rect2i in street.verandahs:
 		t.ok(verandah.position.y == 16 and verandah.size.y == 2, "verandah %s" % verandah)
 	t.eq(Town.displays("lornas").size(), 8)
-	t.eq(Town.SHOPS.berts.hellos.size(), 3)
 
 
 # The cab waits in the middle of the main street, in front of Bert's, with everyone landing on the footpath beside it.
@@ -143,7 +142,7 @@ func test_five_shops_and_two_closed_fronts(t):
 	t.eq(Town.shop_for(""), "", "")
 	t.eq([Town.SHOPS.rays.keeper, Town.SHOPS.cols.keeper, Town.SHOPS.dots.keeper], ["Ray", "Col", "Dot"])
 	for shop in Town.SHOPS:
-		t.eq(Town.SHOPS[shop].hellos.size(), 3, shop)
+		t.ok(TownTalk.HELLOS[shop][""].size() >= 3, shop)
 	t.eq(Town.street().neon, Rect2i(40, 8, 8, 8))
 	t.eq(Town.NEON_ON, "rays")
 	t.eq([Town.DOORS.rays, Town.DOORS.cols, Town.DOORS.dots], [45, 9, 54])

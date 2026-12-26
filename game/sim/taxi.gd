@@ -651,4 +651,7 @@ func _news(what: String, key: String, tells := []) -> void:
 		news.to = goes_to(cab)
 	if not tells.is_empty():
 		news.tells = tells
+	# He's only got time for one or the other.
+	elif what == "left" and not news.riders.is_empty():
+		news.wal = _home().voices.from_wal(news.get("to", ""), news.riders.size())
 	_home().change(news)

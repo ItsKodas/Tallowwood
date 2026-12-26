@@ -41,7 +41,7 @@ func test_someone_asks_for_work(t):
 	sign_up()
 	var app := applicant()
 	t.ok(not app.is_empty(), "someone's waiting by the sign")
-	t.ok(land._changes.any(func(one): return one.do == "says" and one.words == Staff.ASKS), "and asks")
+	t.ok(land._changes.any(func(one): return one.do == "says" and one.words in StaffLines.ASKS), "and asks")
 	land._spots[SAM] = land.traffic.shopper(app.id).at
 	t.eq(land.request(SAM, "chat", {"id": app.id}), "", "talk to them")
 	var lines: Array = land._changes.filter(func(one): return one.do == "chat").back().lines

@@ -42,7 +42,6 @@ const OUTSIDE := "%s outside"
 const MAKE_TAG := "Make: %s"
 const OUT_OF_THAT := "Out of that"
 const WRONG_DISH := "Wrong dish."
-const NO_WORRIES := "No worries, another time"
 const SEAT_WORDS := {"picnic_table": "Table", "bench": "Bench", "log_bench": "Log bench", "stump": "Stump"}
 const SEAT := "Seat"
 const NEAR_WORDS := {"campfire": "fire", "lantern": "lantern", "string_lights": "lights", "planter": "planter",

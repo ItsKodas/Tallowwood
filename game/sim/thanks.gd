@@ -11,8 +11,6 @@ extends RefCounted
 const GAP := 40.0
 const AGAIN := 150.0
 const LONG := 300.0
-# A line isn't said again until this many others have been, when there's another to say.
-const LINES_APART := 6
 # What somebody can have done to have a hand in what a customer had, which isn't handing it over.
 const WORK := ["made", "grew", "baked_in", "grew_in"]
 
@@ -28,8 +26,6 @@ var _did := {}
 var _named := {}
 var _last := -INF
 var _last_staff := -INF
-# The last lines said, the newest last.
-var _lines := []
 
 
 func _init(land: Homestead) -> void:
@@ -222,15 +218,9 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 	return pick(Whose.LINES.back).replace("{me}", Names.first_of(RestTalk.name_of(state, shopper.id)))
 
 
-# One of these lines, and not one of the last few said. When they all have been, the one from longest ago.
+# One of these lines, and not one that's been said lately.
 func pick(lines: Array) -> String:
-	var fresh := lines.filter(func(line): return not line in _lines)
-	var out: String = fresh[_luck.randi() % fresh.size()] if not fresh.is_empty() else _lines[_lines.find_custom(func(line): return line in lines)]
-	_lines.erase(out)
-	_lines.append(out)
-	if _lines.size() > LINES_APART:
-		_lines.pop_front()
-	return out
+	return _home().voices.one_of(lines)
 
 
 # Whether this one may be named now, and if so that's their turn taken: ask only when it's about to be said. Not too soon after

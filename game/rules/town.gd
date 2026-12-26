@@ -36,16 +36,11 @@ const FIRST_ID := 1000000
 # The phone business behind Ray's, Col's and Dot's is TownStock.BUSINESSES, and their name and short are the phone's. painted
 # is what's on the verandah's sign, when it isn't the name in capitals.
 const SHOPS := {
-	"lornas": {"name": "Lorna's Signs & Neon", "short": "Lorna's", "rect": Rect2i(18, 8, 8, 8), "keeper": "Lorna",
-		"hellos": ["Have a look around, love.", "Mind the cords, they're live.", "Everything's lit up for you to see."]},
-	"berts": {"name": "Bert's Old Wares", "short": "Bert's", "rect": Rect2i(28, 7, 10, 9), "keeper": "Bert",
-		"hellos": ["G'day. Everything's got a story.", "Have a squiz. No rush.", "Some of this lot's older than me."]},
-	"rays": {"name": "Ray's Radio & Repairs", "short": "Ray's", "rect": Rect2i(40, 8, 8, 8), "keeper": "Ray", "painted": "RAY'S RADIO",
-		"hellos": ["G'day. Every set in here's been off and on again.", "They all come tuned and ready to go.", "Mind the valves. They get hot."]},
-	"cols": {"name": "Col's Camping & Disposals", "short": "Col's", "rect": Rect2i(4, 8, 12, 8), "keeper": "Col",
-		"hellos": ["Good on ya for coming in.", "Tested every one of these on a long walk to nowhere.", "Packs, swags and billies. Take your time."]},
-	"dots": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "rect": Rect2i(50, 8, 10, 8), "keeper": "Dot",
-		"hellos": ["Hello, love. If it grows, I've got it.", "If something won't grow, come and tell me about it.", "Lovely to see a face. Have a look round."]},
+	"lornas": {"name": "Lorna's Signs & Neon", "short": "Lorna's", "rect": Rect2i(18, 8, 8, 8), "keeper": "Lorna"},
+	"berts": {"name": "Bert's Old Wares", "short": "Bert's", "rect": Rect2i(28, 7, 10, 9), "keeper": "Bert"},
+	"rays": {"name": "Ray's Radio & Repairs", "short": "Ray's", "rect": Rect2i(40, 8, 8, 8), "keeper": "Ray", "painted": "RAY'S RADIO"},
+	"cols": {"name": "Col's Camping & Disposals", "short": "Col's", "rect": Rect2i(4, 8, 12, 8), "keeper": "Col"},
+	"dots": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "rect": Rect2i(50, 8, 10, 8), "keeper": "Dot"},
 }
 # Where each shop's door is, along its front.
 const DOORS := {"lornas": 21, "berts": 32, "rays": 45, "cols": 9, "dots": 54}

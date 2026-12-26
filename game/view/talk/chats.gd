@@ -17,23 +17,15 @@ const CAST := {
 
 # Who comes in the ambulance. Unlike the rest of these, they're really here.
 const CREW := ["Shell", "Davo"]
-# What they say, one or the other of them. {paid} is what it cost.
-const CALL_OUTS := [
-	[{"who": "Shell", "mood": "surprised", "says": "There you are. You had a bit of a lie down in front of a car."}, {"who": "Shell", "mood": "cheeky", "says": "Be careful next time, hey? Look both ways. {paid}"}],
-	[{"who": "Davo", "mood": "unsure", "says": "Easy, {me}. How many fingers? Good. They're all thumbs, but good."}, {"who": "Davo", "mood": "plain", "says": "Be careful next time. The road's for cars. {paid}"}],
-	[{"who": "Shell", "mood": "plain", "says": "Nothing broken. You've got a good thick head on you."}, {"who": "Shell", "mood": "happy", "says": "Be careful next time, so you get to keep it. {paid}"}],
-	[{"who": "Davo", "mood": "surprised", "says": "Mate. The car came off worse than you did. It's got a dent shaped like your bum."}, {"who": "Davo", "mood": "laugh", "says": "Be careful next time, all right? {paid}"}],
-	[{"who": "Shell", "mood": "unsure", "says": "Shh, take it slow. You're all right, {me}."}, {"who": "Shell", "mood": "plain", "says": "They come along here quicker than you'd think. Be careful next time. {paid}"}],
-	[{"who": "Davo", "mood": "thinking", "says": "Lucky there's a nice bit of grass here. Very soft. I've been lying on it."}, {"who": "Davo", "mood": "cheeky", "says": "Be careful next time, and let the car go first. {paid}"}],
-]
 const PAID := "It's $%d for the call-out."
 const FREE := "No charge for this one."
 const ON_US := "Second time today, so this one's on us."
 
 
-static func call_out(which: int, paid: int, is_again := false) -> Array:
+# which is the one of CallOuts.LINES the host picked.
+static func call_out(which: int, paid: int, is_again: bool) -> Array:
 	var bill := PAID % paid if paid > 0 else ON_US if is_again else FREE
-	return CALL_OUTS[which % CALL_OUTS.size()].map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
+	return CallOuts.LINES[which].lines.map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
 
 
 # One for each on the wheel. I start it, looking like that.
@@ -43,8 +35,8 @@ const BY_MOOD := {
 		{"who": "Kev", "mood": "surprised", "says": "Strewth. Last time I came through here it was all tree."},
 		{"who": "Kev", "mood": "happy", "says": "Name's Kev. I do Gympie and back, most nights. What are you selling?"},
 		{"who": ME, "choices": [
-			{"mood": "happy", "says": "Firewood. Cut this morning.", "then": [
-				{"who": "Kev", "mood": "cheeky", "says": "This morning! So it'll burn by about Christmas."},
+			{"mood": "happy", "says": "Firewood. Only just cut it.", "then": [
+				{"who": "Kev", "mood": "cheeky", "says": "Only just! So it'll burn by about Christmas."},
 				{"who": "Kev", "mood": "laugh", "says": "I'm having a lend. Chuck us a bundle."},
 			]},
 			{"mood": "cheeky", "says": "The view. First look's free.", "then": [
@@ -65,10 +57,10 @@ const BY_MOOD := {
 		{"who": ME, "mood": "cheeky", "says": "That's a very clean ute for someone who works outside."},
 		{"who": "Dougie", "mood": "surprised", "says": "Clean? There's mud on that! Round the back. Near the bottom."},
 		{"who": ME, "mood": "thinking", "says": "Looks like chocolate milk to me."},
-		{"who": "Dougie", "mood": "unsure", "says": "It's been a long day, all right? Iced choc's a food group."},
+		{"who": "Dougie", "mood": "unsure", "says": "It's been a long week, all right? Iced choc's a food group."},
 	],
 	"surprised": [
-		{"who": ME, "mood": "surprised", "says": "You drove from where? Tonight?"},
+		{"who": ME, "mood": "surprised", "says": "You drove from where? In one go?"},
 		{"who": "Priya", "mood": "tired", "says": "Bundaberg. I swapped a shift. Then I swapped it back. Then I stopped understanding it."},
 		{"who": ME, "choices": [
 			{"mood": "unsure", "says": "Do you want to sit down for a bit?", "then": [

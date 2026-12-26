@@ -74,12 +74,16 @@ var _gone := {}
 # Each memory I've heard a keeper say, [shop, by, item, day], so it's said to me once. This PC's own, for the session: never
 # saved or sent.
 var _heard := []
+# And each hello, as {its Said.key_of: when}.
+var _hellos := {}
+var _luck := RandomNumberGenerator.new()
 # What's drawn on each display: {id: {item, node, tag_at}}. node is null on one that's sold.
 var _wares := {}
 
 
 func _init() -> void:
 	visible = false
+	_luck.randomize()
 
 
 # Into town: everyone in place, and the keepers ready to say hello again. Each comes into view once their shape's made, one
@@ -203,7 +207,7 @@ func step(seconds: float, me: Vector2, now: float, may_make := true) -> Array:
 			continue
 		if me.distance_to(_places[id].at) <= HELLO_WITHIN and Town.shop_at(me) == shop:
 			_greeted[shop] = true
-			out.append([id, hello_for(Session.state, shop, Session.me, randi(), _heard)])
+			out.append([id, hello_for(Session.state, shop, Session.me, _luck, _heard, _hellos)])
 	return out
 
 
@@ -279,8 +283,8 @@ func _pose(person: Person, at: Vector2, facing: float, seconds: float, me: Vecto
 
 
 # A keeper's hello to me, a player's name: what they remember, if I've not heard it yet (and now I have), or else one of their
-# hellos, by pick.
-static func hello_for(in_state: Dictionary, shop: String, me: String, pick: int, heard: Array) -> String:
+# hellos that's true now. said is which they've said to me and when, as Said has it.
+static func hello_for(in_state: Dictionary, shop: String, me: String, luck: RandomNumberGenerator, heard: Array, said := {}) -> String:
 	var words := TownWords.remembers(in_state, shop, me)
 	if words != "":
 		var one: Dictionary = in_state.town.remembers[shop]
@@ -288,8 +292,9 @@ static func hello_for(in_state: Dictionary, shop: String, me: String, pick: int,
 		if not memory in heard:
 			heard.append(memory)
 			return words
-	var hellos: Array = Town.SHOPS[shop].hellos
-	return hellos[pick % hellos.size()]
+	var line: String = Said.choose(said, Said.now(in_state), TownTalk.HELLOS[shop], [TrueNow.facts(in_state, Town.keeper_spot(shop), [], Town.IN_TOWN)], luck)
+	said[Said.key_of(line)] = Said.now(in_state)
+	return line
 
 
 # What's on a display to buy, or "" for none: one of Bert's that's sold, or a find someone's found.
@@ -363,4 +368,7 @@ func tags_in(shop: String) -> Array:
 
 # Where to write over one of them, or null for anyone else.
 func above(id: String) -> Variant:
+	for who: int in _drawn:
+		if id == Voices.FOLK % who:
+			return _townsfolk[who].above_head()
 	return _people[id].above_head() if _people.has(id) else null

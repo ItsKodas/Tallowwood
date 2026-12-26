@@ -297,7 +297,7 @@ func test_keepers_say_hello(t):
 	await frames(3)
 	var says: Dictionary = main._overlay._sayings
 	t.eq(says.keys(), [TownFolk.LORNA], "Lorna says hello")
-	t.ok(Town.SHOPS.lornas.hellos.has(says[TownFolk.LORNA].words), "")
+	t.ok(TownTalk.HELLOS.lornas.values().any(func(lines): return says[TownFolk.LORNA].words in lines), "")
 	t.ok(main.above_speaker(TownFolk.LORNA).distance_to(Vector3(lorna.x, 1.5, lorna.y)) < 0.5, "over her head")
 	says.clear()
 	main.folks.spot = Vector2(21.5, 17.5)
@@ -311,7 +311,7 @@ func test_keepers_say_hello(t):
 	await frames(3)
 	t.eq(says.keys(), [TownFolk.DOT], "Dot says hello")
 	if says.has(TownFolk.DOT):
-		t.ok(Town.SHOPS.dots.hellos.has(says[TownFolk.DOT].words), "%s" % says[TownFolk.DOT].words)
+		t.ok(TownTalk.HELLOS.dots.values().any(func(lines): return says[TownFolk.DOT].words in lines), "%s" % says[TownFolk.DOT].words)
 	t.ok(main.above_speaker(TownFolk.DOT).distance_to(Vector3(dot.x, 1.4, dot.y)) < 0.5, "over her head")
 	says.clear()
 	main.folks.spot = Vector2(54.5, 17.5)
@@ -339,7 +339,7 @@ func test_keepers_say_hello(t):
 	await frames(3)
 	t.eq(says.keys(), [TownFolk.RAY], "Ray says hello again")
 	if says.has(TownFolk.RAY):
-		t.ok(Town.SHOPS.rays.hellos.has(says[TownFolk.RAY].words), "%s" % says[TownFolk.RAY].words)
+		t.ok(TownTalk.HELLOS.rays.values().any(func(lines): return says[TownFolk.RAY].words in lines), "%s" % says[TownFolk.RAY].words)
 	close_main()
 
 
@@ -410,7 +410,7 @@ func test_stop_changes_draw_nothing_in_town(t):
 		{"do": "soil", "cell": cell},
 		{"do": "garden", "soil": {cell: {}}, "tanks": {}},
 		{"do": "no_parking"},
-		{"do": "in_space"},
+		{"do": "in_space", "space": 0, "car": {}},
 		{"do": "string", "id": id},
 		{"do": "piece", "at": edge},
 		{"do": "plans", "what": "", "by": JO, "list": []},
