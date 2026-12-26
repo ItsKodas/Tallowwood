@@ -46,10 +46,6 @@ trodden_from={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
-blades_spared={
-"type": "float",
-"value": 0.0
-}
 land_clock={
 "type": "float",
 "value": 0.0
