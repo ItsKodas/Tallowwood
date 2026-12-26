@@ -73,16 +73,18 @@ static func draw(dishes: Array, hour: float, luck: RandomNumberGenerator, season
 	return picked
 
 
-# The exact chance that a draw holds a dish on the menu, over every ordered draw. For tests and tuning, not for play.
+# The exact chance that a draw holds a dish on the menu. For tests and tuning, not for play.
 static func catches(menu: Array, dishes: Array, hour: float, season := "") -> float:
-	var misses := _misses(menu, dishes.duplicate(), hour, mini(how_many(dishes.size()), dishes.size()), season)
-	return 1.0 - misses
+	return 1.0 - _misses(menu, dishes, hour, mini(how_many(dishes.size()), dishes.size()), season, {})
 
 
-# The chance that the next `picks` draws from `left` are all dishes off the menu.
-static func _misses(menu: Array, left: Array, hour: float, picks: int, season := "") -> float:
+# The chance that the next `picks` draws from `left` are all dishes off the menu. known is what's been worked out already, as the order the
+# others went in makes no difference to it.
+static func _misses(menu: Array, left: Array, hour: float, picks: int, season: String, known: Dictionary) -> float:
 	if picks == 0:
 		return 1.0
+	if known.has(left):
+		return known[left]
 	var total := 0.0
 	for dish in left:
 		total += weight(dish, hour, season)
@@ -92,5 +94,6 @@ static func _misses(menu: Array, left: Array, hour: float, picks: int, season :=
 			continue
 		var rest := left.duplicate()
 		rest.remove_at(i)
-		chance += weight(left[i], hour, season) / total * _misses(menu, rest, hour, picks - 1, season)
+		chance += weight(left[i], hour, season) / total * _misses(menu, rest, hour, picks - 1, season, known)
+	known[left] = chance
 	return chance
