@@ -71,7 +71,7 @@ static func seeds_a_day(state: Dictionary, tiles: Dictionary) -> Dictionary:
 	var needed := Planting.needed(state) if tiles.has("") else {}
 	for crop: String in Things.CROPS:
 		var kind: Dictionary = Things.CROPS[crop]
-		if not Unlocks.is_item_open(state, kind.seed):
+		if not Unlocks.is_item_open(state, kind.seed) or not Seasons.can_plant_now(state, crop):
 			continue
 		var rate := float(tiles.get(crop, 0)) / _days_in(crop)
 		if rate > 0.0:
@@ -153,6 +153,15 @@ func _have() -> Dictionary:
 	return out
 
 
+# How many more days these can go in, from tomorrow, when they'd come. Up to a week.
+func _days_left(seed: String) -> int:
+	var state := _home().state
+	var out := 0
+	while out < int(A_WEEK) and Seasons.can_plant_now(state, Garden.crop_of(seed), int(state.day) + 1 + out):
+		out += 1
+	return out
+
+
 # A week's worth of each on top of what there is, or as near to it as half the money and one pallet stretch to. {} for none.
 func _affords(rates: Dictionary, have: Dictionary) -> Dictionary:
 	var state := _home().state
@@ -160,7 +169,7 @@ func _affords(rates: Dictionary, have: Dictionary) -> Dictionary:
 	for i in range(TRIES, 0, -1):
 		var goods := {}
 		for seed: String in rates:
-			var many: int = ceili(rates[seed] * A_WEEK * i / TRIES) - have.get(seed, 0)
+			var many: int = ceili(rates[seed] * minf(A_WEEK, _days_left(seed)) * i / TRIES) - have.get(seed, 0)
 			if many > 0:
 				goods[seed] = many
 		if Pages.price("seeds", goods) <= most and Pages.stacks(goods) <= Pages.STACKS:

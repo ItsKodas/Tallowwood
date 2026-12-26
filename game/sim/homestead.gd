@@ -72,8 +72,8 @@ const NONSENSE := "That didn't work."
 const NOT_STARTED := "The day hasn't started yet."
 const NOT_NAMED := "The place needs a name first."
 # What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
-# order_water is from the morning card, for beds that are about to die.
-const BEFORE_THE_DAY := ["order_water", "start_day", "get_up", "heading", "said", "chat_over"]
+# order_water and field are from the morning card: beds that are about to die, and what fills a field till its season.
+const BEFORE_THE_DAY := ["order_water", "field", "start_day", "get_up", "heading", "said", "chat_over"]
 const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -124,7 +124,7 @@ const HANDS_FULL := "You can't do that right now."
 const GET_UP_FIRST := "Get up first."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
-const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying", "field", "field_grows", "field_cells"]
+const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying", "field", "field_grows", "field_stand_in", "field_cells"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -939,7 +939,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				zones[change.id] = change.zone.duplicate(true)
 			to.next_zone = maxi(to.get("next_zone", 1), change.id + 1)
 			Zones.changed()
-		"field", "field_name", "field_grows", "field_cells", "seed_orders":
+		"field", "field_name", "field_grows", "field_stand_in", "field_cells", "seed_orders":
 			Paddocks.apply(to, change)
 		# Naming a zone keeps it, as painting it does.
 		"zone_name":

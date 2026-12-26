@@ -197,7 +197,7 @@ func morning(ended: float, been_here: Array) -> void:
 	# Bare soil wears, a tile here and a tile there. One that's gone back to grass is null.
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
-		if not Garden.is_planted(soil) and wears(number, day, cell):
+		if not Garden.is_planted(soil) and wears(number, day, cell) and not _waits(cell):
 			soils[cell] = Garden.wear(soil)
 
 	var tanks := {tank: level} if level != Water.level(state) else {}
@@ -249,6 +249,12 @@ func pour_in(many: int) -> void:
 		land.set_build(id, {"water": ran.level})
 	else:
 		land.change({"do": "garden", "soil": soils, "tanks": {id: ran.level}})
+
+
+# Whether it's in a field that's waiting for its crop's season.
+func _waits(cell: Vector2i) -> bool:
+	var crop := Paddocks.crop_for(_home().state, cell)
+	return crop != "" and not Seasons.can_plant_now(_home().state, crop)
 
 
 # Whether bare soil here wears on the night after this day.

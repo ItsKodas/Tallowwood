@@ -71,6 +71,35 @@ static func can_plant(crop: String, day: int) -> bool:
 	return of(day) in Things.CROPS[crop].in
 
 
+# The same, with land from before there were seasons taking anything till they begin.
+static func can_plant_now(state: Dictionary, crop: String, day := -1) -> bool:
+	var on: int = day if day > 0 else int(state.get("day", 1))
+	return on < began(state) or can_plant(crop, on)
+
+
+# "Spring and Summer", or "every season", for when a crop goes in.
+static func when(crop: String) -> String:
+	var seasons: Array = Things.CROPS[crop].in
+	if seasons.size() == ALL.size():
+		return "every season"
+	var names := seasons.map(func(season: String) -> String: return NAMES[season])
+	return names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+
+
+# "Sweet corn grows in Spring and Summer." For seeds that can't go in now.
+static func not_now(crop: String) -> String:
+	var name: String = Things.ITEMS[crop].name
+	return "%s %s in %s." % [name, "grow" if name.ends_with("s") else "grows", when(crop)]
+
+
+# The next season any of these can go in, after this day's.
+static func next_for(crops: Array, day: int) -> String:
+	var season := after(of(day))
+	while season != of(day) and not crops.any(func(crop: String) -> bool: return season in Things.CROPS[crop].in):
+		season = after(season)
+	return season
+
+
 # Every crop that can go in that season, in Things.CROPS' order.
 static func crops_in(season: String) -> Array:
 	return Things.CROPS.keys().filter(func(crop: String) -> bool: return season in Things.CROPS[crop].in)

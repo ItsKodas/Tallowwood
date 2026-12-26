@@ -67,6 +67,8 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
+# How many crops there were before the seasons. See _crop_wants.
+const USUAL_CROPS := 7
 # About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
 # is one we have for sale, any of them.
 const WANTS_PANTRY := 0.33
@@ -1329,9 +1331,11 @@ func _skip_known() -> void:
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
-	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-		for i in WANTS:
-			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var gathered: Array = Things.GATHERED.duplicate()
+	for i in WANTS:
+		wanted.insert(_luck.randi() % (wanted.size() + 1), gathered.pop_at(_luck.randi() % gathered.size()))
+	for crop: String in _crop_wants(WANTS):
+		wanted.insert(_luck.randi() % (wanted.size() + 1), crop)
 	var pantry := _pantry_want()
 	if pantry != "":
 		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
@@ -1339,6 +1343,26 @@ func _pick_wants() -> Array:
 	if egg != "":
 		wanted.insert(_luck.randi() % (wanted.size() + 1), egg)
 	return wanted
+
+
+# This many different crops someone would like: what's in season, and whatever's for sale. With more than USUAL_CROPS to choose from they lean
+# towards what's for sale, just enough that each of those is wanted as often as when there were that many in all.
+func _crop_wants(many: int) -> Array:
+	var state := _home().state
+	var on_sale := Homestead.on_offer(state, carried_goods())
+	var crops: Array = Things.PRODUCE.filter(func(crop: String) -> bool: return on_sale.has(crop) or Seasons.can_plant_now(state, crop))
+	var sold := crops.filter(func(crop: String) -> bool: return on_sale.has(crop)).size()
+	var lean := maxf(1.0, float(crops.size() - sold) / maxi(USUAL_CROPS - sold, 1))
+	var out := []
+	while out.size() < many and not crops.is_empty():
+		var odds := crops.map(func(crop: String) -> float: return lean if on_sale.has(crop) else 1.0)
+		var roll: float = _luck.randf() * odds.reduce(func(sum, one): return sum + one, 0.0)
+		var i := 0
+		while i < crops.size() - 1 and roll >= odds[i]:
+			roll -= odds[i]
+			i += 1
+		out.append(crops.pop_at(i))
+	return out
 
 
 # Something from the pantry, about one time in three, or "".
@@ -3687,9 +3711,7 @@ func _get_up(shopper: Dictionary) -> void:
 		_donate(seat.at)
 	# Someone a menu board stopped has had what they stayed for.
 	if shopper.rests and not shopper.get("tempted", false) and _luck.randf() < SHOPS_AFTER:
-		var wanted := []
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
-			wanted.append(goods.pick_random())
+		var wanted := [Things.GATHERED.pick_random()] + _crop_wants(1)
 		var pantry := _pantry_want()
 		if pantry != "":
 			wanted.append(pantry)

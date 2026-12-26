@@ -2084,7 +2084,7 @@ func _on_changed(change: Dictionary) -> void:
 				_houses.change()
 			"rest_open", "called", "sign_letters", "promotes", "promo_lit":
 				_signs_are_old = true
-			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_cells":
+			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_stand_in", "field_cells":
 				var line := zone_line(change, Session.me)
 				if line != "":
 					around.news.say(line, 4.0)

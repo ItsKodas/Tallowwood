@@ -105,6 +105,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	# Nothing's planted where a move's landing, as it would hold the move up.
 	if does == "plant" and Shifts.is_held_cell(Shifts.holds(land.state), cell):
 		return Shifting.MOVE_HERE
+	if does == "plant" and not Seasons.can_plant_now(land.state, Garden.crop_of(item)):
+		return Seasons.not_now(Garden.crop_of(item))
 	# Hands are as quick as whoever's clicking.
 	if does in DIGS and land.is_too_soon(name):
 		return ""
@@ -200,6 +202,8 @@ func row(name: String, slot: int, cells: Array) -> String:
 	var what := Garden.crop_of(item)
 	if does == "plant" and what == "":
 		return Homestead.NONSENSE
+	if does == "plant" and not Seasons.can_plant_now(state, what):
+		return Seasons.not_now(what)
 	if does == "till" and land.is_too_soon(name):
 		return ""
 	var spot := land.spot_of(name)

@@ -46,7 +46,7 @@ static func _only_counts(used: Variant) -> Dictionary:
 
 
 # {crop: how many a day are wanted}, for each that's wanted at all: the average of the last few days, and never less than what
-# the open tills ask for (least). They're not whole numbers. Only crops whose seeds we can get.
+# the open tills ask for (least). They're not whole numbers. Only crops whose seeds we can get, and that can go in now.
 static func needed(state: Dictionary) -> Dictionary:
 	var out := {}
 	var days: Array = state.get("used_up", [])
@@ -57,7 +57,7 @@ static func needed(state: Dictionary) -> Dictionary:
 	for crop: String in at_least:
 		out[crop] = maxf(out.get(crop, 0.0), at_least[crop])
 	for crop: String in out.keys():
-		if not Unlocks.is_item_open(state, Things.CROPS[crop].seed):
+		if not Unlocks.is_item_open(state, Things.CROPS[crop].seed) or not Seasons.can_plant_now(state, crop):
 			out.erase(crop)
 	return out
 

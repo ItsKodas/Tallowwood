@@ -80,7 +80,7 @@ func test_takes(t):
 
 func test_prices_and_crop(t):
 	t.eq([Dishes.price("hot_chips"), Dishes.price("chicken_wings"), Things.ITEMS.potatoes.price], [6, 8, 3], "")
-	t.eq(Things.CROPS.potatoes, {"seed": "seed_potatoes", "days": 5, "gives": 4}, "")
+	t.eq(Things.CROPS.potatoes, {"seed": "seed_potatoes", "days": 5, "gives": 4, "in": [Seasons.AUTUMN, Seasons.WINTER, Seasons.SPRING]}, "")
 
 
 func test_lives_and_best_places(t):

@@ -390,6 +390,7 @@ func _make(wanted: String) -> Control:
 			var person: Dictionary = Session.state.people[Session.me]
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
+			card.filled.connect(func(id: int, crop: String): Session.ask("field", {"do": "stand_in", "id": id, "crop": crop}))
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":

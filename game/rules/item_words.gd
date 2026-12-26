@@ -183,6 +183,7 @@ static func _pack(item: String) -> Array:
 static func grows(seeds: String) -> String:
 	var what := Garden.crop_of(seeds)
 	var crop: Dictionary = Things.CROPS[what]
+	var season := "" if crop.in.size() == Seasons.ALL.size() else "Plant in %s. " % Seasons.when(what)
 	if crop.has("again"):
-		return "Ready in %d days. Pick %d every %d days, %d times." % [crop.days, crop.gives, crop.again, crop.times]
-	return "Ready in %d days. Gives %s." % [crop.days, Things.some(what, crop.gives)]
+		return season + "Ready in %d days. Pick %d every %d days, %d times." % [crop.days, crop.gives, crop.again, crop.times]
+	return season + "Ready in %d days. Gives %s." % [crop.days, Things.some(what, crop.gives)]
