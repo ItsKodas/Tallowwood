@@ -148,8 +148,22 @@ func _look_for_guide(state: Dictionary, was: Dictionary) -> void:
 
 func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 	match mark.does:
+		"take_tools":
+			if Tutorial.has_tools(state, Session.me):
+				return
+			if _main.panel == null and not _main.build_mode.is_on:
+				_mark_nearest(state, func(_id, build): return Shack.has_tools(build))
+			elif _main.panel is StoragePanel and _main.panel.take_everything_button != null:
+				_press_on(_main.panel.take_everything_button)
 		"hit":
 			_mark_wild(state, mark.wild, mark.get("with", Things.AXE))
+		"seat":
+			# The one that's down needs moving, not another beside it.
+			var seats := Tutorial.seats(state)
+			if seats.is_empty():
+				_mark_build(state, "stump", was)
+			elif _main.panel == null:
+				_point_at(seats[-1])
 		"build":
 			_mark_build(state, mark.what, was)
 		"mend":
@@ -234,7 +248,8 @@ func _mark_lost(state: Dictionary, items: Array, was: Dictionary) -> bool:
 	if _mark_nearest(state, func(_id, build): return items.any(func(item): return Bag.count(build.get("slots", []), item) > 0)) != 0:
 		return true
 	if Things.RECIPES.has(items[0]):
-		_mark_make(state, items[0], was)
+		if Things.made_at(items[0]) == "workbench":
+			_mark_make(state, items[0], was)
 	elif not items.any(func(item): return Tutorial.is_coming(state, item)):
 		_mark_order(state, "seeds", items[0])
 	return true

@@ -129,7 +129,7 @@ func build(which: String, player: String) -> Dictionary:
 static func hand_out(world: Homestead, name: String, which: String) -> void:
 	var at := LIST.keys().find(which)
 	var bag := world.carried(name)
-	var goods := {Things.HOE: 1, Things.WATERING_CAN: 1, "planks": 20}
+	var goods := {"planks": 20}
 	if at >= LIST.keys().find("diner"):
 		goods.merge({"flashlight": 1, "radish_seeds": 10})
 	if which == "metal":
@@ -237,6 +237,10 @@ func _clear() -> void:
 	for cell in Plot.cells(area):
 		if not _land.state.wild.get(cell, "") in Things.TRAMPLED:
 			_land.state.wild.erase(cell)
+	# Whoever hosts one has their tools on them.
+	for id: int in _land.state.builds.keys():
+		if Shack.has_tools(_land.state.builds[id]):
+			_land.state.builds.erase(id)
 
 
 func _ground() -> void:

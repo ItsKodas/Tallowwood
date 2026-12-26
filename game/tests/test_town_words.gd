@@ -220,12 +220,12 @@ func test_find_remarks_never_replace_praise(t):
 		return
 	var said := get_up_often(shopper, 200)
 	var is_praise := func(words: String) -> bool: return "Jo" in words or every(SeatLines.PRAISE.planter).any(func(line): return words.begins_with(line)) \
-		or every(SeatLines.ANY).any(func(line): return words.begins_with(line)) or every(SeatLines.PRAISE.birdbath).any(func(line): return words.begins_with(line))
+		or every(SeatLines.PRAISE.birdbath).any(func(line): return words.begins_with(line))
 	var praise := said.filter(is_praise)
 	t.ok(praise.size() > 20, "praise still comes: %d" % praise.size())
 	var noticed := said.filter(func(words: String) -> bool: return find_lines().any(func(line): return words.ends_with(line)))
 	t.eq(noticed.size(), 1, "noticed once: %s" % [noticed])
-	t.eq(said.filter(func(words): return not is_praise.call(words) and not words in find_lines()), [], "anything else is praise")
+	t.eq(said.filter(func(words): return not is_praise.call(words) and not words in find_lines() and not every(SeatLines.ANY).any(func(line): return words.begins_with(line))), [], "anything else is praise, or small talk")
 	t.eq(land.today.get("praised", {}), {JO: praise.size()}, "each praise is JO's, and the find adds none")
 	t.eq(land.today.finds_noticed, ["find_bowser"], "")
 	# A new day forgets what was noticed, so it can be noticed again, and the card never mentions it.

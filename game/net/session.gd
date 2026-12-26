@@ -291,6 +291,9 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 			Paper.catch_up(world.state)
 		if locks and not Discovered.is_on(world.state):
 			Discovered.for_old(world.state)
+		# A save from when a hoe and a can were made at a workbench gives everyone theirs as they next come.
+		if locks:
+			world.state.kits = true
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path

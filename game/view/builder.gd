@@ -329,6 +329,11 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		"move_plan":
 			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build:
 				add(Jobs.SHIFT, {"move": change.id}, _body.spot)
+		# Something up on a top or a ledge is never planned (Carpentry.want), so it's down already, but still to be finished.
+		"placed":
+			var up: Dictionary = state.builds.get(change.id, {})
+			if in_build and change.get("is_new", false) and change.by == _session.me and Tops.is_up(up) and up.left > 0:
+				add(Jobs.FINISH, Jobs.place_of(up), _body.spot)
 		# What's moved has gone from where it was, and something else may have moved in there.
 		"moved":
 			jobs.drop_moved(state, change)
