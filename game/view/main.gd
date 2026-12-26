@@ -78,7 +78,7 @@ const RIDE_EYE_GLIDES := 10.0
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
 # What changes how the stop looks from above, so the phone's maps take their picture of it again. Soil says so itself as it's
 # drawn, as the rain and a new day change it too. See _keep_stop_picture.
-const IN_PICTURE := ["wild", "soil", "garden", "no_parking", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "stop_lines", "move_plan", "sign_letters"]
+const IN_PICTURE := ["wild", "soil", "garden", "no_parking", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "stop_lines", "move_plan"]
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
 # How long what Wal says on the way stays up: about as long as the ride.
