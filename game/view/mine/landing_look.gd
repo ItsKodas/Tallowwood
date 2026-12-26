@@ -224,6 +224,14 @@ static func _glow_at(at: Vector3) -> Node3D:
 	return out
 
 
+# A bench, with put laying each of its boards: put(middle, size, color).
+static func put_bench(put: Callable, at: Vector3) -> void:
+	put.call(at + Vector3(0.0, 0.36, 0.0), Vector3(1.5, 0.07, 0.36), PLANKS[2])
+	put.call(at + Vector3(0.0, 0.325, 0.18), Vector3(1.5, 0.05, 0.04), EDGE)
+	for x: float in [-0.6, 0.6]:
+		put.call(at + Vector3(x, 0.18, 0.0), Vector3(0.1, 0.3, 0.3), POST)
+
+
 # From its first tile. Its planks go across it, with a beam down each long side, a post for the lamp in one corner, and the bench along the back.
 static func _deck(way: int) -> Mesh:
 	return Blocks.keep("landing deck %d" % way, func() -> Mesh:
@@ -242,11 +250,7 @@ static func _deck(way: int) -> Mesh:
 		for i in 10:
 			for z: float in [0.35, 2.65]:
 				put.call(Vector3(0.2 + i * 0.4, 0.064, z), Vector3(0.06, 0.012, 0.06), EDGE)
-		# The bench.
-		put.call(Vector3(1.9, 0.36, 0.34), Vector3(1.5, 0.07, 0.36), PLANKS[2])
-		put.call(Vector3(1.9, 0.325, 0.52), Vector3(1.5, 0.05, 0.04), EDGE)
-		for x: float in [1.3, 2.5]:
-			put.call(Vector3(x, 0.18, 0.34), Vector3(0.1, 0.3, 0.3), POST)
+		put_bench(put, Vector3(1.9, 0.0, 0.34))
 		# The lamp's post, with an arm it hangs from.
 		var lamp := Vector3(3.7, 0.0, 0.3) if is_long else Vector3(0.3, 0.0, 0.3)
 		blocks.box(lamp + Vector3(0.0 if is_long else -0.14, 0.8, -0.14 if is_long else 0.0), Vector3(0.12, 1.6, 0.12), POST)

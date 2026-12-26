@@ -193,6 +193,10 @@ var people_about := func() -> Array: return []
 var in_build := false
 # Build mode's tool, from BuildMode.
 var build_tool := ""
+# The building whose roof is being chosen, as {cell: true}, so it isn't offered again.
+var roof_for := {}
+# When its card last closed, in Time.get_ticks_msec.
+var roof_shut_at := -Main.SECOND_CLICK_MSEC
 # My character's jobs, for what I put down or pick out in build mode.
 var worker: Builder
 # How far my character can reach from where it stands, on the ground, while Move, Roof or something for a table is picked.
@@ -1021,7 +1025,7 @@ func _adds_jobs() -> bool:
 
 
 # In build mode with nothing picked: a click picks out one thing, and a drag moves what it starts on or, from open ground,
-# picks out a box. Roof opens the roof panel instead.
+# picks out a box. Roof opens the roof card instead.
 func _step_build_tool() -> void:
 	if build_tool == BuildMode.ROOF:
 		clear_selection()
@@ -1649,7 +1653,8 @@ func _existing_job() -> Dictionary:
 
 func _step_roof_tool() -> void:
 	var at: Variant = house_at_pointer()
-	if at == null:
+	# The second of a double click on the card's own button lands on whatever was behind it.
+	if at == null or roof_for.has(at) or Time.get_ticks_msec() - roof_shut_at < Main.SECOND_CLICK_MSEC:
 		return
 	var is_near := Plot.far_from(_folks.spot, Rect2i(at, Vector2i.ONE)) <= Homestead.BUILD_REACH
 	note = "Click for its roof" if is_near else TOO_FAR_IN_BUILD

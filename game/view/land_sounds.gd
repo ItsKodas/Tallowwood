@@ -174,7 +174,7 @@ static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
 				for cell: Vector2i in cells:
 					middle += _middle(cell)
 				return {"at": middle / cells.size(), "seconds": SPLASH_SECONDS + SPLASH_EACH * cells.size()}
-		"poured":
+		"poured", "drank":
 			if state.builds.has(news.id):
 				return {"at": Plot.middle_of(state.builds[news.id]), "seconds": SPLASH_SECONDS}
 		# A whole load of water going in.

@@ -1,36 +1,41 @@
-class_name RoofPanel
+class_name RoofCard
 extends ChunkyPanel
 
-# Choosing a roof for a closed-in building. Whatever's picked shows on the building itself straight away, before it's paid for.
+# Just above the tray, where the Pipes card goes, while a closed-in building's roof is being chosen. Whatever's picked shows on the
+# building itself straight away, before it's paid for. It goes away once the roof's on, or off.
 
 signal closed
 
-const WIDTH := 250.0
+# Wide enough that the words are hardly ever more than two lines.
+const WIDTH := 440.0
 const OPENED_UP := "There's a gap in the walls. Close it to change the roof, or take the roof off."
 const SAME_TURNED := "This shape looks the same both ways"
 const GOES_GREEN := " Copper goes brown, then green."
-const MADE_AT := "Made at a workbench."
+# Where to get copper sheets. Everyone knows where planks and bricks come from by now.
+const MADE_AT := ". Made at a workbench"
 
 # A tile of the building.
 var at: Vector2i
+# The whole building, as {cell: true}, or what's under its roof while a wall's out.
+var cells := {}
 var _houses: Houses
 # Gives how many of something I have, on me and nearby.
 var _has: Callable
 var _look := {"what": "gable", "of": "planks", "turn": 0}
 var _designs := {}
-# Everything that's only there while it can have a roof.
-var _choices := []
 var _covers := {}
 # The floor and design that _is_same_turned was last worked out for.
 var _turned_for := []
 var _is_same_turned := false
-var _about := Chunky.paragraph(" ", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+# Asked the host, and not heard back.
+var _is_asking := false
+var _about := Chunky.paragraph(" ", WIDTH)
 var _cost := Chunky.label("")
-# Where to get copper sheets, for when there aren't enough. Everyone knows where planks and bricks come from by now.
-var _made_at := Chunky.label(MADE_AT, Brush.WORDS - 1, Chunky.FAINT)
-var _turn := ChunkyButton.new([{"words": "Turn it"}, Keys.part("turn")])
-var _put_on := ChunkyButton.new([{"words": "Put it on"}], Callable(), true)
-var _take_off := ChunkyButton.new([{"words": "Take the roof off"}])
+var _turn := ChunkyButton.new([{"words": "Turn it"}, Keys.part("turn")], turn_it)
+var _put_on := ChunkyButton.new([{"words": "Put it on"}], func(): _ask("roof", _look), true)
+var _take_off := ChunkyButton.new([{"words": "Take it off"}], func(): _ask("unroof"))
+# Everything that's only there while it can have a roof.
+var _choices := []
 
 
 func _init(cell: Vector2i, houses: Houses, has: Callable) -> void:
@@ -43,20 +48,16 @@ func _init(cell: Vector2i, houses: Houses, has: Callable) -> void:
 	for what in Roofs.DESIGNS:
 		_designs[what] = ChunkyButton.new([{"words": Roofs.DESIGNS[what].name}], _pick.bind({"what": what, "turn": 0}))
 	for of in Roofs.COVERS:
-		_covers[of] = ChunkyButton.new([{"icon": of}, {"words": Roofs.COVERS[of]}], _pick.bind({"of": of}))
-	var designs := _designs.values()
-	_turn.pressed.connect(turn_it)
-	_put_on.pressed.connect(func(): Session.ask("roof", {"at": at}.merged(_look)))
-	_take_off.pressed.connect(func(): Session.ask("unroof", {"at": at}))
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
-	var rows := [Chunky.row(designs.slice(0, 2)), Chunky.row(designs.slice(2)), Chunky.row(_covers.values())]
-	_choices = rows + [_turn, _cost, _made_at, _put_on]
-	super([Chunky.label("Choose a roof", Chunky.TITLE), rows[0], rows[1], _about, rows[2], _turn, _cost, _made_at, Chunky.row([_put_on, close]), _take_off])
+		_covers[of] = ChunkyButton.new([{"words": Roofs.COVERS[of]}], _pick.bind({"of": of}))
+	var close := ChunkyButton.new([{"key": "Esc"}], func(): closed.emit())
+	close.tooltip_text = "Close"
+	var shapes := Chunky.row(_designs.values() + [_turn])
+	# What it's made of on the left, and what to do about it on the right.
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choices = [_cost, shapes, _put_on] + _covers.values()
+	super([Chunky.stack([_about, _cost], 2), shapes, Chunky.row(_covers.values() + [space, _put_on, _take_off, close])], 10.0, 8)
 	refresh()
-
-
-func _exit_tree() -> void:
-	_houses.preview = {}
 
 
 # For the guide to point at.
@@ -65,7 +66,7 @@ func put_on_button() -> ChunkyButton:
 
 
 func turn_it() -> void:
-	if _turn.disabled:
+	if _turn.disabled or not _turn.is_visible_in_tree():
 		return
 	_pick({"turn": posmod(_look.turn + 1, Roofs.DESIGNS[_look.what].turns)})
 
@@ -75,18 +76,42 @@ func _pick(change: Dictionary) -> void:
 	refresh()
 
 
+# What it asks is tagged with, so an answer for a building I've since clicked away from doesn't close this one.
+func tag() -> String:
+	return "roof:%d:%d" % [at.x, at.y]
+
+
+func _ask(action: String, args := {}) -> void:
+	_is_asking = true
+	refresh()
+	if not Session.ask(action, {"at": at}.merged(args), tag()):
+		_is_asking = false
+		refresh()
+
+
+# The host's answer: "" once it's done. The news says why not, and it stays up to try something else.
+func hear(why: String) -> void:
+	_is_asking = false
+	if why == "":
+		closed.emit()
+	else:
+		refresh()
+
+
 # Someone may have just knocked a wall out.
 func refresh() -> void:
-	var cells := Roofs.building(Session.state, at)
+	var building := Roofs.building(Session.state, at)
 	var has_roof: bool = Session.state.roofs.has(at)
-	if cells.is_empty() and not has_roof:
+	cells = building if not building.is_empty() else Roofs.under(Session.state, at)
+	if cells.is_empty():
 		closed.emit()
 		return
 	# With a wall out, all that can be done is take it off.
 	for part in _choices:
-		part.visible = not cells.is_empty()
+		part.visible = not building.is_empty()
 	_take_off.visible = has_roof
-	if cells.is_empty():
+	_take_off.disabled = _is_asking
+	if building.is_empty():
 		_houses.preview = {}
 		_about.text = OPENED_UP
 		return
@@ -103,7 +128,6 @@ func refresh() -> void:
 			others[Session.state.roofs[cell].by] = true
 	if not others.is_empty():
 		_about.text += " It takes the place of the roof %s put on." % " and ".join(others.keys())
-	_turn.visible = Roofs.DESIGNS[_look.what].turns > 1
 	if _turned_for != [cells, _look.what]:
 		_turned_for = [cells, _look.what]
 		_is_same_turned = RoofLook.is_same_turned(cells, _look.what)
@@ -119,7 +143,8 @@ func refresh() -> void:
 	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return field == "turn" and is_any_turn or Session.state.roofs.get(cell, {}).get(field) == _look[field]))
 	var takes: int = cost.needs.get(_look.of, 0)
 	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
-	_made_at.visible = _look.of == Roofs.COPPER and short != "" and not is_same
-	_put_on.disabled = is_same or short != ""
+	if _look.of == Roofs.COPPER and short != "" and not is_same:
+		_cost.text += MADE_AT
+	_put_on.disabled = is_same or short != "" or _is_asking
 	# What's already on there shows as it is.
 	_houses.preview = {} if is_same else _look.merged({"cells": cells})

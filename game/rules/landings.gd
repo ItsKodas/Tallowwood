@@ -85,6 +85,42 @@ static func bench_on(first: Vector2i, way: int) -> Rect2:
 	return Rect2(Vector2(first) + (Vector2(1.15, 0.16) if way == 0 else Vector2(0.16, 1.15)), Vector2(1.5, 0.4) if way == 0 else Vector2(0.4, 1.5))
 
 
+# There's a bench out by the mouth too, against the hill, which has always been there.
+const MOUTH_BENCH := Rect2(39.2, 50.18, 1.5, 0.4)
+const MOUTH_BENCH_ON := Rect2i(39, 50, 2, 1)
+# How far along it each seat is from its middle, and how near someone has to be to sit down.
+const SEATS: Array[float] = [-0.38, 0.38]
+const SITS_WITHIN := 1.6
+const SEAT_HIGH := 0.33
+const SIT_DOWN := "Sit down"
+
+
+# The bench at one of the stops that has one, or an empty rect. The winding house has none.
+static func bench_at(state: Dictionary, stop: Vector2i) -> Rect2:
+	if stop == MOUTH:
+		return MOUTH_BENCH
+	var way: int = all(state).get(stop, WINDING)
+	return bench_on(stop, way) if way != WINDING else Rect2()
+
+
+# Where a seat on it is and which way it faces, out from the wall, as Plot.seat has one at the stop: {"at", "facing"}, or {}.
+static func seat(state: Dictionary, stop: Vector2i, place: int) -> Dictionary:
+	var bench := bench_at(state, stop)
+	if not bench.has_area() or place < 0 or place >= SEATS.size():
+		return {}
+	var is_across := bench.size.x > bench.size.y
+	return {"at": bench.get_center() + (Vector2(SEATS[place], 0.0) if is_across else Vector2(0.0, SEATS[place])), "facing": PI / 2.0 if is_across else 0.0}
+
+
+# The stop whose bench someone's near enough to sit on, or Mine.NOWHERE.
+static func bench_by(state: Dictionary, spot: Vector2, within := SITS_WITHIN) -> Vector2i:
+	for stop in stops(state):
+		var bench := bench_at(state, stop)
+		if bench.has_area() and spot.distance_to(spot.clamp(bench.position, bench.end)) <= within:
+			return stop
+	return Mine.NOWHERE
+
+
 # The nearest one someone's close enough to get into, or Mine.NOWHERE.
 static func at(state: Dictionary, spot: Vector2, within := GETS_IN) -> Vector2i:
 	var best := Mine.NOWHERE

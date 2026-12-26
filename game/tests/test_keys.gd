@@ -4,7 +4,7 @@ extends "res://tests/helper.gd"
 
 const DEFAULTS := {
 	"move_up": [KEY_W], "move_left": [KEY_A], "move_down": [KEY_S], "move_right": [KEY_D], "walk": [KEY_SHIFT],
-	"use_ahead": [KEY_SPACE], "use_facing": [KEY_F], "turn": [KEY_R], "place_freely": [KEY_SHIFT], "stop": [KEY_X],
+	"use_ahead": [KEY_SPACE], "use_facing": [KEY_F], "turn": [KEY_R], "place_freely": [KEY_SHIFT], "stop": [KEY_X], "eat": [KEY_T],
 	"off_hand": [KEY_H], "private_seat": [KEY_G], "undo_string": [KEY_BACKSPACE],
 	"backpack": [KEY_I], "craft": [KEY_C], "phone": [KEY_TAB, KEY_P], "phone_back": [KEY_BACKSPACE], "business": [KEY_Y], "map": [KEY_M], "build_mode": [KEY_B], "sleep": [KEY_Z],
 	"turn_left": [KEY_Q], "turn_right": [KEY_E], "zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT], "zoom_in": [KEY_EQUAL, KEY_KP_ADD],
