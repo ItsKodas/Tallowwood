@@ -17,7 +17,9 @@ const SHAKE := "Your %s want a shake"
 const LIFT := "Your %s are ready to lift"
 # When I'm told what goes off tonight, before the busiest of the road, or as soon as I'm at the stop after it.
 const GOES_OFF_AT := 16.0
-const GOES_OFF := "%s you made will go off tonight."
+const GOES_OFF := "%s you made will go off tonight if %s not used up."
+# The most kinds it names. The rest are counted.
+const MOST_KINDS := 2
 const KEEPS := " A fridge would keep %s."
 
 var _time := 0.0
@@ -64,7 +66,7 @@ func step(delta: float, is_here: bool, fryers: Array) -> Array:
 	_had_pick = Perks.to_pick_in_all(state, me) > 0
 	if is_here and state.hour >= GOES_OFF_AT and _told_off != int(state.day) and Perks.has(state, me, Trades.COOK, Perks.EAR):
 		_told_off = int(state.day)
-		var off := off_words(state, me)
+		var off := off_words(state, me, Session.me)
 		if off != "":
 			out.append(off)
 	if not Perks.has(state, me, Trades.COOK, Perks.LOW):
@@ -123,28 +125,33 @@ func low_words(state: Dictionary, now: Dictionary) -> String:
 	return " ".join(out)
 
 
-# What this player made that's gone by morning where it is, or "": "3 garden salads and 1 fruit cup you made will go off tonight." As
-# Kitchen.spoil has it, that's what a fridge has from before today, and anything that isn't in one, which a fridge would keep. Only what's
-# put away: what's in anybody's hands or bag is still being moved.
-static func off_words(state: Dictionary, me: String) -> String:
+# What this player (name, and me their id) made that's gone by morning where it is, or "": "3 garden salads and 1 fruit cup you made will
+# go off tonight if they're not used up." As Kitchen.spoil has it, that's what a fridge has from before today, and anything that isn't in
+# one. A fridge would keep only what was made today. It goes by what's put away and what's in their own bar and pack, not plates in hand.
+static func off_words(state: Dictionary, me: String, name := "") -> String:
 	var gone := {}
 	var keeps := 0
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
-		var is_fridge: bool = build.what == "fridge"
-		for slot: Variant in build.get("slots", []):
+	var rows: Array = state.builds.values().map(func(build): return [build.get("slots", []), build.what == "fridge"])
+	for list in ["bar", "pack"]:
+		rows.append([state.people.get(name, {}).get(list, []), false])
+	for row: Array in rows:
+		for slot: Variant in row[0]:
 			if slot == null or not Ages.by_nights(slot.item) or Dishes.is_hot(slot.item):
 				continue
 			for lot: Dictionary in Bag.lots_of(slot):
-				if Whose.now(state, lot.get("by", "")) == me and not (is_fridge and Ages.day_of(lot) >= Ages.today):
+				var is_todays: bool = Ages.day_of(lot) >= Ages.today
+				if Whose.now(state, lot.get("by", "")) == me and not (row[1] and is_todays):
 					gone[slot.item] = gone.get(slot.item, 0) + lot.count
-					keeps += 0 if is_fridge else lot.count
+					keeps += lot.count if is_todays else 0
 	if gone.is_empty() or me == "":
 		return ""
 	var items := gone.keys()
 	items.sort_custom(func(a, b): return gone[a] > gone[b] or gone[a] == gone[b] and a < b)
+	var said := items.slice(0, MOST_KINDS).map(func(item): return Things.some(item, gone[item]))
+	if items.size() > MOST_KINDS:
+		said.append("1 other thing" if items.size() == MOST_KINDS + 1 else "%d other things" % (items.size() - MOST_KINDS))
 	var many: int = gone.values().reduce(func(sum, one): return sum + one, 0)
-	var out := GOES_OFF % Things.names(items.map(func(item): return Things.some(item, gone[item])))
+	var out := GOES_OFF % [Things.names(said), "it's" if many == 1 else "they're"]
 	return out if keeps == 0 else out + KEEPS % ("it" if many == 1 else "them" if keeps == many else str(keeps) + " of them")
 
 

@@ -72,9 +72,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   (`PrepSteps.care`, sent with `prep_done`) or the basket (`Frying.how_well`). Staff's food, bread and crops have none yet.
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
   their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
-  score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low when their
-  basket wants them and what goes off tonight, `OrdersList` shows who's in line, and the overlay draws the clock over a fryer. A name on a menu board is
-  the host's, in `state.promo_lit`, so everyone sees the same one.
+  score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low, when
+  their basket wants them and what goes off tonight, `OrdersList` shows who's in line, and the overlay draws the clock over a fryer.
+  A name on a menu board is the host's, in `state.promo_lit`, so everyone sees the same one.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
   have one.
