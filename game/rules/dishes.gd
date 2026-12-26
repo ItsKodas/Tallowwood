@@ -145,6 +145,14 @@ static func takes(dish: String) -> Dictionary:
 	return RECIPES[from].takes if RECIPES.has(from) else {from: BATCH}
 
 
+# How many a lot of what it takes makes.
+static func gives(dish: String) -> int:
+	if RECIPES.has(dish):
+		return RECIPES[dish].gives
+	var from := fried_from(dish)
+	return RECIPES[from].gives if RECIPES.has(from) else BATCH
+
+
 static func price(dish: String) -> int:
 	return Things.ITEMS[dish].price
 

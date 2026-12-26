@@ -133,7 +133,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting.
+# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting. left_out is RunningLow's.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # promotes: [item] is what the road sign promotes, promoted_by: {item: name} who put each up, and promo_lit what of it's on
 # offer now: see Promotion.
@@ -142,6 +142,8 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
 # Zones.
 # See _buildings_in.
+# Goes up with every change, so what's worked out from the state can be kept till the next.
+static var changes := 0
 static var _buildings := []
 static var _buildings_of := {}
 static var _beside := {}
@@ -235,7 +237,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
-		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "pipes": {},
+		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "pipes": {},
 		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1,
 	}
 	if shack:
@@ -422,6 +424,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
+	RunningLow.drop_bad(state)
 	Moments.drop_bad(today)
 	Books.fill_in(state, today)
 	Learning.drop_bad(today)
@@ -589,6 +592,7 @@ static func _blank_day() -> Dictionary:
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
 static func apply(to: Dictionary, change: Dictionary) -> void:
+	changes += 1
 	match change.do:
 		"wild":
 			to.dents.erase(change.cell)
@@ -953,6 +957,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Zones.changed()
 		"field", "field_name", "field_grows", "field_stand_in", "field_cells", "seed_orders":
 			Paddocks.apply(to, change)
+		"leave_out":
+			RunningLow.leave(to, change.dishes)
 		# Naming a zone keeps it, as painting it does.
 		"zone_name":
 			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
@@ -1436,7 +1442,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
 		"nearly_out":
-			return _nearly_out(name, args.dish, args.do) if _are(args, {"dish": TYPE_STRING, "do": TYPE_STRING}) else NONSENSE
+			return _nearly_out(name, args.dishes, args.do) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING}) else NONSENSE
 		"bigger_tank":
 			return watering.bigger_tank(name)
 		"cancel_order":
@@ -3094,22 +3100,21 @@ static func stays_on_you(item: String) -> bool:
 	return Things.is_a_tool(item) or item in Things.PACKS
 
 
-# What a till sells. Anyone, from anywhere.
-# What the morning card offers for a dish that's nearly out: more from Kerr's, or it comes off every menu that names it. Worked out again here, so
+# What the morning card offers for what's nearly out: more from Kerr's, or nothing more said of those dishes this season. Worked out again here, so
 # two of us pressing it only order the once.
-func _nearly_out(name: String, dish: String, does: String) -> String:
-	if not does in [RunningLow.ORDER, RunningLow.OFF]:
+func _nearly_out(name: String, dishes: Array, does: String) -> String:
+	if not does in [RunningLow.ORDER, RunningLow.LEAVE]:
 		return NONSENSE
 	var low := RunningLow.find(state)
-	if low.get("dish", "") != dish:
+	if low.is_empty() or low.dishes != dishes:
 		return RunningLow.SORTED
 	if does == RunningLow.ORDER:
 		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
-	for id: int in RunningLow.listed(state)[dish]:
-		_till_sells(name, id, dish, false)
+	change({"do": "leave_out", "dishes": low.dishes})
 	return ""
 
 
+# What a till sells. Anyone, from anywhere.
 func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
 		return GONE

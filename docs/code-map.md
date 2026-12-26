@@ -77,9 +77,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
   `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
-- **Food and the year.** Every dish on a menu means `Tills.dishes_now`: what can be grown now, stored or already made. A dish picked by
-  name stays on. `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds the dish on a menu that's about to run out
-  of something that won't grow for a while, and the morning card offers to order more or take it off (the `nearly_out` request).
+- **Food and the year.** A dish is off a till while something in it can't be planted and we've none (`Tills.still_on`), whether it's there by
+  name or by Every dish, and nothing's changed on the list. Every dish also stops at what the zone's fridges can keep (`Tills.dishes_now`).
+  `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds what the menus and the oven are about to run out of that
+  can't be planted for a while, and the morning card offers one order for it, or to leave it (the `nearly_out` request, `state.left_out`).
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
   `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.

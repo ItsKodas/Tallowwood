@@ -38,6 +38,8 @@ const BRIGHTER_COLOR := Color("b9a8d6")
 # and night are the same all year.
 const DAY_COMES := Vector2(7.5, 9.5)
 const DAY_GOES := Vector2(14.5, 16.6)
+# Later than that for how far rain's lifted, as a storm comes in the afternoon and can last till 5.
+const LIFT_GOES := Vector2(16.5, 18.0)
 const HAZE := Color("fff3da")
 const HAZY_SKY := 0.45
 const HAZY_SUN := 1.0
@@ -167,7 +169,7 @@ func step(seconds: float) -> void:
 
 # How much of what rain takes from the light it takes now, and of how dark it makes the ground: all of it, but for a day in the wet.
 func rain_dims() -> float:
-	return 1.0 - RAIN_LIFTS * rain_lifts * _by_day(_shown)
+	return 1.0 - RAIN_LIFTS * rain_lifts * smoothstep(DAY_COMES.x, DAY_COMES.y, _shown) * (1.0 - smoothstep(LIFT_GOES.x, LIFT_GOES.y, _shown))
 
 
 # From 0, early and from late in the afternoon on, to 1 in the middle of the day.

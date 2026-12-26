@@ -27,9 +27,10 @@ const vec3 BARE = vec3(0.58, 0.52, 0.36);
 // How far the edge of what's turned is broken up into dots.
 const float TURNS_RAGGED = 0.4;
 
-// Whether any of the grass is so pale that anything cream is lost on it: a bleached summer's or winter's.
+// Whether any of the grass is so pale that anything cream is lost on it: a bleached summer's or winter's, or late autumn's
+// palest patches.
 bool is_straw() {
-	return max(season_was[2].r, season_next[2].r) > 0.6;
+	return max(season_was[2].r, season_next[2].r) > 0.6 || max(season_was[3].r, season_next[3].r) > 0.7;
 }
 
 // A spot of short grass. speck is its own luck, and patch and wet the ground's two slow noises: it dries out where wet is highest. A new

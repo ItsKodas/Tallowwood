@@ -10,6 +10,8 @@ extends RefCounted
 # someone picked to fill it till then, or waits: see growing.
 
 const MOST := 8
+# How many different crops are offered for fields that are waiting.
+const STAND_INS := 2
 # Between all of them, which is about what a couple of Farmhands keep up with.
 const MOST_TILES := 600
 const NAME_LETTERS := 12
@@ -81,21 +83,22 @@ static func is_out_of_season(state: Dictionary, field: Dictionary) -> bool:
 	return field.how == CROPS and not field.crops.any(func(crop: String) -> bool: return Seasons.can_plant_now(state, crop))
 
 
-# What to offer as a stand-in: whatever's shortest of what can go in now, or the one a tile earns most from. "" with nothing.
+# What to offer as a stand-in, or "" with nothing.
 static func stand_in_for(state: Dictionary) -> String:
+	var best := stand_ins_for(state)
+	return best[0] if not best.is_empty() else ""
+
+
+# The best few, best first: whatever's shortest of what can go in now, then those a tile earns most from.
+static func stand_ins_for(state: Dictionary) -> Array:
 	var open := FieldNotes.open_crops(state).filter(func(crop: String) -> bool: return Seasons.can_plant_now(state, crop))
 	var short := Planting.shortest(Planting.short(state, Planting.stock(state).crops))
-	if short in open:
-		return short
-	var best := ""
-	var most := 0.0
+	var earns := {}
 	for crop: String in open:
 		var kind: Dictionary = Things.CROPS[crop]
-		var earns: float = Things.ITEMS[crop].get("price", 0) * kind.gives * kind.get("times", 1) / float(kind.days + kind.get("again", 0) * (kind.get("times", 1) - 1))
-		if earns > most:
-			best = crop
-			most = earns
-	return best
+		earns[crop] = INF if crop == short else Things.ITEMS[crop].get("price", 0) * kind.gives * kind.get("times", 1) / float(kind.days + kind.get("again", 0) * (kind.get("times", 1) - 1))
+	open.sort_custom(func(a: String, b: String) -> bool: return earns[a] > earns[b])
+	return open.slice(0, STAND_INS)
 
 
 # Which crop this tile's for, in a field with crops of its own, or "". It may not be in season: see Seasons.can_plant_now.

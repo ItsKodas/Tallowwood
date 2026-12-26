@@ -9,7 +9,7 @@ signal rang
 # Fill this field with this crop till its own are in season.
 signal filled(id: int, crop: String)
 # More for this dish, or off the menu: does is RunningLow.ORDER or OFF.
-signal sorted(dish: String, does: String)
+signal sorted(dishes: Array, does: String)
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
@@ -52,15 +52,20 @@ const NEW_CROPS := "You can plant %s now."
 const ONE_WAITS := "%s is waiting for %s."
 const FIELDS_WAIT := "%d fields are waiting for their season."
 const FILL := "Grow %s till then"
-const FILLED := "They'll do"
+const FILLED := "Growing %s"
+const NO_SEEDS := "We'll need seeds for that."
 # A dish that's nearly out: see RunningLow.
-const LOW := "%s need %s, which don't grow till %s. We've got %d."
-const LOW_NONE := "%s need %s, which don't grow till %s, and we're out."
-const ORDER_MORE := "Order more, $%d"
-const OFF_MENU := "Off the menu"
+const LOW := "We're nearly out of %s, and can't plant more yet."
+const LOW_NONE := "We're out of %s, and can't plant more yet."
+const COMES_OFF := "%s come off the menu when we run out."
+const ARE_OFF := "%s are off the menu till there's some."
+const ORDER_IS := "An order from Kerr's is $%d, and makes about $%d of food."
+const ORDER_MORE := "Order, $%d"
+const LEAVE_IT := "Leave it"
 const COMING := "On its way"
-const IS_OFF := "It's off the menu"
+const IS_LEFT := "Righto, not this season"
 # All there's room for on the short card.
+const BEGIN_SHORT := "The district has seasons now. It's %s."
 const SEASON_SHORT := {
 	Seasons.AUTUMN: "Autumn's here.",
 	Seasons.WINTER: "Winter's here, and so is the dry.",
@@ -87,7 +92,8 @@ var _has_rung := false
 var _has_filled := false
 var _ring_button: ChunkyButton = null
 var _fill_button: ChunkyButton = null
-# What was done about a dish that's nearly out: RunningLow.ORDER, OFF or "".
+var _fill_names := ""
+# What was done about what's nearly out: RunningLow.ORDER, LEAVE or "".
 var _did := ""
 var _low_box: Control = null
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
@@ -199,7 +205,7 @@ func _rows(gone: Array, sold: int) -> Array:
 	if report.has("season"):
 		rows = [_title(report.season.title, report.season.icon)]
 		if _is_short:
-			rows.append(Chunky.paragraph(SEASON_SHORT[report.season.icon], WIDTH, Brush.WORDS - 1))
+			rows.append(Chunky.paragraph(report.season.short, WIDTH, Brush.WORDS - 1))
 		else:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
@@ -264,62 +270,77 @@ static func _title(words: String, icon: String) -> Control:
 func _field_rows(fields: Array) -> Array:
 	var words: String = ONE_WAITS % [fields[0].name, fields[0].until] if fields.size() == 1 else FIELDS_WAIT % fields.size()
 	var out := [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1)]
-	var crop: String = fields[0].crop
-	if crop == "":
+	var crops := []
+	for field: Dictionary in fields:
+		if field.crop != "" and not field.crop in crops:
+			crops.append(field.crop)
+	# Only staff work a field, so there's nothing to choose without any.
+	if crops.is_empty() or not fields[0].has_hands:
 		return out
-	var button := ChunkyButton.new([{"icon": crop}, {"words": FILLED if _has_filled else FILL % FieldNotes.name_of(crop)}])
+	if fields.any(func(field: Dictionary) -> bool: return field.needs_seeds) and not _is_short:
+		out.append(Chunky.paragraph(NO_SEEDS, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	_fill_names = FieldNotes.listed(crops.map(FieldNotes.name_of))
+	var button := ChunkyButton.new([{"icon": crops[0]}, {"words": (FILLED if _has_filled else FILL) % _fill_names}])
 	button.disabled = _has_filled
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_fill_button = button
 	button.pressed.connect(func():
 		for field: Dictionary in fields:
-			filled.emit(field.id, crop))
+			filled.emit(field.id, field.crop))
 	return out + [button]
 
 
 func _low_rows(low: Dictionary) -> Array:
-	var says: Array = [Things.ITEMS[low.dish].name, FieldNotes.name_of(low.item), Seasons.NAMES[low.until]]
-	var words := Chunky.paragraph(LOW_NONE % says if low.has <= 0 else LOW % (says + [low.has]), WIDTH, Brush.WORDS - 1)
+	var items := FieldNotes.listed(low.items.map(FieldNotes.name_of))
+	var words := (LOW_NONE if low.are_out else LOW) % items
+	var dishes: Array = low.dishes.filter(func(dish: String) -> bool: return dish != RunningLow.BAKING)
+	if not _is_short:
+		if not dishes.is_empty():
+			var names := FieldNotes.listed(dishes.map(FieldNotes.name_of))
+			words += " " + (ARE_OFF if low.are_out else COMES_OFF) % (names[0].to_upper() + names.substr(1))
+		words += " " + ORDER_IS % [low.price, low.makes]
 	_low_box = Chunky.row([], 8)
 	if _did != "":
 		_say_did()
-		return [words, _low_box]
-	for each: Array in [[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay], [RunningLow.OFF, OFF_MENU, true]]:
-		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dish, each[0]))
+		return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
+	for each: Array in [[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay], [RunningLow.LEAVE, LEAVE_IT, true]]:
+		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dishes, each[0]))
 		button.disabled = not each[2]
 		_low_box.add_child(button)
-	return [words, _low_box]
+	return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
 
 
 func _say_did() -> void:
 	for button in _low_box.get_children():
 		_low_box.remove_child(button)
 		button.queue_free()
-	_low_box.add_child(Chunky.label(COMING if _did == RunningLow.ORDER else IS_OFF, Brush.WORDS, Chunky.FAINT))
+	_low_box.add_child(Chunky.label(COMING if _did == RunningLow.ORDER else IS_LEFT, Brush.WORDS, Chunky.FAINT))
 
 
-# Something's changed: if that dish isn't nearly out any more, someone's sorted it, here or on their own card, so this one says so.
+# Something's changed: if none of those are nearly out any more, someone's sorted it, here or on their own card, so this one says so.
 func look_at_low(state: Dictionary, is_order: bool) -> void:
-	if _did == "" and _report.has("low") and RunningLow.find(state).get("dish", "") != _report.low.dish:
-		_did = RunningLow.ORDER if is_order else RunningLow.OFF
+	if _did != "" or not _report.has("low"):
+		return
+	var still: Array = RunningLow.find(state).get("dishes", [])
+	if not _report.low.dishes.any(func(dish: String) -> bool: return dish in still):
+		_did = RunningLow.ORDER if is_order else RunningLow.LEAVE
 		if _low_box != null:
 			_say_did()
 
 
-# A dish that's nearly out, for the report, or {}.
+# What's nearly out, for the report, or {}.
 static func low_note(state: Dictionary) -> Dictionary:
 	var low := RunningLow.find(state)
-	if low.is_empty():
-		return {}
-	var price := RunningLow.price(low.goods)
-	return low.merged({"price": price, "can_pay": price <= state.money and Orders.counted(state) < Pages.MOST_ORDERS, "until": Seasons.next_for([low.item], state.day)})
+	return {} if low.is_empty() else low.merged({"can_pay": low.price <= state.money and Orders.counted(state) < Pages.MOST_ORDERS})
 
 
 # Someone's filled them, here or on their own card, so this one says so.
-func has_filled(crop: String) -> void:
+func has_filled(state: Dictionary) -> void:
+	if not _report.season.fields.all(func(field: Dictionary) -> bool: return state.fields.get(field.id, {}).get("stand_in", "-") != "-"):
+		return
 	_has_filled = true
 	if _fill_button != null:
-		_fill_button.parts = [{"icon": crop}, {"words": FILLED}]
+		_fill_button.parts = [_fill_button.parts[0], {"words": FILLED % _fill_names}]
 		_fill_button.disabled = true
 
 
@@ -365,8 +386,8 @@ static func notes(report: Dictionary) -> Array:
 	return noted(report).map(func(note): return note[1])
 
 
-# For a season's first morning, and the first there are any on an old save: {icon, title, lines, fields}, with fields the ones that are
-# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other, and any before that.
+# For a season's first morning, and the first there are any on an old save: {icon, title, lines, short, fields}, with fields the ones that are
+# waiting, as {id, name, until, crop, has_hands, needs_seeds}, crop being what could fill it or "". {} for any other, and any before that.
 static func season_note(state: Dictionary) -> Dictionary:
 	var day := int(state.day)
 	var is_start := day == Seasons.began(state) and day > 1
@@ -379,15 +400,19 @@ static func season_note(state: Dictionary) -> Dictionary:
 	if not is_start and not fresh.is_empty():
 		lines.append(NEW_CROPS % FieldNotes.listed(fresh.map(FieldNotes.name_of)))
 	var fields := []
-	var stand_in := ""
+	var stand_ins := Paddocks.stand_ins_for(state)
+	var seeds := Planting.seeds_in(state)
+	var has_hands: bool = state.get("staff", {}).values().any(func(one: Dictionary) -> bool: return one.job == "farmhand")
 	for id: int in state.get("fields", {}):
 		var field: Dictionary = state.fields[id]
 		if field.cells.is_empty() or not Paddocks.is_out_of_season(state, field) or not Paddocks.growing(state, field).is_empty():
 			continue
-		if stand_in == "":
-			stand_in = Paddocks.stand_in_for(state)
-		fields.append({"id": id, "name": field.name, "until": Seasons.NAMES[Seasons.next_for(field.crops, day)], "crop": stand_in})
-	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "fields": fields}
+		# Spread over a few crops, so they don't all come in as the one.
+		var crop: String = stand_ins[fields.size() % stand_ins.size()] if not stand_ins.is_empty() else ""
+		fields.append({"id": id, "name": field.name, "until": Seasons.NAMES[Seasons.next_for(field.crops, day)], "crop": crop, "has_hands": has_hands,
+			"needs_seeds": crop != "" and not state.get("orders_seeds", false) and seeds.get(Things.CROPS[crop].seed, 0) <= 0})
+	var short: String = SEASON_SHORT[season] if Seasons.is_first(day) else BEGIN_SHORT % ("the wet" if Seasons.is_the_wet(day) else Seasons.NAMES[season])
+	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "short": short, "fields": fields}
 
 
 # How much water to offer to ring for: enough for everything the sprinklers missed, as far as the tank and our money go. 0 for none. From

@@ -399,7 +399,7 @@ func _make(wanted: String) -> Control:
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			card.filled.connect(func(id: int, crop: String): Session.ask("field", {"do": "stand_in", "id": id, "crop": crop}))
-			card.sorted.connect(func(dish: String, does: String): Session.ask("nearly_out", {"dish": dish, "do": does}))
+			card.sorted.connect(func(dishes: Array, does: String): Session.ask("nearly_out", {"dishes": dishes, "do": does}))
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
@@ -760,7 +760,7 @@ func _stop_arriving() -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
-	if showing == "morning" and screen is MorningCard and change.do in ["order", "build"]:
+	if showing == "morning" and screen is MorningCard and change.do in ["order", "leave_out"]:
 		(screen as MorningCard).look_at_low(Session.state, change.do == "order")
 	match change.do:
 		"morning":
@@ -778,7 +778,7 @@ func _on_changed(change: Dictionary) -> void:
 				(screen as MorningCard).has_rung()
 		"field_stand_in":
 			if showing == "morning" and screen is MorningCard:
-				(screen as MorningCard).has_filled(change.crop)
+				(screen as MorningCard).has_filled(Session.state)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)

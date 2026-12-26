@@ -371,7 +371,8 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
 	_ring.mesh = ring_mesh(Homestead.BUILD_REACH, 0.06, RING_EDGE)
-	_ring.material_override = _mark_paint
+	# Its own, as the mark's turns red.
+	_ring.material_override = corner_paint(MARK)
 	Session.changed.connect(_hear_change)
 	Session.joined.connect(func(_at, _facing) -> void: _held_is_old = true)
 	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:

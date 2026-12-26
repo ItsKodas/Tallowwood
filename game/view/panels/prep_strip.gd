@@ -82,6 +82,9 @@ func _init(build_id: int, play := Callable()) -> void:
 	var with_lids := Chunky.stack([], 4)
 	var others := Chunky.stack([], 4)
 	for dish in Dishes.RECIPES.keys():
+		# Nothing for a fryer till we could have one.
+		if dish in Dishes.CUT and not Unlocks.is_open(Session.state, "fryer"):
+			continue
 		var recipe: Dictionary = Dishes.RECIPES[dish]
 		var button := ChunkyButton.new([{"icon": dish}, {"words": Things.ITEMS[dish].name, "size": Brush.WORDS - 2}], pick.bind(dish))
 		# A lot that isn't sold, like cut chips, has no price to show.

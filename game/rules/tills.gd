@@ -12,9 +12,16 @@ const EVERYTHING := "everything"
 # Everything here leaves out while there's a prep table.
 const EVERY_PASTRY := "every_pastry"
 const SELLS_NOTHING := "Sells nothing yet"
+# Everything on its list is waiting for its season.
+const NOTHING_NOW := "Nothing in season"
 # The longest a till's own name can be.
 const NAME_LETTERS := 20
 const NOT_SOLD_THERE := "That can't be sold there."
+
+# What we had at the last count, when that was and of which land: see _held.
+static var _had := {}
+static var _held_at := -1
+static var _held_from: Variant = null
 
 
 # A serving spot, or an honesty box.
@@ -163,7 +170,7 @@ static func sells(state: Dictionary, id: int) -> Array:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
 		added.append_array(dishes_now(state, zone))
-	var out: Array = listed_here(state, zone, list).filter(func(item): return not item in added)
+	var out: Array = still_on(state, listed_here(state, zone, list)).filter(func(item): return not item in added)
 	out.append_array(added)
 	return out
 
@@ -212,30 +219,54 @@ static func dishes_kept(state: Dictionary, zone: int) -> Array:
 # Those of them worth asking for today, which is what Every dish sells: what's in them is all in season, or there's some of it here, or some made.
 # So Every dish follows the seasons by itself.
 static func dishes_now(state: Dictionary, zone: int) -> Array:
-	var kept := dishes_kept(state, zone)
-	if kept.all(func(dish: String) -> bool: return _in_season(state, dish)):
-		return kept
-	var has := _all_stored(state)
-	return kept.filter(func(dish: String) -> bool:
+	var out := still_on(state, dishes_kept(state, zone))
+	var cold := out.filter(func(dish: String) -> bool: return not Dishes.is_hot(dish))
+	var fridges := Zones.storage_in(state, zone).filter(func(id: int) -> bool: return state.builds[id].what == "fridge").size()
+	var most := Cold.FOR_MEALS * maxi(fridges, 1)
+	if cold.size() <= most:
+		return out
+	# More than its fridges have room to keep, and drivers would wait for ones nobody can put anywhere. So it's the ones that can be had for the
+	# least of the year first, and always anything that's made.
+	var kept := cold.duplicate()
+	kept.sort_custom(func(a: String, b: String) -> bool:
+		var by := _seasons_of(a) - _seasons_of(b)
+		return by < 0 if by != 0 else Dishes.ALL.find(a) < Dishes.ALL.find(b))
+	kept = kept.slice(0, most)
+	var has := _held(state)
+	return out.filter(func(dish: String) -> bool: return Dishes.is_hot(dish) or dish in kept or has.has(dish))
+
+
+# What's left of a list without the dishes that can't be made: something in them can't be planted now, and we've none of it, nor any of the
+# dish made. They're on again by themselves once we have. A dish picked by name goes the same way.
+static func still_on(state: Dictionary, items: Array) -> Array:
+	if not items.any(func(item: String) -> bool: return Dishes.is_dish(item) and not _in_season(state, item)):
+		return items
+	var has := _held(state)
+	return items.filter(func(dish: String) -> bool:
+		if not Dishes.is_dish(dish):
+			return true
 		var waits: Array = Dishes.takes(dish).keys().filter(func(item: String) -> bool: return Seasons.is_waiting(state, item))
 		if waits.is_empty():
 			return true
 		return has.has(dish) or has.has(Dishes.fried_from(dish)) or waits.all(func(item: String) -> bool: return has.get(item, 0) >= Dishes.takes(dish)[item]))
 
 
+# Everything we've got here, worked out again only once something's changed, as a big stop asks for every till.
+static func _held(state: Dictionary) -> Dictionary:
+	if _held_at != Homestead.changes or not is_same(_held_from, state):
+		_held_at = Homestead.changes
+		_held_from = state
+		_had = Discovered.held(state, true)
+	return _had
+
+
+# How many seasons everything in it can be grown for, going by whatever's shortest.
+static func _seasons_of(dish: String) -> int:
+	return Dishes.takes(dish).keys().reduce(func(least: int, item: String) -> int: return mini(least, Things.CROPS[item].in.size()) if Things.CROPS.has(item) else least, Seasons.ALL.size())
+
+
 static func _in_season(state: Dictionary, dish: String) -> bool:
 	return not Dishes.takes(dish).keys().any(func(item: String) -> bool: return Seasons.is_waiting(state, item))
-
-
-# {item: how many} in all our storage.
-static func _all_stored(state: Dictionary) -> Dictionary:
-	var out := {}
-	for lists: Dictionary in Zones.index(state).values():
-		for id: int in lists.storage:
-			for slot: Variant in state.builds[id].get("slots", []):
-				if slot != null and slot.count > 0:
-					out[slot.item] = out.get(slot.item, 0) + slot.count
-	return out
 
 
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:
@@ -296,6 +327,8 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	if listed_here(state, zone, list).is_empty() and not everything_applies(state, build, zone, list) \
 			and not every_dish_applies(state, build, zone, list) and not every_pastry_applies(state, build, list):
 		return SELLS_NOTHING
+	if (not list.items.is_empty() or every_dish_applies(state, build, zone, list)) and sells(state, id).is_empty():
+		return NOTHING_NOW
 	return ""
 
 

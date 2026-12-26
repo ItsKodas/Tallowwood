@@ -87,7 +87,12 @@ func show_one(who: String) -> void:
 		add_child(PhonePanel.words(SEEDS_NEED))
 	if note(who) != "":
 		add_child(PhonePanel.words(note(who)))
-	for item in kind.sells:
+	# What can go in now comes first.
+	var sells: Array = kind.sells.keys()
+	if who == "seeds":
+		var now := sells.filter(func(seed: String) -> bool: return Things.CROPS.keys().any(func(crop: String) -> bool: return Things.CROPS[crop].seed == seed and Seasons.can_plant_now(Session.state, crop)))
+		sells = now + sells.filter(func(seed: String) -> bool: return not seed in now)
+	for item in sells:
 		add_child(_row(item, kind.sells[item]))
 	if who == Pages.WATER:
 		add_child(_water_row())

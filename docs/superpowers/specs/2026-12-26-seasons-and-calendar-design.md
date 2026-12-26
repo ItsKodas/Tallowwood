@@ -74,7 +74,7 @@ Top left, where the clock is now:
 [sun]   6:45 pm     $340  +$28
 ```
 
-The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, the paper, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says what's changed: what you can plant now, which of your fields and dishes have gone out of season, and a button to put something else in each of those fields.
+The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, the paper, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says what's changed: what you can plant now, which of your fields have gone out of season, and one button to put something else in all of them.
 
 ## The Calendar app
 
@@ -116,7 +116,7 @@ They follow what's grown around here, bent a little so every season has a full g
 - **Seeds:** Dot sells all of them all year and shows which seasons each one's for. Seeds don't go off. They'd cost $1 for beetroot, $2 for sweet corn, and $3 for watermelons and sweet potatoes.
 - **Trying to plant the wrong thing** says "Sweet corn grows in Spring and Summer." and leaves the seed in your hand.
 - **Fields:** a field set to a crop that's out of season waits for it. If the field has other crops in its list, those fill the space until then. The season's first morning card offers a stand-in for any field with nothing to grow, so a one-crop paddock doesn't just go quiet. Soil that's waiting for its crop doesn't wear away.
-- **Staff** plant what your menu needs out of what can grow, and only order those seeds. They don't order food, so the morning card names any dish they're about to run out of, with a button to order from Kerr's or take it off the menu.
+- **Staff** plant what your menu needs out of what can grow, and only order those seeds. They don't order food, so the morning card says what the menu's about to run out of and can't be planted yet, with one order from Kerr's for all of it, what that costs and what it makes. Leave it keeps the card quiet about it for the season. A dish comes off the menu by itself when its makings are gone, and goes back on by itself when there's more.
 - **Growers** learn the same way from the new crops, which come out Plain, Good or Ripper like the rest.
 - **Your shelves:** drivers look for what's in season, and lean towards whatever you've got out, so each crop sells about as well as it does now. Without that, four more crops would mean a small garden sold a third less, and spring, with the most in season, would be the worst time to sell.
 
@@ -287,4 +287,21 @@ Two fresh critics read the first draft, one as a friend in the crew and one on t
 
 A third reviewer then checked these fixes and ran the numbers again. They found the menu figures were wrong because the game rounds down, that winter could kill beds on sprinklers without warning, and that spring would thin out shelf sales. Those are fixed above, and nobody's checked that last round.
 
-**Something it turned up that isn't about seasons:** pastries with chicken in them already make good money from bought-in food alone. Six butter chicken rolls cost about $52 to buy in and sell for $96. That's true today.
+### Once steps 1 and 2 were built
+
+Six fresh reviewers went over them, three on each. They found no way to lose crops, goods or money, and no crop or dish that wins every time. What changed:
+
+| What they found | What changed |
+|---|---|
+| Ringing Merv watered the same beds each time while others died | The driest go first, and he's offered from the first dry morning |
+| Rain in the wet was nearly black, marks were lost on straw, and seasons turned with a jump | The land's colours, tuned |
+| "Off the menu" could shut a kitchen, and nothing put the dish back | Dishes come off and go back on by themselves |
+| The card named one dish a morning, ordered too little, and sometimes sold a loss without saying | One order for all of it, sized by what's sold, with what it costs and makes |
+| A bakery got no help in summer | Flour's in it too |
+| Every dish sold seven cold dishes in spring, more than one fridge can keep, so drivers waited for ones nobody could make | Four a fridge, the shortest in season first, and anything already made |
+| A till with nothing in season said it was open | "Nothing in season" |
+| One stand-in for every field made one big crop | The fields share two |
+
+**Still the owner's to decide:** whether Kerr's should sell flour only in summer, and whether sweet corn should grow in autumn too, as autumn has only two cold dishes and it's everyone's first season.
+
+**Something it turned up that isn't about seasons:** pastries with chicken in them already make good money from bought-in food alone. Six butter chicken rolls cost about $52 to buy in and sell for $96. That's true now that Kerr's sells flour. Before that you had to grow and mill the wheat, so this step is what opens it up.
