@@ -202,6 +202,7 @@ func _draw() -> void:
 		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
 		_drawn.append_array(tags)
 		_draw_rings(brush)
+		_draw_notebook(brush)
 	# Under what anyone says: whoever pays may have a word as the coin goes up.
 	for one in _floating:
 		var gone: float = 1.0 - one.left / SECONDS
@@ -560,6 +561,20 @@ func _draw_rings(brush: Brush) -> void:
 		# each dot an edge and a weave.
 		for dot in ring_dots(middle, mark.share, brush.each):
 			draw_rect(dot, ring_color(mark.share))
+
+
+# Nadine's notebook over her head, while she's here with something I haven't heard and isn't saying anything.
+func _draw_notebook(brush: Brush) -> void:
+	if _main.build_mode.is_on or _main.panel != null or _main.talk != null or _sayings.has(Nadine.ID) or not Nadine.has_news_for(Session.state, Whose.id_of(Session.state, Session.me)):
+		return
+	var head: Variant = _main.above_speaker(Nadine.ID)
+	if head == null:
+		return
+	var icon: Texture2D = Icons.texture("notebook")
+	var room := icon.get_size() * brush.each
+	var corner := (_main.screen.on_screen(head) - Vector2(room.x / 2.0, room.y + 8.0)).round()
+	brush.picture(icon, corner)
+	_drawn.append(Rect2(corner, room))
 
 
 # The dots of a ring this full, clockwise from the top: each one chunky pixel (each) square, a whole number of chunky

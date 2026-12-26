@@ -3,7 +3,7 @@ extends RefCounted
 
 # Who says what, on the host. What anyone says over their head is picked here (one_of): one that's true right now (TrueNow)
 # and that nobody's said lately (Said). Only the farmer's errand and what people let on about the mine and scrap aren't: those keep
-# their own time (Farmer, Passerby). It's also where people talk without being asked: a customer passing by, staff at their
+# their own time (Farmer, Passerby), and Nadine only says her own (NadineLines). It's also where people talk without being asked: a customer passing by, staff at their
 # work, two people waiting beside each other, and the townsfolk. Only ever near one of us who's up to hear it.
 
 # Real seconds between customers' comments, staff's, chats between two people, and what's said in town, from and to.
@@ -258,7 +258,7 @@ func _day_of(lead: int) -> Array:
 # Customers at one of these who one of us would hear, but for anyone going off without what they came for.
 func _customers(doings: Array) -> Array:
 	return _home().traffic.shoppers.filter(func(one):
-		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.get("put_off", false) and _is_happy(one) and may_speak(one.id) and _is_heard(one.at))
+		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.has("nadine") and not one.get("put_off", false) and _is_happy(one) and may_speak(one.id) and _is_heard(one.at))
 
 
 # On the way out, only someone who got something out of stopping says how good it was.

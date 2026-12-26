@@ -334,8 +334,8 @@ func step(seconds: float) -> void:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
 	for shopper in shoppers:
-		# Whoever was talking to them went home.
-		if shopper.get("chatting", "") != "" and not _home().state.people.get(shopper.chatting, {}).get("here", false):
+		# Whoever was talking to them went home, was knocked down, fell asleep or left the stop.
+		if shopper.get("chatting", "") != "" and not _can_talk(shopper.chatting):
 			chat_over(shopper.chatting, shopper.id)
 	_remark_to_neighbours(seconds)
 	_send_hungry(seconds)
@@ -487,18 +487,21 @@ func _send_hungry(seconds: float) -> void:
 	if not pastries.is_empty() or not _open_counters().is_empty():
 		var car := add_hungry()
 		# Those few came for one of the lit dishes, so it's what they want first.
+		var on_menus := func() -> Array:
+			var menus := _open_counters().values()
+			return car.hungry.filter(func(dish: String) -> bool: return menus.any(func(menu: Array) -> bool: return dish in menu))
 		if not lit.is_empty() and (came_for_roll if came_for_roll >= 0.0 else _luck.randf()) < Promotion.came_for_share(lit.size()):
 			var dish: String = lit[_luck.randi() % lit.size()]
 			car.hungry.erase(dish)
 			car.hungry.push_front(dish)
 			car.for_sign = dish
+			home.nadine.take(car, on_menus)
 		elif _fancies_pastry(car, pastries):
 			_goes_for_pastry(car)
-			home.comers.take_place(car, "goods", func() -> Array: return car.wants)
-		else:
-			_home().comers.take_place(car, "meal", func() -> Array:
-				var menus := _open_counters().values()
-				return car.hungry.filter(func(dish: String) -> bool: return menus.any(func(menu: Array) -> bool: return dish in menu)))
+			if not home.nadine.take(car, func() -> Array: return car.wants):
+				home.comers.take_place(car, "goods", func() -> Array: return car.wants)
+		elif not home.nadine.take(car, on_menus):
+			home.comers.take_place(car, "meal", on_menus)
 
 
 # Someone hungry may be happy with a pastry, off the shelf. or_pastry is the ones they'd have. Whether that's what they're after: with a
@@ -535,7 +538,9 @@ func _maybe_somebody_back(car: Dictionary) -> void:
 	if car.rests and not state.get("regulars", {}).has(car.id):
 		_home().comers.take_place(car, "rest")
 	elif not car.wants.is_empty():
-		_home().comers.take_place(car, "goods", func() -> Array: return car.wants.filter(_sold_here(Homestead.on_offer(state, carried_goods()))))
+		var on_sale := func() -> Array: return car.wants.filter(_sold_here(Homestead.on_offer(state, carried_goods())))
+		if not _home().nadine.take(car, on_sale):
+			_home().comers.take_place(car, "goods", on_sale)
 
 
 func add_hungry(wants := []) -> Dictionary:
@@ -637,10 +642,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			vehicle.erase("for_sign")
 		else:
 			ids = has_it
-	var best := 0
-	for id: int in ids:
-		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
-			best = id
+	var best := _shortest(ids)
 	if best == 0:
 		# Nothing for them, and they've made up their mind.
 		if not _settles_for_pastry(vehicle):
@@ -900,7 +902,7 @@ func served(id: int) -> void:
 # They've just paid, so maybe a word for whoever made, grew or served it, by name. Not when they've just said they'll have
 # something else as well, or nobody would see that.
 func _say_thanks(shopper: Dictionary) -> void:
-	if shopper.get("has_added", false):
+	if shopper.get("has_added", false) or shopper.has("nadine"):
 		return
 	var words := _home().thanks.words(shopper.id)
 	if words != "":
@@ -1205,13 +1207,24 @@ func _find_any_seat(shopper: Dictionary) -> bool:
 func chat(name: String, id: int) -> String:
 	var home := _home()
 	var found := shoppers.filter(func(one): return one.id == id)
-	if found.is_empty() or not found[0].doing in ["sitting", "applying"]:
+	if found.is_empty() or not found[0].doing in ["sitting", "applying"] and not found[0].has("nadine"):
 		return RestTalk.NOT_SITTING
 	var shopper: Dictionary = found[0]
 	if shopper.get("chatting", "") != "":
 		return RestTalk.TALKING
 	if home._spots.get(name, Vector2.INF).distance_to(shopper.at) > RestTalk.CHATS_WITHIN:
 		return Homestead.TOO_FAR
+	if shopper.has("nadine"):
+		var why := home.nadine.why_not(shopper)
+		if why != "":
+			return why
+		shopper.chatting = name
+		shopper.wait = maxf(shopper.wait, NadineVisits.LONGEST_CHAT)
+		var place: String = home.state.get("place_name", "")
+		var lines := RestTalk.fill(home.nadine.talk(name, shopper), {"{me}": name, "{place}": place if place != "" else "this place"}, Nadine.NAME)
+		home.nadine.telling(lines)
+		home.change({"do": "chat", "by": name, "id": id, "lines": lines, "topic": "", "near": [], "is_back": false, "regular": {}})
+		return ""
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
@@ -1252,7 +1265,16 @@ func chat_over(name: String, id: int) -> void:
 			if Farmer.waiting_id(_home().state) == id:
 				shopper.wait = Farmer.WAITS
 				continue
+			if shopper.has("nadine"):
+				shopper.wait = _home().nadine.talk_over()
+				continue
 			shopper.wait = minf(shopper.wait, _luck.randf_range(8.0, 20.0))
+
+
+func _can_talk(name: String) -> bool:
+	var state := _home().state
+	var person: Dictionary = state.people.get(name, {})
+	return person.get("here", false) and not person.get("asleep", false) and not Rescue.is_out(person) and Homestead.where_of(state, name) == Town.STOP
 
 
 # Who's near enough to hear.
@@ -1268,7 +1290,7 @@ func _remark_to_neighbours(seconds: float) -> void:
 		return
 	var home := _home()
 	for shopper in shoppers:
-		if shopper.doing != "sitting" or shopper.get("chatting", "") != "" or not home.voices.may_speak(shopper.id):
+		if shopper.doing != "sitting" or shopper.get("chatting", "") != "" or shopper.has("nadine") or not home.voices.may_speak(shopper.id):
 			continue
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
@@ -3029,6 +3051,37 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float, in
 	return between >= needs - 0.001
 
 
+# Whichever of these counters has the fewest waiting, or 0 for none of them.
+func _shortest(ids: Array) -> int:
+	var best := 0
+	for id: int in ids:
+		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
+			best = id
+	return best
+
+
+# Whether there'd be somewhere to pull over for these goods or dishes if this were one of that kind. The hungry park by the counter they'd pick.
+func has_room_for(vehicle: Dictionary, kind: String, items: Array) -> bool:
+	var sign: Variant = _sign_ahead(vehicle, false)
+	if sign == null:
+		return false
+	var as_one := vehicle.merged({"kind": kind}, true)
+	if vehicle.get("hungry", []).is_empty():
+		return not places_for(as_one, _target(items, sign), sign).is_empty()
+	var counters := _open_counters()
+	var ids := counters.keys().filter(func(id): return items.any(func(dish): return dish in counters[id]))
+	ids.sort()
+	if vehicle.has("for_sign"):
+		var has_it := ids.filter(func(id): return vehicle.for_sign in counters[id] and can_feed(id, vehicle.for_sign))
+		if not has_it.is_empty():
+			ids = has_it
+	var best := _shortest(ids)
+	if best == 0 or _in_queue(best).size() >= Dishes.QUEUE:
+		return false
+	var near := Plot.middle_of(_home().state.builds[best])
+	return not places_for(as_one, near, near.x).is_empty()
+
+
 # The middle of the nearest finished sign that's ahead and close enough to read, or any finished sign at all, or null.
 func _sign_ahead(vehicle: Dictionary, is_read := true) -> Variant:
 	var out: Variant = null
@@ -3071,6 +3124,8 @@ func _send_in(vehicle: Dictionary) -> void:
 		shopper.for_sign = vehicle.for_sign
 	if vehicle.has("lunch"):
 		shopper.lunch = true
+	if vehicle.has("nadine"):
+		shopper.nadine = true
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
 		if vehicle.has("farmer"):
@@ -3188,6 +3243,14 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"to_apply":
 			shopper.doing = "applying"
 			shopper.wait = Staff.WAITS
+			if shopper.has("nadine"):
+				shopper.stood = true
+				shopper.wait = _home().nadine.stands()
+				shopper.facing = PI / 2.0
+				# She's been fed, so she isn't in the way of anyone else who's hungry.
+				for field in ["hungry_for", "lunch"]:
+					_car_of(shopper).erase(field)
+				return
 			if _home().state.builds.has(shopper.sign):
 				shopper.facing = (Plot.middle_of(_home().state.builds[shopper.sign]) - shopper.at).angle()
 			if shopper.get("farmer", false):
@@ -3216,7 +3279,8 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 		"back":
 			shopper.doing = "gone"
 			_home().comers.left(shopper, _car_of(shopper).get("kind", "car"))
-			_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
+			if not shopper.has("nadine"):
+				_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
 
@@ -3449,7 +3513,7 @@ func _pay_at_box(shopper: Dictionary) -> void:
 
 # Some sit a while after buying; the rest head back.
 func _sit_or_go(shopper: Dictionary) -> void:
-	if shopper.rests or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
+	if shopper.rests or shopper.has("nadine") or (not shopper.get("rung", false) and _luck.randf() >= SITS_AFTER) or not _find_seat(shopper):
 		_head_back(shopper)
 
 
@@ -3626,6 +3690,10 @@ func _get_up(shopper: Dictionary) -> void:
 		shopper.carries = ""
 	shopper.at = seat.front
 	_seats_changed()
+	# She's got enough to say already.
+	if shopper.has("nadine"):
+		_head_back(shopper)
+		return
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
 	# Whoever's named in what they say, for if they're away.
 	var named := []
@@ -3717,6 +3785,7 @@ func _make_room() -> void:
 			longest = one
 	if not longest.is_empty():
 		longest.wait = 0.0
+	_home().nadine.make_room()
 
 
 # Whether a visitor's sitting on it.
@@ -3753,6 +3822,10 @@ func _head_back(shopper: Dictionary) -> void:
 		_put_down(shopper)
 	shopper.doing = "back"
 	shopper.is_stuck = _way_to_door(shopper) == null
+	# Nadine stands by her truck a while first, for whoever wants a word (NadineVisits).
+	if shopper.has("nadine") and shopper.get("bought", false) and not shopper.has("stood"):
+		shopper.doing = "to_apply"
+		return
 	# Some stop for a look about first, if nobody's about to want the space.
 	if lively and has_room_to_spare():
 		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id, kind_of(shopper)))
@@ -4070,6 +4143,8 @@ func _paid(shopper: Dictionary) -> void:
 		var ordered: String = shopper.get("ordered", "")
 		_board_sold(ordered if ordered != "" else shopper.item)
 	shopper.bought = true
+	if shopper.has("nadine"):
+		_home().nadine.paid(shopper)
 
 
 # Whether they've paid for something already, so what they buy next is the same customer's.
@@ -4144,7 +4219,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var home := _home()
 	var state := home.state
 	var one := shopper(id)
-	if one.is_empty() or one.get("tempted", false) or one.get("has_added", false):
+	if one.is_empty() or one.get("tempted", false) or one.get("has_added", false) or one.has("nadine"):
 		return false
 	# Asked here, they aren't asked again by the same boards on their way out.
 	_pass_boards(one, Promotion.boards_of(state, till))
@@ -4251,7 +4326,7 @@ func _may_be_tempted(one: Dictionary) -> bool:
 	for field in ["is_stuck", "eats", "tempted", "has_added", "put_off", "unpaid"]:
 		if one.get(field, false):
 			return false
-	for field in ["counter", "awaits", "steps_aside"]:
+	for field in ["counter", "awaits", "steps_aside", "nadine"]:
 		if one.has(field):
 			return false
 	return one.get("ordered", "") == "" and one.get("chatting", "") == "" and one.carries != GRILLED and not Dishes.is_dish(one.carries)

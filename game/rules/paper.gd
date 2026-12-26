@@ -88,6 +88,9 @@ static var BIG: Array[Dictionary] = _chapters() + ([
 	{"id": "winding_house", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return Winding.is_found(state), "head": "OLD WINDING HOUSE FOUND",
 		"words": "The crew from {stop} dug their way into the mine's old winding house. The big wheel still turns, with a few hands on it, and brings the old lamps up from the bottom of the shaft one by one.",
 		"line": "The old winding house turned up in the mine."},
+	{"id": "nadines_book", "pic": "notebook", "is_so": func(state: Dictionary) -> bool: return Nadine.is_in_pen(state), "head": "TRUCKIE'S BOOK GETS A PAGE",
+		"words": "A truckie's notebook of good feeds has a new page in it, for {stop}, and it's in pen. The council has asked if it can be in the book too. It can't.",
+		"line": "A truckie's book of good feeds got a new page, in pen."},
 ] as Array[Dictionary])
 
 

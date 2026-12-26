@@ -244,7 +244,12 @@ func turn(id: String, is_known := false) -> bool:
 	return true
 
 
-# The same for whoever goes by this name, who built something.
+# Of these ids, whichever was named longest ago.
+func longest_ago(ids: Array) -> String:
+	return ids.reduce(func(a, b): return b if _named.get(b, -INF) < _named.get(a, -INF) else a)
+
+
+# The same as turn for whoever goes by this name, who built something.
 func builder_turn(name: String, is_known := false) -> bool:
 	return turn(Whose.id_of(_home().state, name), is_known)
 

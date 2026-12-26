@@ -309,7 +309,7 @@ func _someone_near() -> int:
 	var home := _home()
 	var awake := _awake()
 	for shopper in home.traffic.shoppers:
-		if shopper.doing in STILL and shopper.get("chatting", "") == "" and not shopper.get("put_off", false) \
+		if shopper.doing in STILL and shopper.get("chatting", "") == "" and not shopper.get("put_off", false) and not shopper.has("nadine") \
 				and awake.any(func(name: String) -> bool: return home._spots.get(name, Vector2.INF).distance_to(shopper.at) <= RestTalk.HEARS_WITHIN):
 			return shopper.id
 	return 0
