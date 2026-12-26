@@ -240,7 +240,7 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var out := []
 	var order := Trades.further(state, me)
 	if trade in Trades.asks(state, me):
-		out.append_array([["title", ASKS, ""], ["words", COSTS[Trades.times(state, me, trade)], Brush.LIGHT], ["words", NO_RUSH, Chunky.FAINT], ["ask", "further", FURTHER]])
+		out.append_array([["title", ASKS, ""], ["words", COSTS[Trades.times(state, me, trade)], Brush.LIGHT], ["ask", "further", FURTHER], ["words", NO_RUSH, Chunky.FAINT]])
 	out.append(["words", HOW[trade], Brush.LIGHT])
 	var many := Perks.to_pick(state, me, trade)
 	var next := Perks.next_at(state, me, trade)

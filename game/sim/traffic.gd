@@ -522,9 +522,10 @@ func _goes_for_pastry(car: Dictionary) -> void:
 	car.erase("for_sign")
 
 
-# There's no dish for them, or the line for it's too long. They'll have a pastry if they'd be happy with one, and this is whether.
-func _settles_for_pastry(vehicle: Dictionary) -> bool:
-	if not vehicle.has("or_pastry"):
+# There's no dish for them, or it's too busy for one. They'll have a pastry if they'd be happy with one and there's any left, and this is
+# whether.
+func _settles_for_pastry(vehicle: Dictionary, is_busy := false) -> bool:
+	if not vehicle.has("or_pastry") or is_busy and not vehicle.or_pastry.any(func(item: String) -> bool: return item in _pastries_sold()):
 		return false
 	_goes_for_pastry(vehicle)
 	_think_about_stopping(vehicle)
@@ -649,7 +650,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			vehicle.hungry = []
 		return
 	if not has_hungry_room() or _in_queue(best).size() >= Dishes.QUEUE:
-		if _settles_for_pastry(vehicle):
+		if _settles_for_pastry(vehicle, true):
 			return
 		vehicle.hungry = []
 		home.today.drove_on = home.today.get("drove_on", 0) + 1
@@ -4181,7 +4182,9 @@ func _to_meal(shopper: Dictionary, till: int, meal: String) -> void:
 		shopper.unpaid = false
 		_paid(shopper)
 	shopper.merge({"item": "", "hungry": [meal], "ordered": meal, "orders_only": Tills.takes_orders(_home().state, till), "tempted": true}, true)
-	_car_of(shopper).hungry_for = till
+	var car := _car_of(shopper)
+	car.hungry_for = till
+	car.erase("lunch")
 
 
 # Every board of a till has had its chance with them, so a lot of boards round one till tempt nobody more than one does.
