@@ -413,6 +413,7 @@ func _finish(who: Variant, lots: int) -> void:
 		work.jobs.pop_front()
 		work.left = _first_takes(work)
 	_put(who, work)
+	_home().costs.turned(_times(recipe.takes, lots), job.item, made)
 	_find_room(who)
 	_home().change({"do": "made", "who": who, "by": job.by, "item": job.item, "many": made, "is_last": job.many == 0, "in_hand": left == 0})
 

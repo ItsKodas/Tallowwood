@@ -38,7 +38,7 @@ const ACTIONS := [
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
-	{"id": "business", "group": "Panels", "name": "Business", "tip": "Run the business: what's sold, staff, the sign and today's takings", "keys": [{"key": KEY_Y}], "heard": [ON_FOOT]},
+	{"id": "business", "group": "Panels", "name": "Business", "tip": "Run the business: what's sold, staff, the sign and the money", "keys": [{"key": KEY_Y}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, or have a nap by day", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},

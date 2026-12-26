@@ -896,9 +896,11 @@ func _plate_into(id: int, plate: Dictionary) -> bool:
 # During the day: the plate back in a fridge (see _put_back), or with nowhere to go, rotten food now, into storage or on a pile
 # beside them, and counted as gone rotten.
 func _plate_back(walker: Dictionary) -> void:
+	var dish: String = walker.carries
 	if _put_back(walker):
 		return
 	var home := _home()
+	home.costs.wasted({dish: 1})
 	home.put_down_rotten(1, walker.at, true)
 	home.today.rotted = home.today.get("rotted", 0) + 1
 
@@ -908,8 +910,10 @@ func _plate_back(walker: Dictionary) -> void:
 func put_plates_back() -> int:
 	var rotted := 0
 	for walker in walkers:
+		var dish: String = walker.carries
 		if not _put_back(walker):
 			rotted += 1
+			_home().costs.wasted({dish: 1})
 			_home().put_down_rotten(1, walker.at, true)
 	return rotted
 

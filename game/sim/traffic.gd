@@ -3650,6 +3650,7 @@ func _donate(at: Vector2) -> void:
 	_home().today.tips = _home().today.get("tips", 0) + coins
 	_home().today.donated = _home().today.get("donated", 0) + coins
 	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
+	_home().change({"do": "donated", "many": coins})
 
 
 # Someone's about to drive on for want of parking, so whoever's been resting longest gets up. Not someone who's having a meal, or

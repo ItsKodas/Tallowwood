@@ -12,8 +12,9 @@ var _land: WeakRef
 # Real seconds since the last pass, and the game hour it ran at (below 0 until the first step).
 var _since := 0.0
 var _ran_at := -1.0
-# What rotted in the pass going on.
+# What rotted in the pass going on, and how many of each thing, for the books.
 var _rotted := 0
+var _off := {}
 
 
 func _init(land: Homestead) -> void:
@@ -44,6 +45,7 @@ func run() -> int:
 	_since = 0.0
 	_ran_at = Ages.now
 	_rotted = 0
+	_off = {}
 	var builds := {}
 	for id in state.builds:
 		var build: Dictionary = state.builds[id]
@@ -67,6 +69,7 @@ func run() -> int:
 		home.set_build(id, {"slots": builds[id]})
 	for name in people:
 		home.set_person(name, people[name])
+	home.costs.wasted(_off)
 	# Goods in the Stocker's arms are only stamped, so they don't count as fresh wherever they're put down. They're the
 	# host's own, so nothing's sent.
 	for walker in home.staff.walkers:
@@ -126,6 +129,7 @@ func _aged(row: Array, at: String) -> Variant:
 
 # This many of the slot, the first to go off, turn into rotten food.
 func _rot(row: Array, i: int, many: int) -> void:
+	_off[row[i].item] = _off.get(row[i].item, 0) + many
 	_rotted += rot(row, i, many)
 
 

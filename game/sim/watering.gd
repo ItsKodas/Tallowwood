@@ -151,7 +151,7 @@ func bigger_tank(name: String) -> String:
 		return Carpentry.still_needs(next.cost, pockets.count)
 	pockets.keep()
 	land.today.tank = land.today.get("tank", 0) + next.money
-	land.change({"do": "money", "money": state.money - next.money})
+	land.change({"do": "money", "money": state.money - next.money, "spent": {Books.SUPPLIES: next.money}})
 	land.set_build(id, {"size": Water.size_of(state.builds[id]) + 1})
 	land.change({"do": "bigger_tank", "by": name, "id": id})
 	return ""

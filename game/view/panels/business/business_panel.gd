@@ -3,7 +3,7 @@ extends ChunkyPanel
 
 # The Y screen: running the business, in tabs. Counters has a card for each till in one zone: it opens on the zone I'm
 # standing in, or the nearest, and the arrows go through the rest. The other tabs are about the whole place, so they have its
-# name there instead: Staff is who works here, Sign what the road sign shows, and Today how the day's going. OPEN at the top
+# name there instead: Staff is who works here, Sign what the road sign shows, and Money what each day made. OPEN at the top
 # is the whole stop's, every zone at once, and a click closes or opens the lot. Everything in it works from anywhere.
 # Closing it tells everyone else which tills I changed, once each.
 
@@ -21,8 +21,8 @@ signal edit_till(till: int)
 const COUNTERS := "Counters"
 const STAFF := "Staff"
 const SIGN := "Sign"
-const TODAY := "Today"
-const TABS := [COUNTERS, STAFF, SIGN, TODAY]
+const MONEY := "Money"
+const TABS := [COUNTERS, STAFF, SIGN, MONEY]
 const ZONE_OF := "zone %d of %d"
 # At the top of the other tabs, when the place has no name yet.
 const NO_NAME := "The truck stop"
@@ -59,10 +59,10 @@ var _money := ChunkyLine.new([])
 var _tabs := {}
 var staff_tab := StaffTab.new()
 var sign_tab := SignTab.new()
-var today_tab := TodayTab.new()
+var money_tab := MoneyTab.new()
 var _list := Chunky.stack([], 8)
 # The cards and the other tabs, only the open one showing.
-var _body := Chunky.stack([_list, staff_tab, sign_tab, today_tab], 0)
+var _body := Chunky.stack([_list, staff_tab, sign_tab, money_tab], 0)
 var _scroll := ChunkyScroll.new(_body)
 # {till: TillCard}, lowest id first.
 var _cards := {}
@@ -103,10 +103,11 @@ func _init(open_tab: String, open_zone: int) -> void:
 	note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	staff_tab.pick.connect(func(name: String): pick.emit(name))
 	staff_tab.turned.connect(func(): _scroll.scroll_vertical = 0)
+	money_tab.turned.connect(func(): _scroll.scroll_vertical = 0)
 	# As wide as a card on every tab, so going between them doesn't jump.
 	_body.custom_minimum_size.x = TillCard.WIDTH
 	_scroll.at_most = LEAST_LIST
-	super([_head, tabs, _scroll, note], 14.0, 10)
+	super([_head, tabs, money_tab.pinned, _scroll, note], 14.0, 10)
 	show_tab(tab)
 
 
@@ -154,10 +155,11 @@ func show_tab(name: String) -> void:
 	_list.visible = tab == COUNTERS
 	staff_tab.visible = tab == STAFF
 	sign_tab.visible = tab == SIGN
-	today_tab.visible = tab == TODAY
+	money_tab.visible = tab == MONEY
+	money_tab.pinned.visible = tab == MONEY
 	# Staff opens on everyone's cards, and a click on it goes back to them.
 	staff_tab.edit("")
-	for each: Control in [staff_tab, sign_tab, today_tab]:
+	for each: Control in [staff_tab, sign_tab, money_tab]:
 		if each.visible:
 			each.refresh()
 	_draw_head()
@@ -197,12 +199,12 @@ func refresh_for(change: Dictionary) -> void:
 		"shop", "money":
 			_draw_head()
 			sign_tab.refresh()
-			today_tab.refresh()
-		"sale":
-			today_tab.refresh()
-		# A new day: yesterday's profit and what's been taken. Main closes Y at the morning card, but it's right either way.
+			_refresh_money()
+		"sale", "donated", "wasted":
+			_refresh_money()
+		# A new day, with yesterday put with the others. Main closes Y at the morning card, but it's right either way.
 		"morning":
-			today_tab.refresh()
+			_refresh_money()
 			sign_tab.refresh()
 		"rest_open", "called":
 			_draw_head()
@@ -218,13 +220,14 @@ func refresh_for(change: Dictionary) -> void:
 				card.show_keep()
 		"staff":
 			staff_tab.refresh()
-			today_tab.refresh()
+			_refresh_money()
 		# A new chapter has room for more staff.
 		"unlock":
 			staff_tab.refresh()
-		# The hour moves who's on shift, which is what the Staff tab's "already works this" follows.
+		# The hour moves who's on shift, which is what the Staff tab's "already works this" follows, and what they've cost so far.
 		"clock":
 			staff_tab.refresh()
+			_refresh_money()
 		"zone", "zone_name", "zone_cells", "kept_out":
 			staff_tab.refresh()
 			if not zone in _zone_ids():
@@ -236,6 +239,12 @@ func refresh_for(change: Dictionary) -> void:
 				show_tab(SIGN)
 			elif tab == COUNTERS and _tills() != _shown:
 				_draw_body()
+
+
+# Only while it's showing, as things sell all day.
+func _refresh_money() -> void:
+	if tab == MONEY:
+		money_tab.refresh()
 
 
 func _redraw_old() -> void:
