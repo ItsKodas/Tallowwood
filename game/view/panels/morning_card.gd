@@ -34,6 +34,13 @@ const SEASON := {
 	Seasons.SUMMER: "Summer's here. Hot and dry to start with, then in about ten days the rain breaks and it's the wet.",
 }
 const SEASONS_BEGIN := "The district has seasons now. It's %s."
+# All there's room for on the short card.
+const SEASON_SHORT := {
+	Seasons.AUTUMN: "Autumn's here.",
+	Seasons.WINTER: "Winter's here, and so is the dry.",
+	Seasons.SPRING: "Spring's here.",
+	Seasons.SUMMER: "Summer's here. The rain's ten days off.",
+}
 const DYING := "%s will die by the morning after next with no water."
 # Once some of them have only today left.
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
@@ -154,10 +161,12 @@ func _rows(gone: Array, sold: int) -> Array:
 	var rows := [Chunky.label("%s is done" % Seasons.words(report.day), Chunky.TITLE)]
 	if report.has("season"):
 		rows = [_title(report.season.title, report.season.icon)]
-		if not _is_short:
+		if _is_short:
+			rows.append(Chunky.paragraph(SEASON_SHORT[report.season.icon], WIDTH, Brush.WORDS - 1))
+		else:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
-			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
+			rows.append(Chunky.label("%s is done" % Seasons.words(report.day), Brush.WORDS + 1))
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]

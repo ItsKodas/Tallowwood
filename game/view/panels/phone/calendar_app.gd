@@ -1,8 +1,8 @@
 class_name CalendarApp
 extends VBoxContainer
 
-# The year on the phone, a season at a time: its days (CalendarGrid) with what's on them, a line about each thing on the one that's
-# picked, and down the side what can be planted that season and the next. What's on every year is in Happenings. Tomorrow's weather
+# The year on the phone, a season at a time: its days (CalendarGrid) with what's on them, and down the side a line about each thing on the
+# one that's picked, then what can be planted that season and the next. What's on every year is in Happenings. Tomorrow's weather
 # and what'll be ripe are only for a Grower with Paddock rounds, and nothing here says so to anyone else.
 
 const HEADING := "Year %d, %s"
@@ -32,8 +32,6 @@ const AHEAD := Seasons.YEAR
 const HEARS := ["order", "unlock", "tiers", "perks"]
 const HEARS_OF_CROPS := ["soil", "garden", "build", "piece"]
 const WORDS := Brush.WORDS - 1
-# How much of the height what's on a day gets, from three lines of words to two icons. The wheel moves the rest.
-const LINES_SHARE := 0.11
 
 var grid := CalendarGrid.new()
 var before_button := ChunkyButton.new([{"icon": "left"}], func(): turn(-1))
@@ -47,9 +45,8 @@ var _title := Chunky.label("", Chunky.TITLE)
 var _day := Chunky.label("", Brush.WORDS + 1)
 var _when := Chunky.label("", WORDS, Chunky.FAINT)
 var _lines := Chunky.stack([], 2)
-var _scroll := ChunkyScroll.new(_lines)
-var _side := Chunky.stack([], 12)
-var _side_scroll := ChunkyScroll.new(_side)
+var _crops := Chunky.stack([], 12)
+var _side_scroll := ChunkyScroll.new(Chunky.stack([Chunky.stack([_day, _when, _lines], 2), _crops], 14))
 var _is_stale := true
 # The day it last showed, and when a delivery's line next reads differently, as Pages.now counts.
 var _today := 0
@@ -67,16 +64,13 @@ func _init() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.picked.connect(pick)
-	_scroll.fills = true
-	var left := Chunky.stack([grid, Chunky.row([_day, _when], 10), _scroll], 6)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# As tall as the panel, whatever's in it: the wheel moves the rest.
 	_side_scroll.at_most = 0.0
 	_side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var panel := ChunkyPanel.new([_side_scroll], ParkingApp.PAD, 8)
 	panel.line = PhonePanel.EDGE
 	panel.custom_minimum_size.x = ParkingApp.WIDE
-	var body := Chunky.row([left, panel], 10)
+	var body := Chunky.row([grid, panel], 10)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(body)
 
@@ -85,15 +79,7 @@ func _ready() -> void:
 	Session.changed.connect(func(change: Dictionary):
 		if change.do in HEARS or change.do in HEARS_OF_CROPS and does_rounds(Session.state, Whose.id_of(Session.state, Session.me)):
 			_is_stale = true)
-	resized.connect(_fit)
-	_fit()
 	refresh()
-
-
-func _fit() -> void:
-	var icon := ceilf((IconPictures.SIZE + 2) * Brush.new(self).each)
-	var least := maxf(icon, ceilf(Brush.words_size("A\nA\nA", -1.0, WORDS).y))
-	_scroll.at_most = clampf(floorf(size.y * LINES_SHARE), least, maxf(least, icon * 2.0 + 2.0))
 
 
 # The season and the day I'm looking at, for the phone to come back to.
@@ -263,7 +249,7 @@ func _show_lines(lines: Array) -> void:
 	if lines == _shown_lines and _lines.get_child_count() > 0:
 		return
 	_shown_lines = lines
-	_scroll.scroll_vertical = 0
+	_side_scroll.scroll_vertical = 0
 	_empty(_lines)
 	if lines.is_empty():
 		_lines.add_child(_words(NOTHING_ON, Chunky.FAINT))
@@ -275,8 +261,7 @@ func _show_side(both: Array, season: String) -> void:
 	if [both, season] == _shown_side:
 		return
 	_shown_side = [both, season]
-	_side_scroll.scroll_vertical = 0
-	_empty(_side)
+	_empty(_crops)
 	var heads := [PLANT_IN % Seasons.NAMES[season], NEXT % Seasons.NAMES[Seasons.after(season)]]
 	for i in 2:
 		var list := Chunky.stack([_words(heads[i], Brush.LIGHT, Brush.WORDS + 1)], 0)
@@ -284,7 +269,7 @@ func _show_side(both: Array, season: String) -> void:
 			list.add_child(_words(NO_CROPS, Chunky.FAINT))
 		for crop: String in both[i]:
 			list.add_child(_row(crop, Things.ITEMS[crop].name))
-		_side.add_child(list)
+		_crops.add_child(list)
 
 
 func _row(icon: String, text: String) -> Control:
