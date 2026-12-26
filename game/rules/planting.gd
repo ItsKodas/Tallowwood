@@ -74,8 +74,11 @@ static func least(state: Dictionary) -> Dictionary:
 			if not Tills.is_open(state, id):
 				continue
 			var list := Tills.list_of(state, id)
-			# Nor for a dish we've been told to let run out.
-			var items: Array = Tills.listed_here(state, zone, list).filter(func(item: String) -> bool: return not RunningLow.is_left(state, item))
+			# Nor for a dish we've been told to let run out, once it has.
+			var items := Tills.listed_here(state, zone, list)
+			if items.any(func(item: String) -> bool: return RunningLow.is_left(state, item)):
+				var on := Tills.still_on(state, items)
+				items = items.filter(func(item: String) -> bool: return item in on or not RunningLow.is_left(state, item))
 			if Tills.every_dish_applies(state, state.builds[id], zone, list):
 				items = items + Tills.dishes_now(state, zone)
 			for item: String in items:

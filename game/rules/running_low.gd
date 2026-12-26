@@ -3,7 +3,7 @@ extends RefCounted
 
 # What the menus are about to run out of that can't be planted for a while. Staff never order food, so the morning card says so, with one
 # order from Kerr's for all of it, and Leave it, which keeps quiet about those dishes till the season's over. A dish nobody orders for comes
-# off the menu by itself when it's gone (Tills.is_on), and goes back on when there's more, so nothing here ever changes a menu.
+# off the menu by itself when it's gone (Tills.still_on), and goes back on when there's more, so nothing here ever changes a menu.
 # Wheat's in it for a bakery, which goes by the flour it's been using. Worked out from the state alone, by each PC for its card and by the
 # host when a button's pressed.
 
@@ -18,13 +18,16 @@ const LOOKS_BACK := 3
 # What stands for everything baked, among the dishes.
 const BAKING := "flour"
 const SORTED := "That's already sorted."
+const CHANGED := "That's changed. Have another look."
 const ORDER := "order"
 const LEAVE := "leave"
 
 
-# {dishes: what's nearly out, BAKING for a bakery, items: what they're short of, are_out: whether there's none left for any of them, goods: {item: how
-# many to order}, price, makes: about what's made from it sells for}, or {} with nothing nearly out.
-static func find(state: Dictionary) -> Dictionary:
+# {dishes: what's nearly out, BAKING for a bakery, none: what they take that we've none of, few: and what we've only a little of, off: the dishes
+# that are off the menu already, without: what's in none or few that costs more than it brings in, goods: {item: how many to order}, price, makes: about what that brings in, less what else goes in them}, or {} with
+# nothing nearly out. goods is {} when it'd cost more than it brings in, as for hot chips, and never has any for a dish like that. It's as much as
+# we can pay for, if that's still worth it. With only, it's about those and nothing else.
+static func find(state: Dictionary, only := []) -> Dictionary:
 	var lots := {}
 	var have := {}
 	var a_day := _sold_a_day(state)
@@ -34,7 +37,7 @@ static func find(state: Dictionary) -> Dictionary:
 	var left := {}
 	for dish: String in dishes:
 		var short := _waiting(state, dish)
-		if short.is_empty() or is_left(state, dish):
+		if short.is_empty() or is_left(state, dish) or not only.is_empty() and not dish in only:
 			continue
 		if have.is_empty():
 			have = _have(state)
@@ -42,25 +45,76 @@ static func find(state: Dictionary) -> Dictionary:
 		for item: String in short:
 			fewest = minf(fewest, float(have.get(item, 0)) / short[item])
 		var uses: float = a_day.get(dish, 0.0)
-		if fewest < maxf(LOW, uses * DAYS_LEFT):
+		var made := _made(have, dish)
+		if fewest + made < maxf(LOW, uses * DAYS_LEFT):
 			left[dish] = fewest
-			lots[dish] = maxi(LOTS, ceili(uses * DAYS - fewest))
-	if lots.is_empty():
+			if _brings_in(state, dish) > _costs(state, dish):
+				lots[dish] = maxi(LOTS, ceili(uses * DAYS - fewest - made))
+	if left.is_empty():
 		return {}
 	while Pages.stacks(_goods(state, lots, left, have)) > Pages.STACKS:
-		var most: String = lots.keys().reduce(func(a, b): return b if lots[b] > lots[a] else a)
-		lots[most] -= 1
-	var items := []
-	var makes := 0.0
-	for dish: String in lots:
-		for item: String in _waiting(state, dish):
+		lots[_most(lots)] -= 1
+	var none := []
+	var few := []
+	for dish: String in left:
+		var takes := _waiting(state, dish)
+		for item: String in takes:
 			var says := "wheat" if item == BAKING else item
-			if not says in items and float(have.get(item, 0)) / _waiting(state, dish)[item] < maxf(LOW, a_day.get(dish, 0.0) * DAYS_LEFT):
-				items.append(says)
-		makes += lots[dish] * _worth(state, dish)
+			if says in none or says in few:
+				continue
+			if have.get(item, 0) == 0 and have.get(says, 0) == 0:
+				none.append(says)
+			elif float(have.get(item, 0)) / takes[item] < maxf(LOW, a_day.get(dish, 0.0) * DAYS_LEFT):
+				few.append(says)
+	var on := Tills.still_on(state, left.keys())
+	# What isn't in the order, as it's only for dishes that wouldn't pay for it.
+	var without := []
+	for dish: String in left:
+		without.append_array(_waiting(state, dish).keys().filter(func(item: String) -> bool: return not lots.has(dish) and item in none + few and not item in without))
+	for dish: String in lots:
+		without = without.filter(func(item: String) -> bool: return not _waiting(state, dish).has(item))
+	return {"dishes": left.keys(), "none": none, "few": few, "without": without, "off": left.keys().filter(func(dish: String) -> bool: return not dish in on)}.merged(
+		_order(state, lots, left, have))
+
+
+# {goods, price, makes}, for lots more of each.
+static func _order(state: Dictionary, lots: Dictionary, left: Dictionary, have: Dictionary) -> Dictionary:
+	var all := _priced(state, lots, left, have)
+	var fewer := lots.duplicate()
+	var out := all
+	while out.price > state.money and fewer.values().any(func(many: int) -> bool: return many > 1):
+		fewer[_most(fewer)] -= 1
+		out = _priced(state, fewer, left, have)
+	if out.price > state.money or out.makes <= out.price:
+		out = all
+	return out if out.makes > out.price else {"goods": {}, "price": 0, "makes": 0}
+
+
+static func _priced(state: Dictionary, lots: Dictionary, left: Dictionary, have: Dictionary) -> Dictionary:
 	var goods := _goods(state, lots, left, have)
-	return {"dishes": lots.keys(), "items": items, "are_out": left.values().all(func(many: float) -> bool: return many < 1.0), "goods": goods,
-		"price": Pages.price(FROM, goods) + Pages.fee(FROM, Pages.STANDARD), "makes": roundi(makes)}
+	var makes: float = lots.keys().reduce(func(sum: float, dish: String) -> float: return sum + lots[dish] * _brings_in(state, dish), 0.0)
+	return {"goods": goods, "price": Pages.price(FROM, goods) + Pages.fee(FROM, Pages.STANDARD), "makes": roundi(makes)}
+
+
+static func _most(lots: Dictionary) -> String:
+	return lots.keys().reduce(func(a: String, b: String) -> String: return b if lots[b] > lots[a] else a)
+
+
+# How many lots of it are made already, cut for the fryer too.
+static func _made(have: Dictionary, dish: String) -> int:
+	if dish == BAKING:
+		return 0
+	return floori((have.get(dish, 0) + have.get(Dishes.fried_from(dish), 0)) / float(Dishes.gives(dish)))
+
+
+# What a lot's worth of what can't be planted is, from Kerr's.
+static func _costs(state: Dictionary, dish: String) -> float:
+	var takes := _waiting(state, dish)
+	return takes.keys().reduce(func(sum: float, item: String) -> float: return sum + takes[item] * _each(item), 0.0)
+
+
+static func _each(item: String) -> float:
+	return Pages.BUSINESSES[FROM].sells.get(item, 0) / float(Pages.pack_of(item))
 
 
 # {dish: [the open tills that list it by name, or are left with nothing by Every dish]}
@@ -167,21 +221,25 @@ static func _flour_in(item: String) -> float:
 	return Baking.BAKES[BAKING].needs / float(Baking.BAKES[BAKING].gives)
 
 
-# About what a lot sells for. A bag of flour's worth is what the baking's been fetching.
-static func _worth(state: Dictionary, dish: String) -> float:
+# About what a lot sells for, less what else goes in it that has to be bought. For a bag of flour, it's what the baking's been fetching.
+static func _brings_in(state: Dictionary, dish: String) -> float:
 	if dish != BAKING:
-		return Dishes.gives(dish) * Dishes.price(dish)
+		var takes := Dishes.takes(dish)
+		return takes.keys().reduce(func(sum: float, item: String) -> float: return sum if Things.CROPS.has(item) else sum - takes[item] * _each(item),
+			float(Dishes.gives(dish) * Dishes.price(dish)))
 	var bags := 0.0
 	var paid := 0.0
+	var cost := 0.0
 	for page: Dictionary in Books.pages(state).slice(0, -1).slice(-LOOKS_BACK):
 		for item: String in page.sold:
 			if _is_baked(state, item):
 				bags += page.sold[item][0] * _flour_in(item)
 				paid += page.sold[item][1]
-	return paid / bags if bags > 0.0 else 0.0
+				cost += page.sold[item][2] / 100.0
+	return (paid - maxf(cost - bags * _each(BAKING), 0.0)) / bags if bags > 0.0 else 0.0
 
 
-# {item: how many}: anywhere at the stop or on anyone here, made up, still in the ground, and on its way here.
+# {item: how many}: anywhere at the stop or on anyone here, still in the ground, and on its way here.
 static func _have(state: Dictionary) -> Dictionary:
 	var out := Discovered.held(state, true)
 	for soil: Variant in state.get("soil", {}).values():
@@ -190,11 +248,5 @@ static func _have(state: Dictionary) -> Dictionary:
 	for order: Dictionary in state.get("orders", {}).values():
 		for item: String in order.get("goods", {}):
 			out[item] = out.get(item, 0) + order.goods[item]
-	# What's made already is as good as what it's made from.
-	for dish: String in Dishes.ALL + Dishes.CUT:
-		if out.get(dish, 0) > 0:
-			var takes := Dishes.takes(dish)
-			for item: String in takes:
-				out[item] = out.get(item, 0) + floori(out[dish] / float(Dishes.gives(dish))) * takes[item]
 	out[BAKING] = out.get(BAKING, 0) + floori(out.get("wheat", 0) / float(Baking.MILL_TAKES.wheat))
 	return out

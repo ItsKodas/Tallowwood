@@ -8,7 +8,7 @@ extends RefCounted
 # day, round midnight too. "has:pond" is one that's finished anywhere at the stop, "grows:pumpkins" is in the ground and at least half grown, and
 # "sells:loaves" is on a till's list. "" is always true, for a line about nothing in particular.
 #
-# Something new to go by, such as a season, is a word in KNOWS and a line in facts.
+# Something new to go by is a word in KNOWS and a line in facts.
 
 const KNOWS := {
 	# The sky. In the first and last few minutes of rain it's neither dry nor raining, so nobody's caught out by the change.
@@ -18,7 +18,8 @@ const KNOWS := {
 	"dawn": "before 7", "morning": "up to noon", "midday": "11 to 2", "afternoon": "noon to 5", "dusk": "5 to 7", "day": "6 to 7 at night", "night": "7 at night to 6",
 	"late": "10 at night to 5",
 	# Both, for what's mostly said.
-	"sunny": "the sun's out", "hot": "the sun's out in the middle of the day", "stars": "a clear night, out from under any roof",
+	"sunny": "the sun's out", "hot": "the sun's out in the middle of the day, and it isn't winter", "stars": "a clear night, out from under any roof",
+	"autumn": "", "winter": "", "spring": "", "summer": "",
 	# Where they are.
 	"stop": "at the stop", "town": "in Tallowwood", "cab": "in Wal's cab", "indoors": "shut in by walls", "covered": "the rain can't reach them",
 	"open": "nothing over them",
@@ -62,6 +63,7 @@ static func facts(state: Dictionary, at: Variant, more := [], place := Town.STOP
 	var out := {HOUR: fposmod(hour, 24.0), STATE: state, place: true}
 	for word: String in more:
 		out[word] = true
+	out[Seasons.of(state.day)] = true
 	_put_sky(out, state, hour)
 	_put_time(out, out[HOUR])
 	var is_covered := true
@@ -98,7 +100,7 @@ static func _put_sky(out: Dictionary, state: Dictionary, hour: float) -> void:
 	out.clear = out.dry and sky.cloud < CLEAR
 	out.grey = out.dry and sky.cloud >= GREY
 	if out.dry:
-		for rain in Weather.rains(state.number, state.day, Weather.forced_in(state)):
+		for rain in Weather.rains(state.number, state.day, Weather.forced_in(state), Seasons.began(state)):
 			if rain.to <= hour and hour - rain.to < RAIN_WITHIN:
 				out.after_rain = true
 			elif rain.from > hour and rain.from - hour < RAIN_WITHIN:
@@ -116,7 +118,7 @@ static func _put_time(out: Dictionary, hour: float) -> void:
 	out.dusk = _is_between(hour, 17.0, 19.0)
 	out.late = _is_between(hour, 22.0, 5.0)
 	out.sunny = out.clear and _is_between(hour, SUN.x, SUN.y)
-	out.hot = out.clear and _is_between(hour, HEAT.x, HEAT.y)
+	out.hot = out.clear and not out.has(Seasons.WINTER) and _is_between(hour, HEAT.x, HEAT.y)
 
 
 # Whether everything a line needs is true.

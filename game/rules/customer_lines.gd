@@ -348,7 +348,7 @@ const PASSING := {
 		"I'm a morning person. I'm sorry. I know.",
 		"I beat the alarm. First time in my life.",
 	],
-	"6-8 clear": [
+	"6-8 clear !summer": [
 		"There was mist sitting in the low paddocks. Gorgeous.",
 	],
 	"9-11.5": [
@@ -659,6 +659,8 @@ const CHATS := {
 	],
 	"hot": [
 		["Hot, isn't it?", "I've left a bit of myself on the car seat."],
+	],
+	"hot summer": [
 		["It's not the heat, it's the humidity.", "It's the heat."],
 	],
 	"after_rain": [
@@ -812,7 +814,8 @@ const NOTES := {
 	"trucker": ["From a tired truckie. Cheers.", "Ten hours down, two to go. Ta.", "Better than any truck bay."],
 	"caravan": ["From the van with the wonky awning.", "Best place we've stopped in a month."],
 	"car": ["The kids stopped fighting. Thank you."],
-	"campfire night dry": ["Thanks for the fire.", "Haven't been this warm all week."],
+	"campfire night dry": ["Thanks for the fire."],
+	"campfire night dry !summer": ["Haven't been this warm all week."],
 	"flowers|planter": ["For the flowers.", "Buy more flowers!"],
 	"birdbath": ["The kids loved the birdbath.", "For the birds. And the bath."],
 	"pond": ["For the frogs.", "Love the pond."],

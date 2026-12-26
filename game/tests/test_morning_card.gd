@@ -145,6 +145,8 @@ func test_everything_at_once_still_fits(t):
 		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
 		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
 		"dying": {"lettuces": big, "radishes": big}, "ring": Pages.BY, "season": {"icon": Seasons.WINTER, "title": "Year 1, Winter 1", "lines": [MorningCard.SEASON[Seasons.WINTER]], "short": MorningCard.SEASON_SHORT[Seasons.WINTER]},
+		"low": {"dishes": ["corn_salad", "pumpkin_wrap", "hot_chips"], "none": ["sweet_corn", "pumpkins"], "few": ["potatoes", "tomatoes"], "without": ["sweet_corn", "potatoes"],
+			"off": ["corn_salad", "pumpkin_wrap"], "goods": {"pumpkins": 9}, "price": big, "makes": big, "can_pay": true},
 	}
 	for many_sold in [3, 20, Things.GOODS.size()]:
 		report.sold = {}
@@ -159,7 +161,7 @@ func test_everything_at_once_still_fits(t):
 		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.staff_left[0],
 				"Wages came to $%d." % big, TownWords.town_news(), TownWords.at_berts(report.at_berts)]:
 			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
-		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 2, "and the buttons to ring Merv and start the day")
+		t.ok(card.find_children("", "ChunkyButton", true, false).size() in [2, 4], "and the buttons to ring Merv and start the day, with two for what's low if there's room")
 		if many_sold > 3:
 			t.ok(words.any(func(line): return line.ends_with("more things") or line.ends_with("things sold")), "the rest of what sold, or all of it, is one line")
 		# It leaves out no more than it must: trying each way in turn stops at the same one.

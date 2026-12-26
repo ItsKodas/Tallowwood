@@ -84,7 +84,7 @@ static func drop_bad(state: Dictionary) -> void:
 			state.discovered.erase(item)
 
 
-# Everything anyone's carrying and everything in storage, on the ground or made and waiting, as {item: many}. With only_here,
+# Everything anyone's carrying (staff only what goes in dishes: Staff.in_arms) and everything in storage, on the ground or made and waiting, as {item: many}. With only_here,
 # not what's gone off with someone who isn't playing.
 static func held(state: Dictionary, only_here := false) -> Dictionary:
 	var out := {}
@@ -93,6 +93,12 @@ static func held(state: Dictionary, only_here := false) -> Dictionary:
 			_add_person(out, person)
 	for build: Dictionary in state.builds.values():
 		_add_slots(out, build.get("slots"))
+		var basket: Dictionary = build.get("basket", {})
+		_add(out, basket.get("food"), int(basket.get("count", 0)))
+		var hanging: Dictionary = build.get("hanging", {})
+		_add(out, hanging.get("item"), int(hanging.get("count", 0)))
+	for item: String in state.get("in_arms", {}):
+		_add(out, item, state.in_arms[item])
 	for work: Variant in state.get("work", {}).values():
 		if work is Dictionary:
 			_add_ready(out, work)

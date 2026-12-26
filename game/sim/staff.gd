@@ -1054,6 +1054,31 @@ func put_plates_in(copy: Dictionary) -> Array:
 	return out
 
 
+# What they've got in their arms that goes in a dish, and any plates: {item: how many}. Every PC's told (in_arms), so nothing comes off a menu
+# while it's being carried in.
+func in_arms() -> Dictionary:
+	var out := {}
+	for walker in walkers:
+		for load: Dictionary in walker.get("loads", []):
+			if _goes_in_dishes(load.item):
+				out[load.item] = out.get(load.item, 0) + load.many
+		var plate: String = walker.get("carries", "")
+		if Dishes.is_dish(plate):
+			out[plate] = out.get(plate, 0) + 1
+	return out
+
+
+static var _IN_DISHES := {}
+
+
+static func _goes_in_dishes(item: String) -> bool:
+	if _IN_DISHES.is_empty():
+		for dish: String in Dishes.ALL + Dishes.CUT:
+			_IN_DISHES[dish] = true
+			_IN_DISHES.merge(Dishes.takes(dish))
+	return _IN_DISHES.has(item)
+
+
 # At bedtime, the goods they're carrying are put away too, and what they've done since the last whole hour is counted.
 func put_goods_away() -> void:
 	for walker in walkers:
