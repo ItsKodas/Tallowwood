@@ -2214,9 +2214,9 @@ func _why_not_down(cell: Vector2i) -> String:
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
 
 
-# Whether a right click leaves this with me: every tool, the flashlight too. Dragging it into open storage still puts it away.
+# Whether a right click leaves this with me: every tool, the flashlight and the water bottle too. Dragging it into open storage still puts it away.
 static func stays_with_me(item: String) -> bool:
-	return Things.is_a_tool(item) or item in Things.OFF_HAND
+	return Things.is_kept_on(item)
 
 
 # Puts what's in my hand into the storage or onto the pile under the pointer, or down on the ground.

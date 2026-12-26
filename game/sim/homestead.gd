@@ -1140,7 +1140,7 @@ func arrive(name: String, look: Dictionary) -> void:
 	elif state.get("kits", false):
 		_give_kit(person)
 	if Energy.is_on(state):
-		_give_bottle(person)
+		give_bottle(person)
 	Watering.fill_in(person)
 	# Whoever comes is at the stop, wherever they were when they went.
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
@@ -1180,7 +1180,7 @@ static func _give_kit(person: Dictionary) -> void:
 
 # A full water bottle, once for everyone, on older saves too. In the backpack, as it's drunk from there and their hotbar's for tools.
 # With no room for it, it waits for next time.
-static func _give_bottle(person: Dictionary) -> void:
+static func give_bottle(person: Dictionary) -> void:
 	if person.get("has_bottle", false):
 		return
 	person.has_bottle = Water.has_bottle(person) or Carry.put_in(person, "pack", Things.BOTTLE, 1) == 0 or Carry.put(person, Things.BOTTLE, 1) == 0
@@ -3097,9 +3097,9 @@ func _why_not_near_storage(name: String, id: int) -> String:
 	return "" if is_near_storage(_spots[name], state.builds[id], in_the_way(), REACH_SLACK) else TOO_FAR
 
 
-# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
+# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, their water bottle, and backpacks.
 static func stays_on_you(item: String) -> bool:
-	return Things.is_a_tool(item) or item in Things.PACKS
+	return Things.is_a_tool(item) or item == Things.BOTTLE or item in Things.PACKS
 
 
 # What a till sells. Anyone, from anywhere.

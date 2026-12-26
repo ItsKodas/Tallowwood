@@ -67,6 +67,7 @@ One unit waters one garden tile for a day. A wide sprinkler uses up to 40 a day.
 |---|---|
 | Sprinklers and wide sprinklers | Water troughs, the coffee machine, the servo's taps, the car wash, showers and toilets, motel bathrooms, the pool |
 | **A garden tap,** new: fill your can anywhere there's a pipe. 2 planks and 1 stone | Fountains |
+| **A sink,** added on 26 December: [its own design](2026-12-26-sink-and-bottle-design.md) | |
 | Farmhands use taps too | |
 
 **Nothing in the game today that works without water starts needing it.** Kitchens stay as they are.

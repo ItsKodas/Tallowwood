@@ -125,6 +125,7 @@ func drink(name: String, id: int) -> String:
 	if why != "":
 		return why
 	_feed(name, "drink")
+	# Quiet out of a bottle, as eating is. At a tap or a sink the water's heard: see LandSounds.splash_of.
 	home.change({"do": "drank", "by": name, "id": id, "at": home.spot_of(name)})
 	return ""
 
@@ -199,8 +200,16 @@ func rename(from: String, to: String) -> void:
 
 
 func set_on(on: bool) -> void:
-	if on != Energy.is_on(_home().state):
-		_home().change({"do": "tiring_on", "on": on})
+	var home := _home()
+	if on == Energy.is_on(home.state):
+		return
+	home.change({"do": "tiring_on", "on": on})
+	# Whoever's here gets their water bottle now, and everyone else as they come.
+	for name: String in home.state.people:
+		var person: Dictionary = home.state.people[name].duplicate(true)
+		if on and person.get("here", false) and not person.get("has_bottle", false):
+			Homestead.give_bottle(person)
+			home.set_person(name, person)
 
 
 # Before a save, so it has everyone's to the last bit.

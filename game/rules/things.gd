@@ -677,6 +677,11 @@ static func is_a_tool(item: String) -> bool:
 	return item in TOOLS or BETTER.has(item) or item == HOE or item in CANS
 
 
+# What someone keeps on them besides: their own things, that go straight to whoever makes them and don't get put away by mistake.
+static func is_kept_on(item: String) -> bool:
+	return is_a_tool(item) or item in OFF_HAND or item == BOTTLE
+
+
 # Which of the starting tools this is, whatever it's made of, or just itself for anything else.
 static func kind_of(item: String) -> String:
 	return BETTER.get(item, item)

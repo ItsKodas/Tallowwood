@@ -90,6 +90,7 @@ var _until_drink_look := 0.0
 var _drinks_at := 0
 var _fills_at := 0
 const FILL_BOTTLE := "Fill your water bottle"
+const CLICK_TO_DRINK := "Click to have a drink"
 # Out of my bottle, with how many are left in it.
 const SIPS := "%s, %d left"
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
@@ -1373,7 +1374,8 @@ func _with_food(line: Array, seconds: float) -> Array:
 		_drinks_at = _drink_from()
 		_fills_at = _drink_from([Water.TANK]) if _drinks_at == 0 and sips == 0 and Water.has_bottle(me) else 0
 	if _drinks_at != 0:
-		return line + [Keys.part("eat"), {"words": Energy.DRINK}]
+		var is_said: bool = line.any(func(part: Dictionary) -> bool: return part.get("words", "") == CLICK_TO_DRINK)
+		return line if is_said else line + [Keys.part("eat"), {"words": Energy.DRINK}]
 	if _fills_at != 0:
 		return line + [Keys.part("eat"), {"words": FILL_BOTTLE}]
 	# From the bottle only while it's in my hand, or I'm having a rest or getting worn, or it'd be there all day.
@@ -2585,7 +2587,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("join_up", {"ids": [id]})
 	elif build.what in Hands.WATER_FROM and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
-	elif build.what in Hands.WATER_FROM and folks.held == Things.BOTTLE:
+	elif build.what in Hands.WATER_FROM and _fills_bottle():
 		Session.ask("fill_bottle", {"id": id})
 	elif build.what in Pipes.TAPS:
 		Session.ask("drink", {"id": id})
@@ -2608,6 +2610,11 @@ func ring_for_water() -> void:
 # A watering can's in my hand, not the hammer.
 func _has_can() -> bool:
 	return folks.held in Things.CANS
+
+
+# Whether my water bottle's in my hand with room in it. A full one's put aside, for a drink or a look at the tank.
+func _fills_bottle() -> bool:
+	return folks.held == Things.BOTTLE and Water.sips(Session.state.people[Session.me]) < Water.BOTTLE_HOLDS
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -3893,7 +3900,7 @@ func _what_now() -> Array:
 			var me: Dictionary = Session.state.people.get(Session.me, {})
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
 			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
-		if build.what in Hands.WATER_FROM and folks.held == Things.BOTTLE and Pipes.has_water(state, build):
+		if build.what in Hands.WATER_FROM and _fills_bottle() and Pipes.has_water(state, build):
 			return [{"words": "Click to fill your water bottle"}]
 		if build.what == "tank":
 			var words := "Click to see the tank. %d of %d" % [Water.level(state), Water.holds(build)]
@@ -3901,7 +3908,7 @@ func _what_now() -> Array:
 		if build.what in Pipes.TAKERS and not Pipes.has_water(state, build):
 			return [{"words": "Not joined to the tank. Click to join it up"}]
 		if build.what in Hands.WATER_FROM:
-			return [{"words": "Click to fill the can" if _has_can() else "Click to have a drink"}]
+			return [{"words": "Click to fill the can" if _has_can() else CLICK_TO_DRINK}]
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		if build.what == Mailbox.WHAT:

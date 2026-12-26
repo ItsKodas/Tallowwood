@@ -95,8 +95,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   A name on a menu board is the host's, in `state.promo_lit`, so everyone sees the same one. A crop's goes on the road sign
   (`Promotion.sign_by`), as no board shows one.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
-  whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
-  have one.
+  whatever it runs under or beside, be it the tank, a roof, a sprinkler, a tap or a sink. `state.pipes` is only the tiles that
+  have one. A water bottle's drinks are the person's `sips`, not the bottle's, as a can's water is their `water`.
+  `Homestead.give_bottle` gives everyone theirs once (`person.has_bottle`).
 - `Mailbox` is the stop's one mailbox, where cabs and deliveries stop. It and the tank can be moved but never taken down
   (`Things.stays`).
 - **Town.** `Town` is its street and shops, `TownStock` what they sell, and `Townsfolk` where its people are by the
@@ -153,7 +154,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     slower they are for it (`slowness` and `pace`, which each PC and the host both ask). `Resting` (`sim/resting.gd`) is the host's side. It counts by the
     clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
     for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
-    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar at the very bottom left, under who's here (`Main._place_people` puts that corner together, and moves the hint line off it), and the T key goes through `Main._eat_or_drink`.
+    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar at the very bottom left, under who's here (`Main._place_people` puts that corner together, and moves the hint line off it), and the T key goes through `Main._eat_or_drink`: food first, then a tap or a sink beside me, then my water bottle (`drink` with an id of 0), and an empty one's filled beside the tank.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
