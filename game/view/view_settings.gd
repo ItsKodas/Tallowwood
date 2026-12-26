@@ -120,13 +120,15 @@ static func save_console(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("console", on, path)
 
 
-# How much the grass and trees move, one of BREEZES, which Breeze explains. All of it unless it's been turned down.
+# How much the grass and trees move, one of BREEZES, which Breeze explains. Until it's been chosen it's all of it, or Less on a PC with no
+# graphics card of its own.
 static func load_breeze(path := SETTINGS_FILE) -> String:
 	var file := ConfigFile.new()
-	if file.load(path) != OK:
-		return BREEZES[0]
-	var kept: Variant = file.get_value(PART, "breeze", BREEZES[0])
-	return kept if kept is String and kept in BREEZES else BREEZES[0]
+	file.load(path)
+	var kept: Variant = file.get_value(PART, "breeze", "")
+	if kept is String and kept in BREEZES:
+		return kept
+	return BREEZES[1] if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else BREEZES[0]
 
 
 static func save_breeze(choice: String, path := SETTINGS_FILE) -> void:

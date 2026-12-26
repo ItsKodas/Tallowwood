@@ -2,8 +2,8 @@ class_name Turf
 extends Node3D
 
 # Short grass on open ground at the stop and in the bush around it, thicker in some places than others. It's only to look at: it isn't on
-# the tile, it isn't in the save, and nobody has to cut it. It's drawn in pieces, and after anything's changed they're looked over one a
-# frame, the nearest first, so laying a floor never stops the game.
+# the tile, it isn't in the save, and nobody has to cut it. It's drawn in pieces, and the ones something's changed on are looked over one a
+# frame, so laying a floor never stops the game.
 
 const PIECE := WildLand.PIECE
 const VARIANTS := 4
@@ -17,9 +17,8 @@ var is_clear_around := func(_cell: Vector2i) -> bool: return true
 
 # {piece: [its node, the cells it's on]}
 var _pieces := {}
-# Pieces still to look over, the next one last, and whether something's changed since that began.
+# Pieces still to look over, the next one last.
 var _to_check: Array[Vector2i] = []
-var _is_old := false
 
 
 func clear() -> void:
@@ -32,35 +31,30 @@ func clear() -> void:
 # All of it, behind the loading screen, or only what's changed if it's there already.
 func show_all() -> void:
 	if not _pieces.is_empty():
-		_is_old = true
+		changed(Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)))
 		return
 	var from := _piece_of(-Vector2i.ONE * WildLand.AROUND)
-	for piece in Plot.cells(Rect2i(from, _piece_of(Plot.SIZE + Vector2i.ONE * WildLand.AROUND) - from)):
+	for piece in Plot.cells(Rect2i(from, _piece_of(Plot.SIZE + Vector2i.ONE * (WildLand.AROUND - 1)) + Vector2i.ONE - from)):
 		_check(piece)
 
 
 # A piece of it round here, to get it ready behind the loading screen. See FirstLook.
 func show_paint(at: Vector2i) -> void:
 	visible = true
-	_check(_piece_of(at))
+	_lay(_piece_of(at), [at])
 
 
-# Something's been cut, built, dug or taken away.
-func changed() -> void:
-	_is_old = true
-
-
-func step(middle: Vector2) -> void:
-	visible = Breeze.choice == Breeze.FULL
-	if not visible:
-		return
-	if _to_check.is_empty() and _is_old:
-		_is_old = false
-		for piece in Plot.cells(Rect2i(Vector2i.ZERO, _piece_of(Plot.SIZE - Vector2i.ONE) + Vector2i.ONE)):
+# Something's been cut, built, dug or taken away on these cells.
+func changed(cells: Array) -> void:
+	for cell: Vector2i in cells:
+		var piece := _piece_of(cell)
+		if not piece in _to_check:
 			_to_check.append(piece)
-		var here := middle / PIECE - Vector2.ONE * 0.5
-		_to_check.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return here.distance_squared_to(a) > here.distance_squared_to(b))
-	if not _to_check.is_empty():
+
+
+func step() -> void:
+	visible = Breeze.choice == Breeze.FULL
+	if visible and not _to_check.is_empty():
 		_check(_to_check.pop_back())
 
 
@@ -78,9 +72,12 @@ func _check(piece: Vector2i) -> void:
 	for cell in Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
 		if _thick_at(cell) >= THINNEST and (is_clear if mine.has_point(cell) else is_clear_around).call(cell):
 			cells.append(cell)
+	if not _pieces.has(piece) or _pieces[piece][1] != cells:
+		_lay(piece, cells)
+
+
+func _lay(piece: Vector2i, cells: Array[Vector2i]) -> void:
 	if _pieces.has(piece):
-		if _pieces[piece][1] == cells:
-			return
 		_pieces[piece][0].queue_free()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -103,7 +100,7 @@ static func _mesh(variant: int) -> Mesh:
 		luck.seed = 311 + variant * 7919
 		var blades := Blades.new()
 		for i in 11:
-			blades.blade(WildLook._foot(luck, 0.47), luck.randf_range(0.12, 0.32), WildLook._lean(luck, 0.12), luck.randf_range(0.045, 0.07), Color.WHITE, Color.WHITE, 2)
+			blades.blade(WildLook._foot(luck, 0.47), luck.randf_range(0.12, 0.32), WildLook._lean(luck, 0.12), luck.randf_range(0.045, 0.07), Color.WHITE, Color.WHITE, 1)
 		return blades.mesh(paint()))
 
 

@@ -28,6 +28,8 @@ var _from := Vector2i.ZERO
 # {who: [where they were last marked, when]}
 var _walked := {}
 var _is_old := false
+# Whether there's nothing on the picture. Whoever was walking may be long gone, but not what they left.
+var _is_blank := true
 var _until_sent := 0.0
 
 
@@ -38,9 +40,10 @@ func _init() -> void:
 
 
 func clear() -> void:
-	if _walked.is_empty():
-		return
 	_walked.clear()
+	if _is_blank:
+		return
+	_is_blank = true
 	_picture.fill(Color(0.0, 0.0, 0.0, 0.0))
 	_send()
 
@@ -116,4 +119,5 @@ func _tread(was: Vector2, at: Vector2, clock: float) -> void:
 					continue
 				way = Vector2(old.r, old.g)
 			_picture.set_pixel(x, y, Color(way.x, way.y, minutes, into))
+	_is_blank = false
 	_is_old = true

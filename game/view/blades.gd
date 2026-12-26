@@ -73,6 +73,11 @@ func mesh(paint := Blocks.blades()) -> ArrayMesh:
 	return one[0]
 
 
+# With Blocks.kept, as those are the same ones.
+static func forget() -> void:
+	_made.clear()
+
+
 # Leaves every second blade out, or puts them all back, on everything that's been made and will be.
 static func spare(now_half: bool) -> void:
 	if is_half == now_half:

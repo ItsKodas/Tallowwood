@@ -18,7 +18,7 @@ const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
 const UNDERGROUND_TIP := "Whether the black down the mine is a little lighter, for anyone who can't see in it"
-const BREEZE_TIP := "How much the grass and trees move. Less is easier on your PC, and Still keeps every plant still"
+const BREEZE_TIP := "How much the grass and trees move. Less has thinner grass and is easier on your PC. Still stops them moving"
 const CONSOLE_TIP := "Commands for testing, on the title screen and while you host: give yourself things, or open a stop part way through the game"
 const GUIDE_TIP := "Whether a new game starts with the first-days guide: one small goal at a time, up to your first salad sold"
 
@@ -187,7 +187,9 @@ func _game_rows() -> Array:
 			_parts.night.save_settings()), UNDERGROUND_TIP),
 		_row("Grass and wind", _choice({Breeze.FULL: "Full", Breeze.LESS: "Less", Breeze.STILL: "Still"}, func() -> String: return Breeze.choice, func(to: String) -> void:
 			Breeze.choice = to
-			ViewSettings.save_breeze(to, _settings_path)), BREEZE_TIP),
+			ViewSettings.save_breeze(to, _settings_path)
+			if _parts.has("breeze"):
+				_parts.breeze.call()), BREEZE_TIP),
 	]
 	var full_screen: FullScreen = _parts.get("full_screen")
 	_full_switch = _switch("On", "Off", func() -> bool: return full_screen != null and full_screen.is_full(), func() -> void:

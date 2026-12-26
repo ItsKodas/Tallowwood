@@ -4,6 +4,8 @@ extends Node3D
 # Everything wild, on my land and in the bush around it. It's drawn in square pieces, so clearing one cell only remakes
 # the piece it's in. Things shake when they're hit, and trees fall.
 
+# How long grass that's kept short is, next to full-grown.
+const SHORT := 0.4
 const PIECE := 12
 const SHAKE_SECONDS := 0.28
 const FALL_SECONDS := 0.75
@@ -28,8 +30,9 @@ var _drawn_around := {}
 var _shaking := {}
 # How far what's on a cell of my land has grown, from 0 to 1. Main sets it, from Growing.
 var grown_at := func(_cell: Vector2i) -> float: return 1.0
-# The cells with something still growing on them, {cell: true}.
+# The cells with something still growing on them, {cell: true}, and the ones where it's kept short.
 var _growing := {}
+var _short := {}
 
 
 func show_all(wild: Dictionary) -> void:
@@ -49,12 +52,28 @@ func show_all(wild: Dictionary) -> void:
 # It's morning, and everything that's still growing is longer.
 func grew() -> void:
 	for cell in _growing.keys():
-		var one: Dictionary = _drawn[cell]
-		var grown: float = grown_at.call(cell)
-		one.stands = WildLook.drawn(cell, one.what, grown).transform
-		one.many.set_instance_transform(one.number, one.stands)
-		if grown >= 1.0:
+		_stand(cell)
+		if grown_at.call(cell) >= 1.0:
 			_growing.erase(cell)
+
+
+# These cells, {cell: true}, are the ones where grass is only ever this short, and nowhere else.
+func keep_short(cells: Dictionary) -> void:
+	var was := _short
+	_short = cells
+	for cell in was.keys().filter(func(one): return not cells.has(one)) + cells.keys().filter(func(one): return not was.has(one)):
+		if _drawn.has(cell) and _drawn[cell].what in Growing.GROWS:
+			_stand(cell)
+
+
+func _stand(cell: Vector2i) -> void:
+	var one: Dictionary = _drawn[cell]
+	one.stands = WildLook.drawn(cell, one.what, _length(cell)).transform
+	one.many.set_instance_transform(one.number, one.stands)
+
+
+func _length(cell: Vector2i) -> float:
+	return minf(grown_at.call(cell), SHORT if _short.has(cell) else 1.0)
 
 
 # Whether there's anything on this cell of the bush around my land.
@@ -218,7 +237,7 @@ func _remake() -> void:
 				cells[cell] = _wild[cell]
 				if _wild[cell] in Growing.GROWS and grown_at.call(cell) < 1.0:
 					_growing[cell] = true
-		_pieces[piece] = _make(cells, _drawn, grown_at)
+		_pieces[piece] = _make(cells, _drawn, _length)
 		add_child(_pieces[piece])
 	_changed.clear()
 
@@ -227,10 +246,10 @@ static func _piece_of(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / PIECE).floor())
 
 
-static func _make(cells: Dictionary, drawn: Dictionary, grown_at := Callable()) -> Node3D:
+static func _make(cells: Dictionary, drawn: Dictionary, length := Callable()) -> Node3D:
 	var alike := {}
 	for cell in cells:
-		var stands := WildLook.drawn(cell, cells[cell], grown_at.call(cell) if grown_at.is_valid() else 1.0)
+		var stands := WildLook.drawn(cell, cells[cell], length.call(cell) if length.is_valid() else 1.0)
 		alike.get_or_add([cells[cell], stands.variant], []).append([cell, stands.transform])
 	var out := Node3D.new()
 	for key in alike:

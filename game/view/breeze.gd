@@ -25,6 +25,8 @@ var force := 0.0
 var way: Vector2 = Wind.WAYS[0].normalized()
 # In seconds. It only ever stops with the game, and never goes round.
 var clock := 0.0
+# Whether I'm out in the open. Nothing blows underground. Main sets it.
+var is_outside := true
 
 var leaves := BlownLeaves.new()
 
@@ -74,6 +76,14 @@ func step(seconds: float, state: Dictionary, place: String, middle: Vector2, wal
 				smoke.gravity = Vector3(way.x * hard, Sparks.SMOKE_LIFTS, way.y * hard)
 
 
+# It's just been chosen in Settings, maybe with the game held behind the menu.
+func show_choice() -> void:
+	if choice == STILL:
+		leaves.clear()
+		_trodden.clear()
+	_show()
+
+
 func _show() -> void:
 	RenderingServer.global_shader_parameter_set("wind", Vector4(way.x, way.y, force * LOOKS[choice], clock))
 	Blades.spare(choice != FULL)
@@ -83,6 +93,7 @@ func _show() -> void:
 # How gusty it is somewhere, from 0 to 1. As in wind.gdshaderinc, but for how much of it I've asked to see.
 func gust_at(at: Vector2) -> float:
 	var along := at.dot(way)
-	var across := at.dot(way.orthogonal())
+	# Not way.orthogonal(), which is the other way round.
+	var across := at.dot(Vector2(-way.y, way.x))
 	var front := along * 0.21 - clock * 1.5 + sin(across * 0.13 + clock * 0.09) * 1.3 + sin(across * 0.41 + 1.7) * 0.4
 	return smoothstep(0.1, 1.0, sin(front) * 0.65 + sin(front * 0.37 + across * 0.05 + 2.0) * 0.45) * force

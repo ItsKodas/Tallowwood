@@ -27,7 +27,7 @@ const vec3 WATTLE_GREEN[3] = vec3[3](vec3(0.45, 0.64, 0.38), vec3(0.54, 0.69, 0.
 const float SHOWS_THROUGH = 0.12;
 const vec3 WATTLE_GOLD[3] = vec3[3](vec3(0.96, 0.82, 0.25), vec3(0.99, 0.88, 0.50), vec3(0.88, 0.78, 0.24));
 // Blossom glows a little in the shade, and greener, or it goes orange there and looks like fruit.
-const vec3 BLOSSOM_GLOWS = vec3(0.10, 0.30, 0.06);
+const vec3 BLOSSOM_GLOWS = vec3(0.12, 0.36, 0.07);
 const vec3 JACARANDA_PURPLE[3] = vec3[3](vec3(0.55, 0.40, 0.78), vec3(0.65, 0.50, 0.86), vec3(0.44, 0.31, 0.68));
 
 varying vec3 spot;
@@ -35,8 +35,10 @@ varying vec3 spot;
 varying vec3 still;
 varying flat vec2 start;
 varying flat float all_over;
+// Whether this one's in flower. A whole tree comes out at once, on its own day: a few gold tufts on a green one look like fruit.
+varying flat float is_out;
 
-// A leaf's colour with the season's blossom over it, in tufts, so a tree that's coming out does it a tuft at a time.
+// A leaf's colour with the season's blossom over it. A jacaranda comes out a tuft at a time.
 vec3 in_flower(vec3 color) {
 	vec3 own = pow(color, vec3(1.0 / 2.2));
 	bool is_green = own.g > own.r && own.g > own.b * 1.3;
@@ -45,7 +47,7 @@ vec3 in_flower(vec3 color) {
 	if (blooms == WATTLE) {
 		// It's made covered in gold, which goes to leaf when it isn't out.
 		if (!is_green && own.b < own.g * 0.7) {
-			own = luck.x < max(-season_blooms.x, SHOWS_THROUGH) ? WATTLE_GREEN[int(luck.y * 2.99)] : WATTLE_GOLD[int(luck.y * 2.99)];
+			own = is_out < 0.5 || luck.x < SHOWS_THROUGH ? WATTLE_GREEN[int(luck.y * 2.99)] : WATTLE_GOLD[int(luck.y * 2.99)];
 		}
 	} else if (is_green && luck.x < season_blooms.y * 0.95) {
 		own = JACARANDA_PURPLE[int(luck.y * 2.99)];
@@ -59,6 +61,7 @@ void vertex() {
 	VERTEX = blown(VERTEX, MODEL_MATRIX, UV.x, tall, gives);
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	all_over = gone_from_tree(MODEL_MATRIX[3].xyz);
+	is_out = step(season_luck(floor(MODEL_MATRIX[3].xz * 4.0)).x, season_blooms.x + 1.0) * step(-0.999, season_blooms.x);
 	start = pattern_start(PROJECTION_MATRIX * VIEW_MATRIX, VIEWPORT_SIZE);
 }
 

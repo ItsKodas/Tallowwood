@@ -74,8 +74,6 @@ const METAL_PACE := 0.8
 const TOWN_TURN := 4
 # Out of the cab, how quickly my eye glides from where the cab stopped back to me.
 const RIDE_EYE_GLIDES := 10.0
-# What can cover ground or clear it, for Turf.
-const CHANGES_GROUND := ["wild", "soil", "garden", "build", "piece"]
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
 # What changes how the stop looks from above, so the phone's maps take their picture of it again. Soil says so itself as it's
@@ -672,7 +670,7 @@ func _process(delta: float) -> void:
 		folks.step(delta)
 		if is_here:
 			_wild.step(delta)
-			_turf.step(_middle())
+			_turf.step()
 			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
@@ -860,9 +858,26 @@ func _step_breeze(delta: float) -> void:
 		walkers.merge(_highway.walkers())
 	elif not in_mine:
 		walkers.merge(_town_folk.walkers())
+	_breeze.is_outside = not in_mine or _mine_look.underground < 0.5
 	_breeze.step(delta, Session.state, folks.place, _middle(), walkers, _wild.trees_near if is_here else _mine_look.trees_near if in_mine else _town.trees_near)
 	_land_sounds.breeze = _breeze.force
 	_land_sounds.gust = _breeze.gust_at(folks.spot)
+
+
+# Long grass right beside goods on the ground would hide them.
+func _keep_goods_clear() -> void:
+	var beside := {}
+	for build: Dictionary in Session.state.builds.values():
+		if build.what == "pile":
+			for cell in Plot.cells(Plot.area(build).grow(1)):
+				beside[cell] = true
+	_wild.keep_short(beside)
+
+
+# Grass and wind has just been chosen, which shows at once, even with the game held behind the menu.
+func show_breeze() -> void:
+	_breeze.show_choice()
+	_turf.step()
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
@@ -1024,6 +1039,7 @@ func _exit_tree() -> void:
 	Session.guides = false
 	Session.locks = false
 	Blocks.kept.clear()
+	Blades.forget()
 	Icons.kept.clear()
 	BuildShot.kept.clear()
 	Brush.kept_font = null
@@ -1575,6 +1591,7 @@ func _draw_stop() -> void:
 	_land_sounds.clear()
 	_houses.show_all(state)
 	_turf.show_all()
+	_keep_goods_clear()
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	_move_looks.show_all(state)
@@ -2074,15 +2091,18 @@ func _on_changed(change: Dictionary) -> void:
 		match change.do:
 			"wild":
 				_wild.change(change.cell)
+				_turf.changed([change.cell])
 				folks.ground_changed()
 			"soil":
 				_fields.change(change.cell)
+				_turf.changed([change.cell])
 				_houses.ground_changed()
 				_soil_tiles = Session.state.soil.size()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
 					_fields.change(cell)
+				_turf.changed(soils.keys())
 				# Watering and picking leave the same tiles dug.
 				if _soil_tiles != Session.state.soil.size():
 					_houses.ground_changed()
@@ -2173,7 +2193,12 @@ func _on_changed(change: Dictionary) -> void:
 				if change.build != null:
 					for cell in Plot.cells_of(change.build):
 						_fields.change(cell)
+				var under := _builds.cells_under(change.id)
 				_builds.change(change.id)
+				# Not every time something's put on a shelf.
+				if _builds.cells_under(change.id) != under:
+					_turf.changed(under + _builds.cells_under(change.id))
+					_keep_goods_clear()
 				_strings.post_changed(change.id)
 				_signs_are_old = true
 				folks.build_changed(change.id, change.build)
@@ -2191,6 +2216,7 @@ func _on_changed(change: Dictionary) -> void:
 					_strings.walls_changed()
 				if Edges.is_cell(change.at):
 					_fields.change(Edges.cell_of(change.at))
+					_turf.changed([Edges.cell_of(change.at)])
 				hands.pieces_changed()
 				# A floor's in nobody's way.
 				if Edges.is_edge(change.at):
@@ -2418,8 +2444,6 @@ func _on_changed(change: Dictionary) -> void:
 				_weather.clear()
 				_darkness = 1.0
 				_trip_from.clear()
-	if is_here and change.do in CHANGES_GROUND:
-		_turf.changed()
 	if is_here and change.do == "morning":
 		_wild.grew()
 	if is_here and change.do in ["build", "wild"]:
@@ -3017,6 +3041,7 @@ func _take_stop_picture(dots: int) -> void:
 	var thin := Blocks.thin
 	Blocks.go_thin([])
 	_land.soak(0.0)
+	Blocks.blades().set_shader_parameter("low_sun", 0.0)
 	_no_night()
 	var shows: Array[Node3D] = [_land, _wild, _fields, _strings, _wishes, _move_looks, _no_parking, _builds, _houses, _sky]
 	var was := {}
@@ -3032,6 +3057,7 @@ func _take_stop_picture(dots: int) -> void:
 	_sky.put_back(light)
 	# After the sky, as how much the rain dims goes by its hour.
 	_land.soak(0.0 if map.shows_world() else _weather.ground * _sky.rain_dims())
+	Blocks.blades().set_shader_parameter("low_sun", 0.0 if map.shows_world() else SkyLight.low_sun(Session.state.hour))
 
 
 # Everyone here and every staff walker, for the Storage and Farming maps' dots.
@@ -5255,7 +5281,8 @@ func _light_world(seconds: float) -> void:
 	screen.wash(_sky.wash())
 	for ground in [_land, _town, _mine_look]:
 		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
-	Turf.paint().set_shader_parameter("soaked", _weather.ground * _sky.rain_dims())
+	Blocks.blades().set_shader_parameter("low_sun", 0.0 if is_map else SkyLight.low_sun(Session.state.hour))
+	Turf.paint().set_shader_parameter("soaked", 0.0 if is_map else _weather.ground * _sky.rain_dims())
 
 
 # How far down the place its road's two edges are, in tiles.

@@ -230,20 +230,21 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
   `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass calls its `grass_today()`, not colours of its own, and one
   for plants calls `in_season()`. The ground turns a growing share of patches each morning, so each spot is one season's colours or the
-  next's, never a mix. The finish only has so many colours, so look at a changed green in the game: a small step can
+  next's, never a mix. A wattle's all gold or all green, as a few gold tufts on a green one look like fruit. The finish only has so many colours, so look at a changed green in the game: a small step can
   land on orange or near black. Cream marks on the ground are lost on straw, so `corners.gdshader` gives them a dark edge while `is_straw()`.
 - `Wind` (rules) says which way it's blowing and how hard at any hour. It's worked out from the land's number, the day and the weather, so
   every PC has the same and nothing's sent or saved. `Breeze` eases to it, hands it to every shader as the `wind` global, and leans the smoke.
   `wind.gdshaderinc` has the gusts and the bending. The clock in `wind.w` can run for hours, so only ever multiply it by something that never
-  changes: times a gust's strength, everything shakes. `LandSounds` asks `Breeze` too, so what you hear is the gust you see.
+  changes: times a gust's strength, everything shakes. `Breeze.gust_at` is the same sum in GDScript, so change both together. `LandSounds` asks `Breeze` too, so what you hear is the gust you see.
 - `Blades` makes grass, weeds and flowers, and `blades.gdshader` turns each blade to the camera, so nothing outlines or hides behind them, and
   a picked one gets the square mark. A plant's length is how much taller than wide it's drawn. `Growing` (rules) keeps the day new grass came up
   in `state.sprouted` and forgets it once it's full length, and only `WildLand` looks at it. `Turf` is the short grass on open ground, which is
-  only drawn: what can cover ground has to be in `Main.CHANGES_GROUND`, or it comes up through it.
+  only drawn: whatever covers ground or clears it has to tell `Turf.changed()` which cells, or it comes up through it. Grass is drawn short beside
+  goods on the ground (`WildLand.keep_short`), or it'd hide them.
 - `Trodden` is the picture of where grass has been walked on, a square of ground round the middle of the view, and `BlownLeaves` the leaves and
   streaks. Whoever walks has to be in `walkers()` in `Folks`, `Highway` or `TownFolk`, and a tree that sheds in `trees_near()`.
 - Grass and wind in Settings is `Breeze.choice`. Less and Still leave out half the blades (`Blades.spare`), the trees' loose leaves
-  (`WildLook.spare`) and the short grass, and on Still nothing moves.
+  (`WildLook.spare`) and the short grass, and on Still nothing moves. A PC with no graphics card of its own starts on Less.
 - `Mist` is winter's early morning mist, gone by 8 am. Nearly all of it lies flat on the ground, under marks, string, sprouts and dropped
   goods, and it's thin on bitumen and beds. `SkyLight` makes summer days hazy and winter ones crisp, and rain in the wet less dark, but never
   touches dawn, dusk or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.

@@ -399,6 +399,12 @@ func _light_dial(one: Dictionary) -> void:
 	dial.visible = is_on and left <= 0 and gone_at(node.transform * BuildLook.dial_at(build.what), Iso.camera_basis().z) < DIAL_GONE
 
 
+# Every cell under one of them as it's drawn now.
+func cells_under(id: int) -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	return Plot.cells(Plot.area(_drawn[id].build)) if _drawn.has(id) else none
+
+
 func on_cell(cell: Vector2i) -> Array:
 	return _cells.get(cell, {}).keys()
 

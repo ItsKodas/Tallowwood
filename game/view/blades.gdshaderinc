@@ -12,6 +12,11 @@ uniform float lamps = 0.0;
 uniform float lift = 0.13;
 // How long the shortest blade of a plant that's only just come up is, next to a full one.
 const float SHOOT = 0.14;
+// How many blades only go part of the way with the season.
+const float GREENER = 0.36;
+const vec3 LESS_RED = vec3(0.95, 1.0, 1.0);
+// How low and red the sun is, from 0 to 1. See SkyLight.low_sun.
+uniform float low_sun = 0.0;
 #ifdef TURF
 // As ground.gdshader has them, for the colour of the ground a blade's standing on, and how soaked that is.
 uniform sampler2D grain : filter_nearest, repeat_enable;
@@ -65,13 +70,16 @@ void vertex() {
 	bool is_gone = wet > 0.72 || luck_of(foot.zx) < season_dry.a * smoothstep(0.3, 0.6, patch) * 0.8;
 	VERTEX = is_gone ? foot : VERTEX;
 #else
-	vec3 color = pow(in_season(COLOR.rgb, 1.0), vec3(2.2));
+	// Straw goes less red as the sun does more, or at dusk a paddock of it would all be orange, with people and goods lost in it.
+	bool is_leaf = COLOR.g > COLOR.r * 0.9 && COLOR.b < COLOR.g * 0.75;
+	vec3 own = in_season(COLOR.rgb, luck_of(foot.zx) < GREENER * low_sun ? 0.75 : 1.0);
+	vec3 color = pow(is_leaf ? own * mix(vec3(1.0), LESS_RED, season_blades.a * low_sun) : own, vec3(2.2));
 #endif
 	// Its pale side shows as a gust rolls over it. Straw's as pale as it can be already.
 	float pales = 0.45 * (1.0 - smoothstep(0.25, 0.6, color.g));
 	COLOR.rgb = color * (1.0 + (gust * pales - 0.04) * UV2.x);
 	// Flat grass is pale, with a dark edge where the rest is pushed aside.
-	COLOR.rgb *= mix(1.0 - press * 0.7, 1.7, smoothstep(0.5, 0.85, press));
+	COLOR.rgb *= mix(1.0 - press * 0.7, 1.7 + pales, smoothstep(0.5, 0.85, press));
 	spot = VERTEX;
 }
 

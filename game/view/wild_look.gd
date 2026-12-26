@@ -180,15 +180,16 @@ static func _wattle(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumbe
 		var size := Vector3(0.74, 0.5, 0.72) * luck.randf_range(0.88, 1.1)
 		blocks.lump(middle, size, WATTLE_LEAVES[i % 3])
 		_hang(blocks, loose, luck, middle, size, WATTLE_LEAVES[i % 3], 5, 0.1, 0.2)
+		var gold := _own(luck)
 		for j in 3 if is_plain else 4:
-			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf() * 0.6) * TAU / (3.0 if is_plain else 4.0))
-			blocks.lump(middle + round_it * size * 0.3 + Vector3.UP * size.y * luck.randf_range(0.16, 0.4), Vector3(0.42, 0.28, 0.42) * luck.randf_range(0.8, 1.15), GOLD[0 if j % 3 else 1], 4)
+			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + gold.randf() * 0.6) * TAU / (3.0 if is_plain else 4.0))
+			blocks.lump(middle + round_it * size * 0.3 + Vector3.UP * size.y * gold.randf_range(0.16, 0.4), Vector3(0.42, 0.28, 0.42) * gold.randf_range(0.8, 1.15), GOLD[0 if j % 3 else 1], 4)
 		_hold(blocks, loose, 0.0)
 		if is_plain:
 			continue
 		for j in 7:
-			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf()) * TAU / 7.0)
-			_puff(blocks, middle + round_it * size * luck.randf_range(0.42, 0.62) + Vector3.UP * size.y * luck.randf_range(-0.25, 0.45), 0.12, GOLD[0 if j % 3 else 1])
+			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + gold.randf()) * TAU / 7.0)
+			_puff(blocks, middle + round_it * size * gold.randf_range(0.42, 0.62) + Vector3.UP * size.y * gold.randf_range(-0.25, 0.45), 0.12, GOLD[0 if j % 3 else 1])
 		_hold(blocks, loose, 0.6)
 
 
@@ -210,6 +211,7 @@ static func _jacaranda(blocks: Blocks, loose: PackedVector2Array, luck: RandomNu
 # Loose leaves round the edge of a clump, which flutter. They're this many, this wide, and hang down up to far.
 static func _hang(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumberGenerator, middle: Vector3, size: Vector3, color: Color, many: int, wide: float, far: float) -> void:
 	_hold(blocks, loose, 0.0)
+	luck = _own(luck)
 	if is_plain:
 		return
 	for i in many:
@@ -219,6 +221,13 @@ static func _hang(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumberG
 		blocks.leaf(root, tip, wide, color.lightened(luck.randf_range(0.0, 0.14)))
 		for corner in 4:
 			loose.append_array(LEAF_LOOSE[corner])
+
+
+# For what's left off when is_plain, so the rest comes out the same shape without it.
+static func _own(luck: RandomNumberGenerator) -> RandomNumberGenerator:
+	var out := RandomNumberGenerator.new()
+	out.seed = luck.randi()
+	return out
 
 
 # Everything added since the last of loose is this loose.
@@ -262,7 +271,7 @@ static func _blades(what: String, variant: int, luck: RandomNumberGenerator) -> 
 	match what:
 		"grass":
 			for i in 34:
-				blades.blade(_foot(luck, 0.6), luck.randf_range(0.36, 0.78), _lean(luck, 0.26), luck.randf_range(0.05, 0.085), ROOT, LONG_GRASS[luck.randi() % 4])
+				blades.blade(_foot(luck, 0.52), luck.randf_range(0.36, 0.78), _lean(luck, 0.26), luck.randf_range(0.05, 0.085), ROOT, LONG_GRASS[luck.randi() % 4])
 			for i in 2:
 				var foot := _foot(luck, 0.5)
 				var high := luck.randf_range(0.72, 0.92)

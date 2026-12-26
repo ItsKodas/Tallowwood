@@ -259,7 +259,7 @@ static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float)
 
 # floors has a white pixel for every tile that's walled in.
 static func keep_plants_out(floors: Texture2D) -> void:
-	for material in [wild(), blades(), picked()] + growing():
+	for material in [wild(), blades(), picked(), Turf.paint(), BlownLeaves.leaf_paint(), BlownLeaves.streak_paint()] + growing():
 		material.set_shader_parameter("floors", floors)
 
 

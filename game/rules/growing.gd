@@ -26,6 +26,14 @@ static func grew(state: Dictionary) -> void:
 			sprouted.erase(cell)
 
 
+# A save that's been changed by hand might have anything in there. It's only looks, so what's no good is full grown.
+static func drop_bad(state: Dictionary) -> void:
+	var sprouted: Dictionary = state.get("sprouted", {})
+	for cell in sprouted.keys():
+		if not cell is Vector2i or not sprouted[cell] is int or sprouted[cell] > state.day:
+			sprouted.erase(cell)
+
+
 # How far what's there has grown, from 0 to 1.
 static func share(state: Dictionary, cell: Vector2i) -> float:
 	var sprouted: Dictionary = state.get("sprouted", {})

@@ -7,7 +7,8 @@ extends Node3D
 const MOST := {Breeze.FULL: 220, Breeze.LESS: 70, Breeze.STILL: 0}
 const MOST_STREAKS := 4
 const STREAK_SECONDS := 1.8
-const COLORS := [Color("d58c5a"), Color("dfd096"), Color("a9bd62"), Color("c06c43"), Color("e5ae7c")]
+# None are red or orange, or one lying on the ground looks like something to pick up.
+const COLORS := [Color("dfd096"), Color("a9bd62"), Color("c9b87c"), Color("8fae55"), Color("b3a56a")]
 # How long one lies about.
 const LIES_FOR := 5.0
 # How far each way from the middle of the view leaves come off trees, and how often it's worked out which trees those are.
@@ -45,7 +46,7 @@ var _luck := RandomNumberGenerator.new()
 func _init() -> void:
 	_many.transform_format = MultiMesh.TRANSFORM_3D
 	_many.use_colors = true
-	_many.mesh = Blocks.keep("blown leaf", _leaf_mesh)
+	_many.mesh = Blocks.keep("blown leaf mesh", _leaf_mesh)
 	_many.instance_count = MOST[Breeze.FULL]
 	_many.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
@@ -75,6 +76,9 @@ func show_paints(at: Vector3) -> void:
 
 # trees_near is called with where the middle of the view is and how far each way to look, and gives [[spot, what, how high its foot is]].
 func step(seconds: float, breeze: Breeze, middle: Vector2, trees_near: Callable) -> void:
+	if not breeze.is_outside:
+		clear()
+		return
 	_until_look -= seconds
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
@@ -106,12 +110,12 @@ func _leaf_off(tree: Array) -> Leaf:
 	leaf.turn = _luck.randf() * TAU
 	leaf.flips = _luck.randf_range(2.5, 5.0)
 	leaf.settles = _luck.randf_range(0.55, 0.95)
-	leaf.size = _luck.randf_range(1.0, 1.6)
+	leaf.size = _luck.randf_range(0.7, 1.05)
 	leaf.color = COLORS[_luck.randi() % COLORS.size()]
 	var blossom := SeasonLook.blossom_on(what)
 	if _luck.randf() < blossom * 0.75:
 		leaf.settles *= 0.6
-		leaf.size *= 0.45 if what == "wattle" else 0.6
+		leaf.size *= 0.6 if what == "wattle" else 0.8
 		leaf.color = WildLook.GOLD[_luck.randi() % WildLook.GOLD.size()] if what == "wattle" else WildLook.PETALS
 	return leaf
 
@@ -176,10 +180,22 @@ func _add_streak(at: Vector3) -> MeshInstance3D:
 	return node
 
 
+static func leaf_paint() -> ShaderMaterial:
+	return Blocks.keep("blown leaf", _painted.bind(preload("res://view/leaf.gdshader")))
+
+
+static func streak_paint() -> ShaderMaterial:
+	return Blocks.keep("wind streak", _painted.bind(preload("res://view/wind_streak.gdshader")))
+
+
+static func _painted(shader: Shader) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = shader
+	return out
+
+
 static func _leaf_mesh() -> Mesh:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://view/leaf.gdshader")
-	return Blocks.new().face([Vector3(-0.13, 0.0, 0.0), Vector3(0.0, 0.0, 0.07), Vector3(0.13, 0.0, 0.0), Vector3(0.0, 0.0, -0.07)], Vector3.UP, Color.WHITE).mesh(paint)
+	return Blocks.new().face([Vector3(-0.13, 0.0, 0.0), Vector3(0.0, 0.0, 0.07), Vector3(0.13, 0.0, 0.0), Vector3(0.0, 0.0, -0.07)], Vector3.UP, Color.WHITE).mesh(leaf_paint())
 
 
 # A long line, gently up and down and side to side, that wind_streak.gdshader draws a bit of at a time.
@@ -213,7 +229,5 @@ static func _streak_mesh(number: int) -> Mesh:
 	arrays[Mesh.ARRAY_INDEX] = order
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://view/wind_streak.gdshader")
-	out.surface_set_material(0, paint)
+	out.surface_set_material(0, streak_paint())
 	return out

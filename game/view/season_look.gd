@@ -9,7 +9,7 @@ extends RefCounted
 const COMES_ON := 5
 # grass is the ground's four greens, darkest first, and dry the patches that are drying out. blades is what the green of long grass and
 # weeds goes to, and turns how far, with bushes turning less (see Blocks.bush).
-# flowers is how many wildflowers are out. wattle goes from -1, all green, to 0, covered in gold. jacarandas is how far
+# flowers is how many wildflowers are out. wattle goes from -1, with every one green, to 0, with every one covered in gold. jacarandas is how far
 # they've gone from green to purple, and mist how thick it is first thing.
 # crisp and rain_lifts are by day only, so dusk's the same all year: see SkyLight. rain_lifts is how much less rain darkens the day,
 # as grass this deep a green would go black. cicadas is how loud they are in the heat.

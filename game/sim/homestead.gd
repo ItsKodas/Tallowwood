@@ -269,6 +269,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.erase("marks")
 	# Mends a broken zone, and works out next_zone.
 	Zones.drop_bad(state)
+	Growing.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
 	# A save from before seasons keeps the weather it had today, and they start tomorrow.
