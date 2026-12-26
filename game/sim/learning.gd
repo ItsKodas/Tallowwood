@@ -7,7 +7,7 @@ extends RefCounted
 
 # What a customer teaches, by how good it was, to go with Trades.to_reach. With nothing to say how good, it's as if it were GOOD.
 const TEACHES := {Trades.PLAIN: 2.0, Trades.GOOD: 3.0, Trades.RIPPER: 4.0}
-# Far more people buy crops off the shelf than sit down to a meal. So what's in something made counts for this many times as much to the
+# Far more people buy crops off the shelf than sit down to a meal. So a meal with a crop in it, or a pastry for lunch, counts for this many times as much to the
 # Grower, or whoever only grows for the kitchen would take months. And past the stop's first MANY of them in a day each counts for half, or
 # a big garden would have everyone at the top long before the Cook.
 const GREW_IN := 2.0
@@ -63,6 +63,8 @@ func sold(who: int, item: String, took: Array, wheat := {}) -> void:
 	var shopper := home.traffic.shopper(who)
 	if shopper.is_empty():
 		return
+	# More of the hungry come with more of us here, so each teaches less. As many shoppers do however many we are.
+	var is_hungry: bool = Dishes.is_dish(item) or shopper.get("lunch", false)
 	# [[trade, by, grade, how many times as much]], nearest the plate first.
 	var done := []
 	if Trades.of_item(item) != "":
@@ -73,9 +75,7 @@ func sold(who: int, item: String, took: Array, wheat := {}) -> void:
 			if not one.is_empty():
 				done.append([Trades.PARTS[part], one.by, one.grade, GREW_IN if part == "grew" else 1.0])
 	if not wheat.is_empty():
-		done.append([Trades.GROWER, wheat.by, wheat.grade, GREW_IN if Baking.is_home(item) else 1.0])
-	# More of the hungry come with more of us here, so each teaches less. As many shoppers do however many we are.
-	var is_hungry: bool = Dishes.is_dish(item) or shopper.get("lunch", false)
+		done.append([Trades.GROWER, wheat.by, wheat.grade, GREW_IN if is_hungry else 1.0])
 	var each: float = 1.0 / home.more_hands() if is_hungry else 1.0
 	var had := {}
 	# All of them before anyone's taught, as this could be what gets somebody to the top.

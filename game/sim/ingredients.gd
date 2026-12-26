@@ -13,6 +13,8 @@ const SHEAVES_IN := {"wheat": 1, "flour": 2}
 # {player's id: plates with their name on today}, and the sheaves of theirs used today.
 var _named := {}
 var _used := {}
+# {player's id: which turn they last had}, at either, from any day.
+var _last := {}
 
 var _land: WeakRef
 
@@ -44,7 +46,7 @@ func marks(took: Dictionary, maker: String, plates: int) -> Dictionary:
 		var one := pick(by_part[part], maker)
 		if not one.is_empty():
 			out[part] = one
-			_named[one.by] = _named.get(one.by, 0) + plates
+			_had_turn(_named, one.by, plates)
 	return out
 
 
@@ -66,31 +68,42 @@ func pick(all: Array, maker: String) -> Dictionary:
 	return theirs.get(by, {})
 
 
-# Of these players, whoever has had the fewest, and last of all the maker. "" for none.
-static func _next(players: Array, maker: String, had: Dictionary) -> String:
+# Of these players, whoever has had the fewest today, or whose turn was longest ago when that's the same, and last of all the maker. ""
+# for none.
+func _next(players: Array, maker: String, had: Dictionary) -> String:
 	var out := ""
 	for player: String in players:
-		if out == "" or out == maker or player != maker and had.get(player, 0) < had.get(out, 0):
+		var fewer: int = had.get(player, 0) - had.get(out, 0)
+		if out == "" or out == maker or player != maker and (fewer < 0 or fewer == 0 and _last.get(player, 0) < _last.get(out, 0)):
 			out = player
 	return out
 
 
-# This many sheaves came off this soil, if it's wheat somebody planted. Ask before it's changed for having been picked.
-func picked(soil: Dictionary, many: int, is_by_staff := false) -> void:
-	if soil.get("what", "") != "wheat":
-		return
+func _had_turn(had: Dictionary, player: String, many: int) -> void:
+	had[player] = had.get(player, 0) + many
+	_last[player] = _last.values().reduce(func(most, one): return maxi(most, one), 0) + 1
+
+
+# This many sheaves came off each of these soils, as they were before, of any that's wheat somebody planted.
+func picked(soils: Array, each: int, is_by_staff := false) -> void:
 	var state := _home().state
-	var mark := Trades.mark(state, soil.get("by", ""), Trades.GROWER, Garden.care(soil, state.day, is_by_staff))
-	if not mark.has("by") or Whose.is_staff(mark.by):
-		return
-	var has: Dictionary = state.get("sheaves", {}).get(mark.by, {}).duplicate()
-	var room: int = MOST_SHEAVES - has.values().reduce(func(sum, one): return sum + one, 0)
-	if room > 0:
-		has[mark.grade] = has.get(mark.grade, 0) + mini(many, room)
-		_home().change({"do": "sheaves", "player": mark.by, "has": has})
+	var now := {}
+	for soil: Dictionary in soils:
+		if soil.get("what", "") != "wheat":
+			continue
+		var mark := Trades.mark(state, soil.get("by", ""), Trades.GROWER, Garden.care(soil, state.day, is_by_staff))
+		if not mark.has("by") or Whose.is_staff(mark.by):
+			continue
+		var has: Dictionary = now.get_or_add(mark.by, state.get("sheaves", {}).get(mark.by, {}).duplicate())
+		var room: int = MOST_SHEAVES - has.values().reduce(func(sum, one): return sum + one, 0)
+		if room > 0:
+			has[mark.grade] = has.get(mark.grade, 0) + mini(each, room)
+	for player: String in now:
+		if now[player] != state.get("sheaves", {}).get(player, {}):
+			_home().change({"do": "sheaves", "player": player, "has": now[player]})
 
 
-# These were sold, so the wheat in them comes off the count, a sheaf at a time from whoever's next. Gives the first, as {by, grade}, or {}.
+# These were sold, so the wheat in them comes off the count, a sheaf at a time from whoever's next. Gives the first, as {by, what, grade}, or {}.
 # Only what's baked here has our wheat in it.
 func sheaves_sold(item: String, took: Array) -> Dictionary:
 	var out := {}
@@ -115,9 +128,9 @@ func _sheaf(maker: String) -> Dictionary:
 	has[grade] -= 1
 	if has[grade] <= 0:
 		has.erase(grade)
-	_used[by] = _used.get(by, 0) + 1
+	_had_turn(_used, by, 1)
 	_home().change({"do": "sheaves", "player": by, "has": has})
-	return {"by": by, "grade": grade}
+	return {"by": by, "what": "wheat", "grade": grade}
 
 
 # On every PC.

@@ -8,8 +8,8 @@ const TITLE := "Trades"
 const NOT_YET := "Nothing to learn here yet. Trades turn up as the stop grows."
 const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
-	Trades.BAKER: "You learn when people buy what you've baked, or a friend's sandwich on your bread, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
-	Trades.GROWER: "You learn when people buy crops you've planted, or something made with them, and more the better they are. If you made it too, you only learn the cooking or baking. Water them, and pick them the day they're ripe. Friends can do both for you. If only staff touch them, the best they can be is Good. Friends who grow too learn from each other's.",
+	Trades.BAKER: "You learn when people buy what you've baked, or a sandwich on your bread, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
+	Trades.GROWER: "You learn when people buy crops you've planted, meals with them in, or bread and pastries from your wheat. If you made it too, you only learn the cooking or baking, till that's level 10. Better crops teach more. Water them, and pick them the day they're ripe. Friends can do both for you. If only staff touch them, the best they can be is Good. Friends who grow too learn from each other's.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",

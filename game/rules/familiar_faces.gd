@@ -110,7 +110,8 @@ static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
 
 
 static func _goes_with(item: String, trade: String) -> bool:
-	return Trades.of_item(item) == trade
+	# Whoever grew the wheat in what they had is known for that (Thanks.sold), though it carries no name itself.
+	return (Trades.GROWER if item == "wheat" else Trades.of_item(item)) == trade
 
 
 # What they've had of a player's in a trade, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go

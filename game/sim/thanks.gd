@@ -83,16 +83,10 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			var of: Dictionary = customers.get_or_add(item, {})
 			of[by] = of.get(by, 0) + 1
 		_did[by] = true
-	for record: Dictionary in took:
 		for part: String in Trades.PARTS:
-			var one := Trades.part_of(record, part)
-			var by := Whose.now(state, one.get("by", ""))
-			if by == "" or had.any(func(other): return other.by == by and other.how == part + "_in" and other.item == one.what):
-				continue
-			if not had.any(func(other): return other.by == by and other.how in WORK):
-				_home().comers.note_missed(by, 1)
-			had.append({"by": by, "how": part + "_in", "item": one.what, "many": 1, "is_fresh": false, "grade": one.grade})
-			_did[by] = true
+			_note_part(had, part + "_in", Trades.part_of(record, part))
+	if not wheat.is_empty():
+		_note_part(had, "grew_in", wheat)
 	_home().learning.sold(who, item, took, wheat)
 	shopper.handed_by = Whose.now(state, Whose.id_of(state, servers[0])) if not servers.is_empty() else ""
 	for i in servers.size():
@@ -101,6 +95,17 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 		if by != "" and not (i > 0 and by == shopper.handed_by) and not had.any(func(one): return one.by == by and one.how == did):
 			had.append({"by": by, "how": did, "item": item, "many": 1, "is_fresh": false})
 			_did[by] = true
+
+
+# Whose bread, crop or wheat was in what they had: {by, what, grade}, or {} for nobody's.
+func _note_part(had: Array, how: String, one: Dictionary) -> void:
+	var by := Whose.now(_home().state, one.get("by", ""))
+	if by == "" or had.any(func(other): return other.by == by and other.how == how and other.item == one.what):
+		return
+	if not had.any(func(other): return other.by == by and other.how in WORK):
+		_home().comers.note_missed(by, 1)
+	had.append({"by": by, "how": how, "item": one.what, "many": 1, "is_fresh": false, "grade": one.grade})
+	_did[by] = true
 
 
 # Whose of an item goes out first, of makers as fresh as each other (see Bag.makers): the player who's had the fewest customers for
@@ -155,8 +160,8 @@ func words(who: int) -> String:
 			var one: Dictionary = theirs[_luck.randi() % theirs.size()]
 			var name := Whose.name_of(state, id)
 			var is_one: bool = one.many == 1 and not Dishes.is_hot(one.item)
-			var says: String = pick(Whose.lines_for(one, id == shopper.get("handed_by", ""), Promotion.is_signed(state, one.item, name))) \
-				.replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name).replace("{crops}", Promotion.said_words(one.item)).replace("{these}", "this is" if is_one else "these are").replace("{dish}", Things.some(one.item, 1).trim_prefix("1 ") if is_one and one.how == "grew" else Promotion.one_words(one.item) if is_one else Promotion.said_words(one.item))
+			var says: String = Whose.part_words(pick(Whose.lines_for(one, id == shopper.get("handed_by", ""), Promotion.is_signed(state, one.item, name))), one.item) \
+				.replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name).replace("{these}", "this is" if is_one else "these are").replace("{dish}", Things.some(one.item, 1).trim_prefix("1 ") if is_one and one.how == "grew" else Promotion.one_words(one.item) if is_one else Promotion.said_words(one.item))
 			_home().comers.note_missed(id, 0, who, says)
 			return says
 	return ""
@@ -195,8 +200,13 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 	if server != "" and is_known.call(server, "served") and turn(server, true):
 		return pick(Whose.LINES.knows).replace("{by}", Whose.name_of(state, server))
 	for one: Dictionary in all:
+		# Again's only for what they've had before: that crop or bread, or anything else that player's done in the same trade.
+		var is_in: bool = one.how.ends_with("_in")
+		var ate: Dictionary = FamiliarFaces.knows(face, one.by).get("ate", {})
+		if is_in and not ate.has(one.item) or not is_in and not FamiliarFaces.ate_of(face, one.by, Trades.of_item(one.item)):
+			continue
 		if is_known.call(one.by, "made") and turn(one.by, true):
-			var says: String = pick(Whose.LINES[("again_in" if one.how.ends_with("_in") else "again") + ("_self" if one.by == server else "")]).replace("{by}", Whose.name_of(state, one.by)).replace("{crops}", Promotion.said_words(one.item))
+			var says: String = Whose.part_words(pick(Whose.LINES[("again_in" if is_in else "again") + ("_self" if one.by == server else "")]), one.item).replace("{by}", Whose.name_of(state, one.by))
 			_home().comers.note_missed(one.by, 0, shopper.id, says)
 			return says
 	if has_usual:

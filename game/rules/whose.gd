@@ -34,9 +34,9 @@ const LINES := {
 	"ripper_grew": ["{by} grew this? That's a ripper.", "Haven't seen any this good in years. Tell {by} from me."],
 	"ripper_grew_self": ["You grew this, {by}? That's a ripper.", "Haven't seen any this good in years, {by}."],
 	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],
-	# In a dish they didn't make: {crops} is what of theirs, such as "tomatoes".
-	"grew_in": ["Are those {by}'s {crops} in here? Beauty.", "You can taste {by}'s {crops} in this."],
-	"grew_in_self": ["Are those your {crops} in here, {by}? Beauty.", "You can taste your {crops} in this, {by}."],
+	# In something they didn't make: {crops} is what of theirs (part_words), and {are_those} goes with it.
+	"grew_in": ["{are_those} {by}'s {crops}? Beauty.", "{by} grew the {crops}? Good on 'em."],
+	"grew_in_self": ["{are_those} your {crops}, {by}? Beauty.", "You grew the {crops}, {by}? Good on you."],
 	"ripper_grew_in": ["Ripper {crops} in this. Tell {by} from me."],
 	"ripper_grew_in_self": ["Ripper {crops} in this, {by}."],
 	"baked_in": ["Is that {by}'s bread? Beauty.", "Good bread, this. Tell {by} from me."],
@@ -69,6 +69,8 @@ const LINES := {
 	"usual_box": ["Got my usual.", "Just grabbing the usual.", "The usual for me."],
 	"usual": ["The usual, thanks.", "Just the usual, thanks.", "Same as always, thanks."],
 }
+# What's in something, when it isn't said as many: "Jo's lettuce", but "Jo's tomatoes".
+const PART_WORDS := {"lettuces": "lettuce", "pumpkins": "pumpkin", "pineapples": "pineapple", "wheat": "wheat", "loaves": "bread"}
 # The seats there's something to say about.
 const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 
@@ -186,6 +188,11 @@ static func lines_for(one: Dictionary, is_to_them: bool, is_signed := false) -> 
 			if one.is_fresh and not is_to_them:
 				kinds.append("fresh")
 	return kinds.reduce(func(all, kind): return all + LINES[kind], [])
+
+
+# A line with what of theirs is in it put in: {crops} and {are_those}.
+static func part_words(line: String, what: String) -> String:
+	return line.replace("{crops}", PART_WORDS.get(what, Promotion.said_words(what))).replace("{are_those}", "Is that" if PART_WORDS.has(what) else "Are those")
 
 
 static func seat_lines(what: String) -> Array:

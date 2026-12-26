@@ -58,7 +58,7 @@
 
 **Files:** `game/sim/ingredients.gd`, `game/sim/farming.gd`, `game/sim/farmhands.gd`, `game/sim/homestead.gd`, `game/rules/garden.gd`, `game/rules/whose.gd`
 
-**Produces:** `state.sheaves`, `{player's id: {grade: how many}}`, changed by `{"do": "sheaves", "player", "has"}`; `Ingredients.picked(soil: Dictionary, many: int, is_by_staff := false)`; `Ingredients.sheaves_sold(item: String, took: Array) -> Dictionary`, called once for each sale by `Thanks.sold` before anything else,, who the wheat was, as `{by, grade}`, or `{}`.
+**Produces:** `state.sheaves`, `{player's id: {grade: how many}}`, changed by `{"do": "sheaves", "player", "has"}`; `Ingredients.picked(soil: Dictionary, many: int, is_by_staff := false)`; `Ingredients.sheaves_sold(item: String, took: Array) -> Dictionary`, called once for each sale by `Thanks.sold` before anything else, who the wheat was, as `{by, grade}`, or `{}`.
 
 - [x] Every way of picking calls `picked`. The grade is what a crop as well looked after would get. At most 200 are kept for each player, as some of it goes into sandwiches or the bin and is never counted off.
 - [x] Whoever's had the fewest sheaves used today is next, best grade first, and the maker only when nobody else has any.
@@ -71,7 +71,7 @@
 
 - [x] `Learning.sold` goes through Cook, Baker, Grower. A player who's had their turn from this sale is passed over, unless that trade's at level 10. A customer still teaches each trade once.
 - [x] `Thanks.sold` puts `{by, how: "grew_in" or "baked_in", item: what, grade}` in `shopper.had`. They count towards what an absent friend's told they missed, and not towards whose food goes out first.
-- [x] Lines, `{crops}` being "tomatoes": "Are those {by}'s {crops} in here? Beauty.", "You can taste {by}'s {crops} in this.", with ones for a Ripper, for bread, and said to the grower.
+- [x] Lines, `{crops}` being "tomatoes": "Are those {by}'s {crops}? Beauty.", "{by} grew the {crops}? Good on 'em.", with ones for a Ripper, for bread, and said to the grower.
 - [x] `Regulars`: they get to know the grower and the baker, by the crop or bread and not the dish, so the Trades app lists them under the right trade. `_best_of` leaves them out.
 - [x] "Jo off today?" is never said when Jo's crop is in it, or of somebody who's never done that job for them.
 - [x] The Trades app says meals with your crops in count, and that what you made yourself counts for the job nearest the plate.
@@ -81,8 +81,8 @@
 
 - [x] Run `zz_grows` with crops' names in the dishes: truck stop and diner, four players, before and after. If a Grower's days to level 5 fall well under a Cook's, raise `EACH[GROWER]`.
 - [x] Rerun the touched test files, an old save, and two windows with somebody joining midway.
-- [ ] Fresh reviewers, fixes, a check of the fixes.
-- [ ] `docs/README.md`, `docs/game-plan.md` Parts 2 and 3, `docs/trades.md`, `docs/code-map.md`, the design's status line. Merge into local main.
+- [x] Fresh reviewers, fixes, a check of the fixes.
+- [x] `docs/README.md`, `docs/game-plan.md` Parts 2 and 3, `docs/trades.md`, `docs/code-map.md`, the design's status line. Merge into local main.
 
 ## Left out, to tell the owner
 
@@ -90,7 +90,7 @@
 
 ## As built
 
-- **Being in a meal or a loaf counts double for the Grower.** Far more people buy crops off the shelf than sit down to a meal, so without that
+- **Being in a meal, or a pastry for lunch, counts double for the Grower.** Bread off the shelf doesn't. Far more people buy crops off the shelf than sit down to a meal, so without that
   somebody who only grows for the kitchen would take about 200 days to get to level 5.
 - **After the stop's first 15 Grower lessons in a day, each counts half.** Without that, a group with a big garden and a kitchen got to level 5 in
   about 23 days, against 40 for a Cook.
@@ -106,6 +106,13 @@ What people learn each day, with everything Good, each of us cooking and growing
 | Truck stop | 4 | 140 | 29 | 87 | 35 | 29 |
 | Truck stop, no crops on the shelf | 4 | 0 | 29 | 47 | 34 | 53 |
 
+A bakery selling four pastries and bread, with wheat always to hand:
+
+| Stop | Players | Buyers | Baker | Grower | Days to level 5, Baker | Grower |
+|---|---|---|---|---|---|---|
+| Diner | 4 | 43 | 30 | 71 | 44 | 35 |
+| Truck stop, six pastries | 4 | 47 | 37 | 79 | 35 | 32 |
+
 - **Names in a full fridge:** six cooks by six growers, 36 lots with three plates sold for each lot made. All 180 plates kept their Cook, and 133 to 155 kept their grower.
 
 **The plan's review** found that wheat could go uncounted, that "Jo off today?" would be said about the wrong job, and that crops would have lost freshness for nothing.
@@ -113,3 +120,7 @@ All three are fixed above. Two of its points are left as the approved design has
 
 - **Friends still share.** If Jo and Sam each cook with the other's lettuce, they both learn as Cooks and as Growers from each other's customers. Somebody alone only learns as the Cook.
 - **A meal staff make can win its grower a regular,** as the design counts those meals for the grower.
+
+**The build's reviews,** one on the code and one as a player, found nothing critical. Fixed: "Jo's lettuce again?" could be said to somebody who'd never had it, a
+Plain meal cooked by staff could lose a grower their regulars, crops read oddly in a dish ("Jo's pumpkins"), a bakery's wheat grower was never named, wheat
+taught twice as fast as other crops, whoever's crop came second in a recipe could go unnamed for days, and broken saves could trip up a fryer.

@@ -61,7 +61,7 @@ static func grade_of(food: Dictionary) -> int:
 # Whose bread ("baked") or crops ("grew") are in some food, {by, what, grade}, or {} for nobody's, or if it isn't what it should be.
 static func part_of(food: Dictionary, part: String) -> Dictionary:
 	var one: Variant = food.get(part)
-	return one if one is Dictionary and one.get("by") is String and one.get("what") is String and Things.ITEMS.has(one.what) and one.get("grade") is int else {}
+	return one if one is Dictionary and one.get("by") is String and one.by != "" and one.get("what") is String and Things.ITEMS.has(one.what) and one.get("grade") is int else {}
 
 
 static func is_same_part(a: Dictionary, b: Dictionary, part: String) -> bool:

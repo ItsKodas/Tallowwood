@@ -131,7 +131,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			grades = {Trades.grade_of(like): gives[what]}
 			Carry.put(carry, what, gives[what], like)
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
-			land.ingredients.picked(land.state.soil[cell], gives[what])
+			land.ingredients.picked([land.state.soil[cell]], gives[what])
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 		"water":
 			if water <= 0:
@@ -172,12 +172,12 @@ func armful(name: String, cell: Vector2i) -> String:
 		var like := Garden.mark(state, state.soil[one])
 		grades[Trades.grade_of(like)] = grades.get(Trades.grade_of(like), 0) + each
 		Carry.put(carry, what, each, like)
-		land.ingredients.picked(state.soil[one], each)
 		soils[one] = Garden.picked(state.soil[one], state.day)
 	if soils.is_empty():
 		return land.no_room()
 	var gives := {what: each * soils.size()}
 	land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
+	land.ingredients.picked(soils.keys().map(func(one): return state.soil[one]), each)
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
 	land.set_carried(name, carry)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": "pick", "what": what, "gives": gives, "cells": soils.keys(), "grades": grades})

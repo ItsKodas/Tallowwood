@@ -124,6 +124,10 @@ static func _best_of(shopper: Dictionary) -> int:
 # isn't their doing, and doesn't lose them anybody.
 static func _keeps_by(shopper: Dictionary, face: Dictionary, best: Array) -> int:
 	var grade := _best_of(shopper)
+	# Nor is it theirs for only what went into it.
+	var theirs: Array = shopper.get("had", []).filter(func(one): return one.by in best and one.how in Thanks.WORK)
+	if not theirs.is_empty() and theirs.all(func(one): return one.how.ends_with("_in")):
+		return maxi(grade, Trades.GOOD)
 	return grade if best.any(func(player): return FamiliarFaces.knows(face, player).made > 0) else maxi(grade, Trades.GOOD)
 
 
