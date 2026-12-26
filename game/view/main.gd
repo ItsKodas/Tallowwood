@@ -628,7 +628,7 @@ func _process(delta: float) -> void:
 			_hear_ovens()
 		else:
 			_ovens_at = -1.0
-		for words: String in _nudges.step(delta, is_here, _builds.fryers):
+		for words: String in _nudges.step(delta, is_here, _builds.fryers, _builds.ovens):
 			around.news.say(words, 6.0)
 			_sounds.play("tick", 1.6)
 		if is_here:
@@ -2017,8 +2017,9 @@ func _on_changed(change: Dictionary) -> void:
 				folks.please(change.who)
 			"oven":
 				folks.reach_for(change.by)
-				if change.by == Session.me and change.did == "take":
-					_overlay.float_up(change.item, "+%d" % change.many, change.at)
+				# Whoever put it in hears how it went too.
+				if change.did == "take" and Session.me in [change.by, change.get("in_by", "")]:
+					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at)
 			"milled":
 				folks.reach_for(change.by)
 				if panel is MillStrip and change.id == panel.id and change.by == Session.me:
@@ -2119,7 +2120,7 @@ func _on_changed(change: Dictionary) -> void:
 			"fried":
 				if Session.me in [change.down_by, change.lifted_by] and change.has("grade"):
 					_overlay.float_up(change.dish, "+%d%s" % [change.many, Trades.after(change.grade)], change.at)
-			"trade":
+			"trade", "further":
 				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
 					around.news.say((Trades.up_words(change.trade, change.up) + " " + _nudges.went_up(change.up)).strip_edges(), 8.0, News.INFO)
 			"emptied":
@@ -3599,7 +3600,8 @@ func _what_now() -> Array:
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
-			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now)}]
+			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now,
+				_bakers_clock())}]
 		if build.what == "menu_board":
 			var why := Promotion.why_no_pick(state, hands.usable())
 			return [{"words": why if why != "" else BOARD_HINT}]
@@ -4412,7 +4414,7 @@ func _use_oven(id: int) -> void:
 	var carried := Baking.carries(Session.state.people[Session.me])
 	var does := Baking.next(build, _held_item(), carried, Ages.cook_now)
 	if does in ["wait", "nothing"]:
-		around.news.say(Baking.words(build, does, _held_item(), carried, Ages.cook_now), 4.0)
+		around.news.say(Baking.words(build, does, _held_item(), carried, Ages.cook_now, _bakers_clock()), 4.0)
 		return
 	Session.ask("bake", {"id": id, "does": does, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
 
@@ -4542,13 +4544,24 @@ func _held_item() -> String:
 	return slot.item if slot != null else ""
 
 
-# Over each fryer with a basket I lowered, how long it's got: [{at, words}]. Only with the Cook's clock (Perks).
-func fry_clocks() -> Array:
+# The time an oven's words go by for me, or -1 without the Baker's clock.
+func _bakers_clock() -> float:
+	return _nudges.clock() if Perks.has(Session.state, Whose.id_of(Session.state, Session.me), Trades.BAKER, Perks.BAKERS_CLOCK) else -1.0
+
+
+# Over each fryer with a basket I lowered and each oven with a tray I put in, how long it's got: [{at, words}]. Only with the Cook's clock
+# and the Baker's (Perks).
+func cook_clocks() -> Array:
 	var state := Session.state
-	if not Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.CLOCK):
-		return []
+	var me := Whose.id_of(state, Session.me)
 	var out := []
-	for id in _builds.fryers:
+	for id in _builds.ovens if Perks.has(state, me, Trades.BAKER, Perks.BAKERS_CLOCK) else []:
+		var oven: Variant = state.builds.get(id)
+		if oven is Dictionary and oven.left <= 0 and oven.get("tray", {}).get("in_by", "") == Session.me:
+			var left := Baking.left_words(oven.tray, _nudges.clock())
+			if left != "":
+				out.append({"at": Plot.middle_of(oven), "words": left.left(1).to_upper() + left.substr(1)})
+	for id in _builds.fryers if Perks.has(state, me, Trades.COOK, Perks.CLOCK) else []:
 		var build: Variant = state.builds.get(id)
 		if build is Dictionary and build.left <= 0 and build.get("basket", {}).get("down_by", "") == Session.me:
 			var words := Frying.clock_words(build.basket, _nudges.clock())

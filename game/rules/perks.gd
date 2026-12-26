@@ -3,11 +3,16 @@ extends RefCounted
 
 # What friends pick as they get better at a trade (Trades), in the Trades app. Each trade has six in three branches of two, and somebody
 # gets a pick at each of PICKS_AT, so they've all six by the last and no choice is wrong. The second of a branch waits for its first.
-# They help somebody notice more or put their name to something. None earns more or makes anything better.
+# They help somebody notice more, do more at once or put their name to something. None earns more or makes anything better.
 # state.perks is {player's id (Whose): {trade: {has: [what they've picked, in order], signs: the dish that carries their name, if one does}}}.
-# What a perk does is worked out on its player's own PC from what every PC has anyway.
+# What a perk does is worked out on its player's own PC from what every PC has anyway, but for LOW_FLAME, which goes on the tray (Ovens).
 
 const PICKS_AT := [2, 3, 4, 5, 7, 9]
+
+const NOSE := "nose"
+const BAKERS_CLOCK := "bakers_clock"
+const AGAIN := "again"
+const LOW_FLAME := "low_flame"
 
 const WANTED := "wanted"
 const LOW := "low"
@@ -33,7 +38,23 @@ const OF := {
 		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED, "needs": "menu_board",
 			"words": "Pick a dish to put your name to. A menu board showing it says it's yours."},
 	},
+	Trades.BAKER: {
+		NOSE: {"name": "Nose for it", "icon": "loaves", "branch": 0,
+			"words": "You're told the moment your tray's ready, wherever you are at the stop."},
+		BAKERS_CLOCK: {"name": "Baker's clock", "icon": "clock", "branch": 0, "after": NOSE,
+			"words": "Your tray says how long till it's ready, and how long you've got to get it out. Look at a friend's and it says too."},
+		AGAIN: {"name": "Same again", "icon": "same_again", "branch": 1, "needs": "prep_table",
+			"words": "Make the last tray you shaped all over again with one click, dough and all."},
+		LOW_FLAME: {"name": "Low flame", "icon": "flame", "branch": 1, "after": AGAIN,
+			"words": "Your trays take twice as long to burn. They're still only at their best for as long as before."},
+		REMEMBERED: {"name": "Remembered", "icon": "contacts", "branch": 2,
+			"words": "See who comes back for your bakes, what they've had of yours and when they're due."},
+		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED, "needs": "menu_board",
+			"words": "Pick a bake to put your name to. A menu board showing it says it's yours."},
+	},
 }
+# What the stop has to have opened for a trade's work.
+const WORKS_AT := {Trades.COOK: "prep_table", Trades.BAKER: "oven"}
 const BRANCHES := 3
 const PICK := "You've got a perk to pick, in Trades on your phone."
 const PICK_MANY := "You've got %d perks to pick, in Trades on your phone."
@@ -44,7 +65,7 @@ const FOR_LATER := "That's for later on."
 
 # Whether a trade's work is open here, so there's something to show of it.
 static func is_open(state: Dictionary, trade: String) -> bool:
-	return trade == Trades.COOK and Unlocks.is_open(state, "prep_table")
+	return Unlocks.is_open(state, WORKS_AT[trade])
 
 
 static func _of(state: Dictionary, player: String, trade: String) -> Dictionary:
@@ -72,9 +93,10 @@ static func next_at(state: Dictionary, player: String, trade: String) -> int:
 	return PICKS_AT[many] if many < PICKS_AT.size() else 0
 
 
-# Whether anybody can be told what it is yet.
+# Whether anybody can be told what it is yet. One whose first can't be shown would only give that away.
 static func can_show(state: Dictionary, trade: String, perk: String) -> bool:
-	return not OF[trade][perk].has("needs") or Unlocks.is_open(state, OF[trade][perk].needs)
+	var about: Dictionary = OF[trade][perk]
+	return (not about.has("needs") or Unlocks.is_open(state, about.needs)) and (not about.has("after") or can_show(state, trade, about.after))
 
 
 # What it does, as far as anybody can be told yet.
@@ -109,6 +131,16 @@ static func to_pick_in_all(state: Dictionary, player: String) -> int:
 	return OF.keys().reduce(func(sum, trade): return sum + to_pick(state, player, trade), 0)
 
 
+# The trades whose work's open here.
+static func open_ones(state: Dictionary) -> Array:
+	return OF.keys().filter(func(trade): return is_open(state, trade))
+
+
+# The open trades that wait for them to say they're taking them further (Trades.asks).
+static func asks(state: Dictionary, player: String) -> Array:
+	return Trades.asks(state, player).filter(func(trade): return is_open(state, trade))
+
+
 # What tells them there's something to pick, or "".
 static func pick_words(state: Dictionary, player: String) -> String:
 	var many := to_pick_in_all(state, player)
@@ -122,7 +154,17 @@ static func signs(state: Dictionary, player: String, trade: String) -> String:
 
 # Whether anybody can put their name to it: only what the stop's come across and could make, or it'd give away what's still to come.
 static func can_sign(state: Dictionary, trade: String, dish: String) -> bool:
-	return Trades.of_item(dish) == trade and Dishes.is_dish(dish) and Unlocks.is_open(state, Dishes.made_at(dish)) and Discovered.knows(state, dish)
+	var at: String = Dishes.made_at(dish) if Dishes.is_dish(dish) else "oven"
+	return Trades.of_item(dish) == trade and Things.ITEMS.has(dish) and Unlocks.is_open(state, at) and Discovered.knows(state, dish)
+
+
+# Everything of a trade's they could put their name to here, with what they have (mine) in front.
+static func to_sign(state: Dictionary, trade: String, mine := "") -> Array:
+	if trade == Trades.COOK:
+		return Dishes.ALL.filter(func(dish): return dish == mine or can_sign(state, trade, dish))
+	var known: Array = state.get("discovered", {}).keys().filter(func(item): return item != mine and can_sign(state, trade, item))
+	known.sort()
+	return ([mine] if mine != "" else []) + known
 
 
 # Whose name a dish has today, or "" for nobody's. Friends who've put theirs to the same one take a day each.

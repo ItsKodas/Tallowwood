@@ -687,7 +687,7 @@ func _draw_in_the_way(closed: Dictionary) -> void:
 
 # How long each basket I lowered has, once I've the perk for it.
 func _draw_clocks(brush: Brush) -> void:
-	for clock: Dictionary in _main.fry_clocks():
+	for clock: Dictionary in _main.cook_clocks():
 		var middle: Vector2 = clock.at
 		if not _main.can_see(middle):
 			continue

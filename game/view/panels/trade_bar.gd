@@ -9,7 +9,9 @@ const LEAST := 124.0
 # With less room than this for the bar itself, there's only the words.
 const LEAST_BAR := 12.0
 const SIZE := Brush.WORDS - 2
-const TIP := "%d of %d to level %d. You learn when people buy meals you've made."
+const TIP := "%d of %d to level %d. You learn when people buy %s you've made."
+const MAKES := {Trades.COOK: "meals", Trades.BAKER: "bread and pastries"}
+const WAITS := "Taking it past level %d is up to you, in Trades on your phone."
 const TOP := "As good as it gets."
 
 var trade: String
@@ -19,7 +21,8 @@ var lot := 0:
 		if lot != value:
 			lot = value
 			queue_redraw()
-var _learnt := -1.0
+# As Trades.progress has it.
+var _at := {}
 
 
 func _init(for_trade: String) -> void:
@@ -31,21 +34,17 @@ func _init(for_trade: String) -> void:
 
 
 func refresh() -> void:
-	var now := Trades.learnt(Session.state, Whose.id_of(Session.state, Session.me), trade)
-	if now == _learnt:
+	var now := Trades.progress(Session.state, Whose.id_of(Session.state, Session.me), trade)
+	if now == _at:
 		return
-	_learnt = now
-	var level := Trades.level_at(now)
-	tooltip_text = TOP if level == Trades.MOST else TIP % [floori(now - Trades.to_reach(level)), roundi(Trades.to_reach(level + 1) - Trades.to_reach(level)), level + 1]
+	_at = now
+	tooltip_text = TIP % [floori(now.so_far), roundi(now.need), now.level + 1, MAKES[trade]] if now.need > 0.0 else TOP if now.level == Trades.MOST else WAITS % now.level
 	queue_redraw()
 
 
 # How far through my level I am, from 0 to 1.
 func share() -> float:
-	var level := Trades.level_at(_learnt)
-	if level == Trades.MOST:
-		return 1.0
-	return (_learnt - Trades.to_reach(level)) / (Trades.to_reach(level + 1) - Trades.to_reach(level))
+	return _at.so_far / _at.need if _at.need > 0.0 else 1.0
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
@@ -54,7 +53,7 @@ func _make_custom_tooltip(for_text: String) -> Object:
 
 func _draw() -> void:
 	var base := size.y - 3.0
-	var name := "%s %d" % [Trades.NAMES[trade], Trades.level_at(_learnt)]
+	var name := "%s %d" % [Trades.NAMES[trade], _at.level]
 	Brush.write(self, name, Vector2(0.0, base), Chunky.FAINT, SIZE)
 	# As wide whatever the words are, so the bar never moves.
 	var room: float = Trades.WORDS.values().reduce(func(most, words): return maxf(most, Brush.words_size(words, -1.0, SIZE).x), 0.0)

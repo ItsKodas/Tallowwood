@@ -2,11 +2,24 @@ class_name TradesApp
 extends VBoxContainer
 
 # My trades on the phone (Trades): how far along I am, my perks (Perks) as a small tree, and beside it the one I've clicked, with what it
-# shows me once it's mine. Only ever mine: nobody's shown anyone else's. There's only the Cook's so far.
+# shows me once it's mine. Only ever mine: nobody's shown anyone else's. With more than one trade open, there's a button for each.
 
 const TITLE := "Trades"
 const NOT_YET := "Nothing to learn here yet. Trades turn up as the stop grows."
-const HOW := "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's."
+const HOW := {
+	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
+	Trades.BAKER: "You learn when people buy what you've baked, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
+}
+const ASKS := "Take this further?"
+const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
+	1.5: "It'd be your second. Levels 6 to 10 take half as much learning again.",
+	2.0: "It'd be your third. Levels 6 to 10 take double the learning.", 2.5: "It'd be your fourth. Levels 6 to 10 take two and a half times as much learning.", 3.0: "Levels 6 to 10 take three times as much learning."}
+const NO_RUSH := "Till you say, you stay at level 5 and what you learn is kept for you."
+const FURTHER := "Take it further"
+const IS_FIRST := "This is your first trade."
+const MAKE_FIRST := "Make this my first"
+const SWAPS := "This would be quicker to learn from here, and %s slower. You keep both levels. You can only swap once, and before your first gets to level 7."
+const WAITING := "%d kept for you"
 const LEVEL := "%s, level %d"
 const SO_FAR := "%d of %d to level %d"
 const TO_PICK := "You've got %d perks to pick. Click one to see what it does."
@@ -16,15 +29,16 @@ const NEXT_AT := "You get a perk to pick at level %d."
 const ALL_YOURS := "Every perk's yours."
 const YOURS := "Yours"
 const PICK := "Pick this"
-const NOBODY := "Nobody yet. Some who like your food will be back."
+const NOBODY := {Trades.COOK: "Nobody yet. Some who like your food will be back.", Trades.BAKER: "Nobody yet. Some who like your baking will be back."}
 const MORE := "And %d more."
 const MOST_SHOWN := 8
-const ON_BOARD := "Which dish is yours?"
+const ON_BOARD := {Trades.COOK: "Which dish is yours?", Trades.BAKER: "Which bake is yours?"}
+const NONE_KNOWN := "Bake something first."
 const NOTHING := "None"
 const NO_BOARD := "No menu board's showing it right now."
 const SHARED := "%s signs it too, so you take a day each."
 const SHARED_BY := "%s sign it too, so you take a day each."
-const HEARS := ["trade", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit"]
+const HEARS := ["trade", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit"]
 const WORDS := Brush.WORDS - 1
 const INNER := ParkingApp.INNER
 # How often it looks at who's due again.
@@ -35,6 +49,9 @@ var map := PerkMap.new(Trades.COOK)
 var pick_button: ChunkyButton = null
 # {dish: its button}, and "" for none.
 var dish_buttons := {}
+# {trade: its button}.
+var trade_buttons := {}
+var _tabs := Chunky.row([], 6)
 var _none := PhonePanel.words(NOT_YET, Brush.WORDS, Brush.LIGHT)
 var _level := Chunky.label("", Brush.WORDS, TreeApp.GOOD)
 var _so_far := Chunky.label("", WORDS, Chunky.FAINT)
@@ -45,7 +62,7 @@ var _scroll := ChunkyScroll.new(_below)
 var _is_stale := true
 var _until_look := 0.0
 var _shown := []
-var _learnt := -1.0
+var _progress := []
 
 
 func _init() -> void:
@@ -53,7 +70,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(Chunky.row([PhonePanel.head(TITLE), _level], 10))
+	add_child(Chunky.row([PhonePanel.head(TITLE), _tabs, _level], 10))
 	add_child(_none)
 	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -84,14 +101,31 @@ func _ready() -> void:
 	refresh()
 
 
-# The perk I'm looking at, for the phone to come back to.
+# The trade and the perk I'm looking at, for the phone to come back to.
 func where() -> Variant:
-	return map.picked_perk
+	return [trade, map.picked_perk]
 
 
 func go_to(page: Variant) -> void:
-	if page is String and Perks.OF[trade].has(page):
-		pick(page)
+	if page is Array and page.size() == 2 and Perks.OF.has(page[0]):
+		show_trade(page[0])
+		if Perks.OF[trade].has(page[1]):
+			pick(page[1])
+
+
+func show_trade(which: String) -> void:
+	if trade == which:
+		# The one I'm on again goes back to what's said about it.
+		pick("")
+		return
+	trade = which
+	map.trade = which
+	map.picked_perk = ""
+	_progress = []
+	_shown = []
+	_scroll.scroll_vertical = 0
+	_is_stale = true
+	refresh()
 
 
 func pick(perk: String) -> void:
@@ -116,13 +150,18 @@ func refresh() -> void:
 	_is_stale = false
 	var state := Session.state
 	var me := Whose.id_of(state, Session.me)
-	var is_open := Perks.is_open(state, trade)
+	var open := Perks.open_ones(state)
+	if not trade in open and not open.is_empty():
+		show_trade(open[0])
+		return
+	var is_open := not open.is_empty()
+	_show_tabs(open)
 	_none.visible = not is_open
 	_body.visible = is_open
 	_level.visible = is_open
 	if not is_open:
 		return
-	_show_level(Trades.learnt(state, me, trade))
+	_show_level(Trades.progress(state, me, trade), Trades.learnt(state, me, trade) - Trades.to_reach(Trades.FREE_TO, trade))
 	map.perks = shown_perks(state, me, trade)
 	var parts := parts_of(state, me, trade, map.picked_perk)
 	if parts != _shown:
@@ -131,22 +170,36 @@ func refresh() -> void:
 
 
 func _is_pointed_at() -> bool:
-	return is_instance_valid(pick_button) and pick_button.is_hovered() or dish_buttons.values().any(func(button): return button.is_hovered())
+	return is_instance_valid(pick_button) and pick_button.is_hovered() or trade_buttons.values().any(func(button): return button.is_hovered()) or dish_buttons.values().any(func(button): return button.is_hovered())
 
 
-func _show_level(learnt: float) -> void:
-	if learnt == _learnt:
+# With only one trade, there's nothing to choose.
+func _show_tabs(open: Array) -> void:
+	_tabs.visible = open.size() > 1
+	if open != trade_buttons.keys():
+		for button in _tabs.get_children():
+			_tabs.remove_child(button)
+			button.queue_free()
+		trade_buttons = {}
+		for one: String in open:
+			var button := ChunkyButton.new([{"words": Trades.NAMES[one], "size": WORDS}], show_trade.bind(one))
+			trade_buttons[one] = button
+			_tabs.add_child(button)
+	for one: String in trade_buttons:
+		trade_buttons[one].is_main = one == trade
+
+
+# kept is what's been learnt past level 5, for a trade that waits for me to say.
+func _show_level(at: Dictionary, kept: float) -> void:
+	if [at, kept] == _progress:
 		return
-	_learnt = learnt
-	var level := Trades.level_at(learnt)
-	_level.text = LEVEL % [Trades.NAMES[trade], level]
-	var need := Trades.to_reach(level + 1) - Trades.to_reach(level)
-	var so_far := learnt - Trades.to_reach(level) if level < Trades.MOST else need
-	_so_far.text = TradeBar.TOP if level == Trades.MOST else SO_FAR % [floori(so_far), roundi(need), level + 1]
+	_progress = [at, kept]
+	_level.text = LEVEL % [Trades.NAMES[trade], at.level]
+	_so_far.text = SO_FAR % [floori(at.so_far), roundi(at.need), at.level + 1] if at.need > 0.0 else TradeBar.TOP if at.level == Trades.MOST else WAITING % floori(kept)
 	for part in _bar.get_children():
 		_bar.remove_child(part)
 		part.queue_free()
-	_bar.add_child(TreeApp.Bar.new(floori(so_far), roundi(need)))
+	_bar.add_child(TreeApp.Bar.new(floori(at.so_far), roundi(at.need)) if at.need > 0.0 else TreeApp.Bar.new(1, 1))
 
 
 # What the map shows of each. One that waits for Research says nothing of what it is.
@@ -177,14 +230,18 @@ static func parts_of(state: Dictionary, me: String, trade: String, perk: String)
 		var why := Perks.why_not(state, me, trade, perk)
 		out.append(["pick", perk] if why == "" else ["words", why, Chunky.FAINT])
 	elif perk == Perks.REMEMBERED:
-		out.append_array(_regular_parts(state, me))
+		out.append_array(_regular_parts(state, me, trade))
 	elif perk == Perks.SIGNATURE:
 		out.append_array(_dish_parts(state, me, trade))
 	return out
 
 
 static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
-	var out := [["words", HOW, Brush.LIGHT]]
+	var out := []
+	var order := Trades.further(state, me)
+	if trade in Trades.asks(state, me):
+		out.append_array([["title", ASKS, ""], ["words", COSTS[Trades.times(state, me, trade)], Brush.LIGHT], ["ask", "further", FURTHER], ["words", NO_RUSH, Chunky.FAINT]])
+	out.append(["words", HOW[trade], Brush.LIGHT])
 	var many := Perks.to_pick(state, me, trade)
 	var next := Perks.next_at(state, me, trade)
 	if many > 0:
@@ -193,17 +250,21 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 		out.append(["words", WAITS, Chunky.FAINT])
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
+	if order.size() > 1 and order[0] == trade:
+		out.append(["words", IS_FIRST, Chunky.FAINT])
+	elif Trades.can_be_first(state, me, trade):
+		out.append_array([["ask", "first_trade", MAKE_FIRST], ["words", SWAPS % Trades.NAMES[order[0]], Chunky.FAINT]])
 	return out
 
 
-static func _regular_parts(state: Dictionary, me: String) -> Array:
-	var ids := FamiliarFaces.theirs(state, me)
+static func _regular_parts(state: Dictionary, me: String, trade: String) -> Array:
+	var ids := FamiliarFaces.theirs(state, me, trade)
 	if ids.is_empty():
-		return [["words", NOBODY, Chunky.FAINT]]
+		return [["words", NOBODY[trade], Chunky.FAINT]]
 	var out := []
 	for id: int in ids.slice(0, MOST_SHOWN):
 		var face := FamiliarFaces.of(state, id)
-		out.append(["regular", id, face.kind, RestTalk.name_of(state, id), FamiliarFaces.ate_words(face, me), FamiliarFaces.due_words(state, face)])
+		out.append(["regular", id, face.kind, RestTalk.name_of(state, id), FamiliarFaces.ate_words(face, me, trade), FamiliarFaces.due_words(state, face)])
 	if ids.size() > MOST_SHOWN:
 		out.append(["words", MORE % (ids.size() - MOST_SHOWN), Chunky.FAINT])
 	return out
@@ -211,8 +272,10 @@ static func _regular_parts(state: Dictionary, me: String) -> Array:
 
 static func _dish_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var mine := Perks.signs(state, me, trade)
-	var dishes: Array = Dishes.ALL.filter(func(dish): return dish == mine or Perks.can_sign(state, trade, dish))
-	var out := [["words", ON_BOARD, Chunky.FAINT], ["dishes", dishes, mine]]
+	var dishes := Perks.to_sign(state, trade, mine)
+	if dishes.is_empty():
+		return [["words", NONE_KNOWN, Chunky.FAINT]]
+	var out := [["words", ON_BOARD[trade], Chunky.FAINT], ["dishes", dishes, mine]]
 	if mine != "":
 		var others: Array = state.get("perks", {}).keys().filter(func(id): return id != me and Perks.signs(state, id, trade) == mine and Whose.name_of(state, id) != "") \
 			.map(func(id): return Whose.name_of(state, id))
@@ -241,6 +304,10 @@ func _made(part: Array) -> Control:
 			return Chunky.row([title, Chunky.label(part[2], WORDS, TreeApp.GOOD)], 6) if part[2] != "" else title
 		"pick":
 			pick_button = ChunkyButton.new([{"words": PICK}], func(): Session.ask("perk", {"trade": trade, "perk": part[1]}), true)
+			pick_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			return pick_button
+		"ask":
+			pick_button = ChunkyButton.new([{"words": part[2]}], func(): Session.ask(part[1], {"trade": trade}), true)
 			pick_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			return pick_button
 		"regular":

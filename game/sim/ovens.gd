@@ -49,6 +49,8 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 	var tray: Dictionary = oven.get("tray", {})
 	var item := ""
 	var many := 0
+	var grade := 0
+	var put_in_by := ""
 	if does == "put_in":
 		var food := Baking.food_to_put(held, Baking.carries(state.people[name]))
 		var needs: int = Baking.BAKES[food].needs
@@ -62,6 +64,8 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		home.set_carried(name, carry)
 		# Judged from when they clicked, as a fryer's lowering is.
 		tray = {"food": food, "count": Baking.BAKES[food].gives, "in_at": at, "in_by": name}
+		if Perks.has(state, Whose.id_of(state, name), Trades.BAKER, Perks.LOW_FLAME):
+			tray.low = true
 		item = food
 		many = needs
 		home.staff.worth.turned({food: needs}, Baking.BAKES[food].makes, Baking.BAKES[food].gives)
@@ -69,8 +73,12 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 	else:
 		item = Baking.comes_out(tray, at)
 		var carry := home.carried(name)
-		# It's whoever put the tray in's, whoever takes it out.
-		var like := {Ages.HOME: true}.merged(Whose.mark(state, tray.get("in_by", ""))) if Baking.is_home(item) else {}
+		# It's whoever put the tray in's, whoever takes it out, and as good for the last of it as for the first.
+		var is_helped: bool = tray.get("helped", tray.get("in_by", "") != name)
+		var well := Baking.how_well(tray, at, is_helped)
+		var like := {Ages.HOME: true}.merged(Trades.mark(state, tray.get("in_by", ""), Trades.BAKER, well, is_helped)) if Baking.is_home(item) else {}
+		put_in_by = tray.get("in_by", "")
+		grade = Trades.grade_of(like)
 		many = tray.count - Carry.put(carry, item, tray.count, like)
 		if many <= 0:
 			return home.no_room()
@@ -78,9 +86,9 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		if item == Ages.BURNT:
 			home.today.burnt += many
 			home.costs.wasted({Baking.BAKES[tray.food].makes: many}, true)
-		tray = tray.merged({"count": tray.count - many}, true) if tray.count > many else {}
+		tray = tray.merged({"count": tray.count - many, "well": well, "helped": is_helped}, true) if tray.count > many else {}
 	home.set_build(id, {"tray": tray, "acts": oven.get("acts", 0) + 1, "last_by": name})
-	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)})
+	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)}.merged({"grade": grade, "in_by": put_in_by} if grade > 0 else {}))
 	return ""
 
 
@@ -139,8 +147,8 @@ func dough(name: String, id: int, kind: String) -> String:
 
 
 # A tray of raw pastries at a prep table: a ball of dough and the fillings, in any order, as many as the shape holds. A
-# pairing nobody's made before goes in the land's log, for everyone.
-func shape(name: String, id: int, kind: String, fillings: Array, dough_kind: String) -> String:
+# pairing nobody's made before goes in the land's log, for everyone. is_again makes the dough as well if there's none (Perks.AGAIN).
+func shape(name: String, id: int, kind: String, fillings: Array, dough_kind: String, is_again := false) -> String:
 	var table := _table(name, id)
 	if table.is_empty() or not Pastries.can_hold(kind, fillings) or not Pastries.DOUGHS.has(dough_kind):
 		return Homestead.NONSENSE
@@ -149,7 +157,15 @@ func shape(name: String, id: int, kind: String, fillings: Array, dough_kind: Str
 		return off
 	var made := Pastries.raw_of(Pastries.id_of(kind, fillings, dough_kind != Pastries.BUTTER))
 	var tray: int = Pastries.SHAPES[kind].tray
-	var why := _make(name, table, Pastries.takes(kind, fillings, dough_kind), {made: tray},
+	var takes := Pastries.takes(kind, fillings, dough_kind)
+	if is_again:
+		if not Perks.has(_home().state, Whose.id_of(_home().state, name), Trades.BAKER, Perks.AGAIN):
+			return Homestead.NONSENSE
+		if Pockets.new(_home(), name, 0, Plot.middle_of(table), Kitchen.cooks_from(_home().state, table)).count(dough_kind) == 0:
+			takes.erase(dough_kind)
+			for item: String in Pastries.DOUGHS[dough_kind]:
+				takes[item] = takes.get(item, 0) + Pastries.DOUGHS[dough_kind][item]
+	var why := _make(name, table, takes, {made: tray},
 		{"do": "shaped", "id": id, "by": name, "item": made, "many": tray})
 	if why != "":
 		return why

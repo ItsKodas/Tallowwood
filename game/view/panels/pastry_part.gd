@@ -12,6 +12,9 @@ const SHAPE_WORDS := {"roll": "Sausage roll", "pasty": "Pasty", "pie": "Pie"}
 const FOUND_MOST := 5
 const PICK_WORDS := "Pick up to %d fillings, in any order. Click a picked one to take it out"
 
+# What I last made a tray of, for making it again (Perks.AGAIN), for as long as this game's open: {shape, fillings, dough}.
+static var last := {}
+
 var id: int
 var _play: Callable
 # What the strip's list has picked: a dough (Pastries.DOUGHS) or a shape (Pastries.SHAPES).
@@ -33,6 +36,11 @@ var _found := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
 var _words := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 var _crust_button: ChunkyButton
 var _make: ChunkyButton
+var again: ChunkyButton
+# What's been asked for, till the host's answered: {shape, fillings, dough}.
+var _asked := {}
+# How I'm going as a Baker.
+var baker := TradeBar.new(Trades.BAKER)
 var _said_for := 0.0
 var _said := ""
 
@@ -52,6 +60,8 @@ func _init(build_id: int, play := Callable()) -> void:
 	_crust_button.tooltip_text = "Which dough it's made with. Plain crust is worth a little less"
 	_make = ChunkyButton.new([{"words": "Make tray", "size": Brush.WORDS - 1}], _make_it)
 	_make.pad = SMALL
+	again = ChunkyButton.new([{"icon": "same_again"}], make_again)
+	again.pad = Vector2(3.0, 3.0)
 	_fillings_grid.columns = 4
 	_fillings_grid.add_theme_constant_override("h_separation", 3)
 	_fillings_grid.add_theme_constant_override("v_separation", 3)
@@ -65,9 +75,10 @@ func _init(build_id: int, play := Callable()) -> void:
 	var about := Chunky.stack([_chosen, _worth, _takes], 3)
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The Make button is on the top line, so it's always in the room.
-	add_child(Chunky.row([_name, _crust_button, _make], 8))
+	add_child(Chunky.row([_name, _crust_button, again, _make], 8))
 	add_child(Chunky.row([_fillings_grid, about], 10))
-	add_child(_found)
+	_found.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(Chunky.row([_found, baker], 8))
 	add_child(_words)
 
 
@@ -125,9 +136,9 @@ func refresh() -> void:
 		_crust = "plain_dough" if _counts.butter_dough == 0 and _counts.plain_dough > 0 else Pastries.BUTTER
 	var found: Array = Session.state.get("pastries_found", [])
 	var named: Array = found.map(func(item): return _big(Things.ITEMS[item].one) if Things.ITEMS.has(item) else item)
-	_found.text = "Found: nothing yet. Classic and loved pairings go here, for everyone" if found.is_empty() \
+	_found.text = "Found: nothing yet" if found.is_empty() \
 		else "Found: %s%s" % [", ".join(named.slice(maxi(named.size() - FOUND_MOST, 0))), " and %d more" % (found.size() - FOUND_MOST) if found.size() > FOUND_MOST else ""]
-	_found.tooltip_text = "" if found.is_empty() else "Found on this land:\n%s" % "\n".join(named)
+	_found.tooltip_text = "Classic and loved pairings go here, for everyone" if found.is_empty() else "Found on this land:\n%s" % "\n".join(named)
 	_show()
 
 
@@ -138,6 +149,13 @@ func _show() -> void:
 	_chosen.visible = not dough
 	_crust_button.visible = not dough
 	_found.visible = not dough
+	var me := Whose.id_of(Session.state, Session.me)
+	baker.visible = Perks.is_open(Session.state, Trades.BAKER)
+	baker.refresh()
+	again.visible = Perks.has(Session.state, me, Trades.BAKER, Perks.AGAIN)
+	again.disabled = last.is_empty()
+	again.tooltip_text = "Same again: %s, dough and all" % _big(Things.ITEMS[Pastries.id_of(last.shape, last.fillings, last.dough != Pastries.BUTTER)].many) \
+		if not last.is_empty() else "Same again: make a tray first"
 	_make.parts = [{"words": "Make dough" if dough else "Make tray", "size": Brush.WORDS - 1}]
 	if dough:
 		_show_dough()
@@ -216,18 +234,32 @@ func _make_it() -> void:
 	if _fillings.is_empty():
 		_say(Pastries.PICK_FILLING)
 		return
-	Session.ask("shape", {"id": id, "shape": _shape, "fillings": _fillings.duplicate(), "dough": _crust})
+	_ask({"shape": _shape, "fillings": _fillings.duplicate(), "dough": _crust})
+
+
+func _ask(tray: Dictionary, action := "shape") -> void:
+	_asked = tray
+	Session.ask(action, {"id": id}.merged(tray))
+
+
+# The last tray I made, over again, dough and all.
+func make_again() -> void:
+	if last.is_empty():
+		return
+	_ask(last, "same_again")
 
 
 # The strip tells me the host made something here for me.
 func made(item: String, many: int) -> void:
+	if not _asked.is_empty() and item == Pastries.raw_of(Pastries.id_of(_asked.shape, _asked.fillings, _asked.dough != Pastries.BUTTER)):
+		last = _asked.duplicate(true)
 	_say("Into your hands: %s%s" % [Things.some(item, many), ". Bake it in an oven" if Pastries.is_raw(item) else ""])
 	_sound("put_leafy", 0.45)
 	refresh()
 
 
 func _hear_answer(action: String, why: String) -> void:
-	if action in ["dough", "shape"] and why != "":
+	if action in ["dough", "shape", "same_again"] and why != "":
 		_say(why)
 		_sound("cant", 0.3)
 

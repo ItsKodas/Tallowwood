@@ -6,7 +6,9 @@ extends RefCounted
 # the same clock and nothing is sent while it bakes.
 #
 # An oven build carries tray, {} when empty and never null: {"food", "count", "in_at", "in_by"}, what went in (a BAKES key),
-# how many of what it makes are still in there, when it went in on the cook clock, and who put it in. One tray at a time.
+# how many of what it makes are still in there, when it went in on the cook clock, and who put it in. One tray at a time. low is
+# whoever put it in keeping a low flame (Perks.LOW_FLAME), so it takes LOW times as long to burn, slept that it stayed in overnight, and
+# well how carefully it was baked (how_well), settled as the first of it comes out.
 # acts is how many actions it has had, and last_by who did the last, as a fryer's.
 
 # Keyed by what goes in, so more can be baked later (a raw tray of pastries in, pastries out). needs is how many go in a
@@ -19,8 +21,18 @@ const _BAKES := {
 static var BAKES: Dictionary = _BAKES.merged(Pastries.bakes())
 # What comes out of an oven, for is_home.
 static var _MAKES: Dictionary = _made_by(BAKES)
-# It smells done this long before it burns.
+# It smells done this long before it burns, or would without a low flame.
 const SMELLS_BEFORE := 20.0
+const LOW := 2.0
+
+# How well a tray went goes by how soon it came out once it was done: as good as it gets for JUST_RIGHT seconds, then down to nothing at
+# SPENT. A friend who takes yours out can't hurt it: it's at least Trades.HELPED_WELL for the seconds in HELPS_FOR. For pastries that's a while after
+# they smell done, as that's when anybody else hears of it.
+const JUST_RIGHT := 10.0
+const SPENT := {"loaves": 60.0}
+const PASTRY_SPENT := 30.0
+const HELPS_FOR := {"loaves": 60.0}
+const PASTRY_HELPS_FOR := 20.0
 
 const EMPTY := 0
 const BAKING := 1
@@ -64,7 +76,7 @@ static func done_at(tray: Dictionary) -> float:
 
 
 static func burns_at(tray: Dictionary) -> float:
-	return done_at(tray) + float(_bake(tray).get("burns", 0.0))
+	return done_at(tray) + float(_bake(tray).get("burns", 0.0)) * (LOW if tray.get("low", false) else 1.0)
 
 
 static func stage(tray: Dictionary, now: float) -> int:
@@ -72,7 +84,8 @@ static func stage(tray: Dictionary, now: float) -> int:
 		return EMPTY
 	if now >= burns_at(tray):
 		return BURNT
-	if now >= burns_at(tray) - SMELLS_BEFORE:
+	# A low flame puts off the burning, and everyone still smells it as soon.
+	if now >= done_at(tray) + float(_bake(tray).burns) - SMELLS_BEFORE:
 		return SMELLS
 	if now >= done_at(tray):
 		return DONE
@@ -82,6 +95,28 @@ static func stage(tray: Dictionary, now: float) -> int:
 # What comes out of it now: what it makes, or burnt food.
 static func comes_out(tray: Dictionary, now: float) -> String:
 	return Ages.BURNT if stage(tray, now) == BURNT else _bake(tray).get("makes", "")
+
+
+# How well a tray went, 0 to 1, if it came out now. is_helped is when it's not whoever put it in who takes it out.
+static func how_well(tray: Dictionary, now: float, is_helped := false) -> float:
+	if tray.has("well"):
+		return tray.well
+	if tray.get("slept", false) or not stage(tray, now) in [DONE, SMELLS]:
+		return 0.0
+	var late := now - done_at(tray)
+	var well := 1.0 - clampf((late - JUST_RIGHT) / (float(SPENT.get(_bake(tray).makes, PASTRY_SPENT)) - JUST_RIGHT), 0.0, 1.0)
+	return maxf(well, Trades.HELPED_WELL) if is_helped and late <= float(HELPS_FOR.get(_bake(tray).makes, PASTRY_HELPS_FOR)) else well
+
+
+# How long a tray has, for whoever can tell (Perks.BAKERS_CLOCK): "42s to go", "best for 6s", "burns in 24s", or "" when it's empty or burnt.
+static func left_words(tray: Dictionary, now: float) -> String:
+	match stage(tray, now):
+		BAKING:
+			return "%ds to go" % ceili(done_at(tray) - now)
+		DONE, SMELLS:
+			var best := done_at(tray) + JUST_RIGHT - now
+			return "best for %ds" % ceili(best) if best > 0.0 and not tray.get("slept", false) else "burns in %ds" % ceili(burns_at(tray) - now)
+	return ""
 
 
 # {item: count} of what can be baked, over someone's hand, hotbar and bag.
@@ -114,34 +149,39 @@ static func next(oven: Dictionary, held: String, carries: Dictionary, now: float
 	return "take"
 
 
-# What hovering over an oven says, for the step next gives.
-static func words(oven: Dictionary, next_step: String, held: String, carries: Dictionary, now: float) -> String:
+# What hovering over an oven says, for the step next gives. clock is the steady cook clock for whoever can tell how long it has
+# (Perks.BAKERS_CLOCK), or -1.
+static func words(oven: Dictionary, next_step: String, held: String, carries: Dictionary, now: float, clock := -1.0) -> String:
 	var tray: Dictionary = oven.get("tray", {})
+	var left := left_words(tray, clock) if clock >= 0.0 else ""
 	match next_step:
 		"put_in":
 			var food := food_to_put(held, carries)
 			return "Click to put in a tray: %s" % Things.some(food, BAKES[food].needs)
 		"wait":
-			var minutes := ceili((done_at(tray) - now) / Day.SECONDS_AN_HOUR * 60.0)
-			return "Baking %s. About %d minutes to go" % [Things.ITEMS[_bake(tray).makes].name.to_lower(), maxi(minutes, 1)]
+			return "Still baking: %s%s" % [Things.ITEMS[_bake(tray).makes].name.to_lower(), ", " + left if left != "" else ""]
 		"take":
 			var some := Things.some(comes_out(tray, now), tray.count)
 			match stage(tray, now):
 				SMELLS:
-					return "It smells done. Click to take out %s before it burns" % some
+					return "It smells done. Click to take out %s%s" % [some, ", " + left if left != "" else " before it burns"]
 				BURNT:
 					return "Burnt. Click to take out %s for the bin" % some
-			return "Click to take out %s" % some
+			return "Click to take out %s%s" % [some, ", " + left if left != "" else ""]
 	var first: String = BAKES.keys()[0]
 	return "Put in %s to bake %s, or a tray of pastries" % [Things.some(first, BAKES[first].needs), Things.some(BAKES[first].makes, BAKES[first].gives)]
 
 
 # A tray that stayed in overnight. Nothing steps through the night, so whatever's in comes out of it just done, with its
-# whole time to burn from dawn. One that had already burnt stays burnt.
+# whole time to burn from dawn, and nobody's care to show for it. One that had already burnt stays burnt.
 static func after_night(tray: Dictionary, now: float) -> Dictionary:
 	if stage(tray, now) in [EMPTY, BURNT]:
 		return tray
-	return tray.merged({"in_at": now - float(_bake(tray).bakes)}, true)
+	var out := tray.merged({"in_at": now - float(_bake(tray).bakes), "slept": true}, true)
+	# Even if some of it came out in good time.
+	out.erase("well")
+	out.erase("helped")
+	return out
 
 
 # Every oven id given whose tray has just crossed into done, smelling done or burnt between was and now: [[id, stage]], so
