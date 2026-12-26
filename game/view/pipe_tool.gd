@@ -7,8 +7,8 @@ extends RefCounted
 const DRAW := "draw"
 const RUB_OUT := "rub_out"
 
-const HOW_TO_DRAW := "Drag to lay pipe"
-const HOW_TO_RUB := "Drag along pipe to rub it out"
+const HOW_TO_DRAW := "Drag to place pipe"
+const HOW_TO_RUB := "Drag along pipe to remove it"
 const LAYING := "%d tiles of pipe"
 const LAYING_ONE := "1 tile of pipe"
 const THERE_ALREADY := "There's pipe here already"

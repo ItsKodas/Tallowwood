@@ -25,7 +25,7 @@ const BOB_SPEED := 4.0
 const LIFT := 2.0
 const EDGE_IN := 30.0
 # How high up things are, in tiles, for the arrow to clear them.
-const BUILD_HIGH := {"sign": 2.0, "tank": 1.8, "fridge": 1.6, "help_wanted": 1.5}
+const BUILD_HIGH := {"sign": 3.4, "tank": 1.8, "fridge": 1.6, "help_wanted": 1.5}
 const GROUND_HIGH := 0.35
 # Just over what's on a window's ledge.
 const LEDGE_HIGH := 1.4

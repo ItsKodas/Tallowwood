@@ -236,7 +236,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	if shack:
 		Shack.put_up(fresh)
 	if guide:
-		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack, "piles": true}
+		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack, "piles": true, "early_pile": true}
 	if locks:
 		fresh.merge(Unlocks.fresh())
 		fresh.discovered = {}
@@ -261,6 +261,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.cook_clock = float(state.get("cook_clock", 0.0))
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
+	SignLettering.drop_bad(state)
 	# Before plans are checked, so old plans for string lights become plans for posts.
 	Strings.convert_old(state)
 	Carpentry.drop_bad_plans(state)
@@ -971,6 +972,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.is_closed = change.is_closed
 		"called":
 			to.place_name = change.name
+		"sign_letters":
+			to.sign_letters = change.style
 		"paper":
 			to.paper = change.paper
 		"weather":
@@ -1463,6 +1466,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
 		"promote":
 			return _promote(name, args.what, args.is_on) if _are(args, {"what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"sign_letters":
+			return _sign_letters(args.style) if _are(args, {"style": TYPE_STRING}) else NONSENSE
 		"board_meal":
 			return _board_meal(args.id, args.meal) if _are(args, {"id": TYPE_INT, "meal": TYPE_STRING}) else NONSENSE
 		"till_open":
@@ -3352,6 +3357,15 @@ func _promote(name: String, what: String, is_on: bool) -> String:
 		list.erase(what)
 		by.erase(what)
 	change({"do": "promotes", "list": list, "by": by})
+	return ""
+
+
+# How the road sign's name is painted (SignLettering). Anyone, from anywhere.
+func _sign_letters(style: String) -> String:
+	if not SignLettering.is_one(style):
+		return NONSENSE
+	if SignLettering.of(state) != style:
+		change({"do": "sign_letters", "style": style})
 	return ""
 
 

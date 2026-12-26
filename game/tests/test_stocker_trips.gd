@@ -169,6 +169,7 @@ func test_with_no_room_in_the_zone_goods_go_back(t):
 
 func test_ingredients_never_fall_back_out_of_reach(t):
 	shop()
+	meals_only()
 	var far := put("crate", Vector2i(60, 12))
 	paint(Vector2i(60, 12), true)
 	t.eq(Zones.zone_of(land.state, far), zone, "")

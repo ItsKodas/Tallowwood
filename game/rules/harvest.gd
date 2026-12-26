@@ -5,7 +5,8 @@ extends RefCounted
 #
 # First to the shops that use it, for an open menu or by name on an open till (Stocking.uses), up to a stack each. A kitchen that
 # hasn't enough for its next lots (Stocking.BATCHES) comes before any that sell it raw, then whichever has the least. Then to a
-# stockpile or storage set up for it, then to whatever takes anything: the back store's, or a shop's if that shop cooks with it or
+# stockpile or storage set up for it, then to whatever takes anything, with a fridge before any of them when it lasts longer cold
+# (Cold.first): the back store's, or a shop's if that shop cooks with it or
 # sells it.
 # In a shop's storage, the last empty slots are left for whatever else it uses and has none of.
 
@@ -25,10 +26,12 @@ static func places(state: Dictionary, crop: String, many: int, zones: Array, at 
 		left -= _fill(shares, one[0], one[1], rooms)
 	var ids := []
 	for zone: int in zones:
-		var is_used := zone == 0 or Stocking.uses(state, zone).has(crop) or Stocking._is_sold_in(state, zone, crop, {})
+		var is_sold := zone != 0 and Stocking._is_sold_in(state, zone, crop, {})
+		var is_used := zone == 0 or is_sold or Stocking.uses(state, zone).has(crop)
 		for id: int in Zones.storage_in(state, zone):
 			var build: Dictionary = state.builds[id]
-			if build.what == "fridge" or Things.is_loose(build.what) or not _is_open_to(build, crop, is_used, zone == 0) \
+			# Nothing's sold out of a fridge.
+			if build.what == "fridge" and is_sold or Things.is_loose(build.what) or not _is_open_to(build, crop, is_used, zone == 0) \
 					or held.skip.has(id) or Homestead.carried_by(state, id) != "":
 				continue
 			if not rooms.has(id):
@@ -37,7 +40,7 @@ static func places(state: Dictionary, crop: String, many: int, zones: Array, at 
 				ids.append(id)
 	Farmhands._by_distance(state, ids, at)
 	var rest := []
-	_fill(rest, Storing.wanting_first(state, ids, crop), left, rooms)
+	_fill(rest, Cold.first(state, Storing.wanting_first(state, ids, crop), crop), left, rooms)
 	return {"shares": shares, "rest": rest}
 
 
@@ -97,9 +100,15 @@ static func _is_open_to(build: Dictionary, crop: String, is_used: bool, is_back:
 # need, though the shop's first stack of this always can.
 static func _room(state: Dictionary, zone: int, id: int, crop: String, held: Dictionary, like: Dictionary, empties: Dictionary) -> int:
 	var slots := _slots(state, id, held)
-	var room := Bag.room_for(slots, crop, like)
+	var room := Cold.room(state, state.builds[id], slots, crop, like)
 	var empty := slots.count(null)
-	if room == 0 or zone == 0 or empty == 0 or Things.is_stockpile(state.builds[id].what):
+	if state.builds[id].what == "fridge" and zone != 0:
+		var coming := {}
+		for other: int in held.into:
+			if state.builds.has(other):
+				coming[other] = _slots(state, other, held)
+		return Stocking.kitchen_room(state, zone, id, slots, crop, room, Stocking.cooked_in(state, zone), coming)
+	if room == 0 or zone == 0 or empty == 0 or state.builds[id].what == "fridge" or Things.is_stockpile(state.builds[id].what):
 		return room
 	if not empties.has(zone):
 		empties[zone] = _empties(state, zone, held)

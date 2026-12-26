@@ -20,6 +20,12 @@ const NO_WALL: Array[Vector2i] = [Vector2i(3, 6), Vector2i(5, 6), Vector2i(7, 6)
 const BIN := Vector2i(4, -1)
 # From its door to the clearing where everyone starts, so no trees are in the way of getting to it or seeing it.
 const WAY_IN := Rect2i(38, 1, 4, 3)
+# Behind the starter tank, for the guide's workbench, stockpile and garden, and along the road in front, for what sells
+# (GuideSpots). No trees or rocks, so it all fits.
+const YARD := Rect2i(38, 6, 8, 8)
+const FRONT := Rect2i(30, 0, 19, 4)
+# The garden in the yard, a row for each kind of Dot's seeds, from the shack's top left tile. Grass has to go too, to dig it.
+const PATCH := Rect2i(6, 9, 4, 3)
 # How far in front of the window stays clear, for a queue, on the tiles each side of it as well.
 const QUEUE := 3
 # With fewer of its first pieces than this still together, it's not the shack any more.
@@ -30,8 +36,11 @@ const FEWEST := 11
 static func put_up(state: Dictionary) -> void:
 	var here := Rect2i(CELL, SIZE)
 	# All round it too, so nobody's shut in by the trees.
-	for cell in Plot.cells(here.grow(1)) + Plot.cells(queue(CELL)) + Plot.cells(WAY_IN):
+	for cell in Plot.cells(here.grow(1)) + Plot.cells(queue(CELL)) + Plot.cells(WAY_IN) + Plot.cells(Rect2i(CELL + PATCH.position, PATCH.size)):
 		state.wild.erase(cell)
+	for cell in Plot.cells(YARD) + Plot.cells(FRONT):
+		if not state.wild.get(cell, "") in Things.TRAMPLED:
+			state.wild.erase(cell)
 	for cell in Plot.cells(here):
 		if not cell - CELL in NO_FLOOR:
 			state.floors[cell] = _piece("timber_floor")

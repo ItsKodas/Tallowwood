@@ -34,10 +34,11 @@ func test_a_place_named_like_a_plate_is_still_a_name(t):
 		t.eq(Builds.sign_rows(land.state).map(func(row): return row.kind), ["name", "closed", "rest"], name)
 
 func test_only_the_current_name_is_kept(t):
-	var first := Builds._name_picture("Glasshouse Stop")
-	t.ok(Builds._name_picture("Glasshouse Stop") == first, "painted once")
-	Builds._name_picture("Beerwah Rest")
-	t.eq(Builds._names.keys(), ["Beerwah Rest"], "the old name's picture goes")
+	var room := Vector2(66.0, 37.0)
+	var first := Builds._name_picture("Glasshouse Stop", "bold", room)
+	t.ok(Builds._name_picture("Glasshouse Stop", "bold", room) == first, "painted once")
+	Builds._name_picture("Beerwah Rest", "bold", room)
+	t.eq(Builds._names.keys(), [["Beerwah Rest", "bold", room]], "the old name's picture goes")
 
 func test_the_guide_shows_the_honesty_box_for_it(t):
 	start()

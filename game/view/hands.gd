@@ -288,14 +288,15 @@ var _edge := MeshInstance3D.new()
 # Round the tiles a sprinkler waters, while I'm placing one or pointing at it. Made as they're
 # needed, and kept.
 var _sprinkle_marks: Array[MeshInstance3D] = []
-# The builds outlined now, dotted as the box picked out in build mode is: a till hovered in Y, or the shop storage a till I'm
-# placing would sell from. One mark each, made as they're needed, and kept.
+# The builds outlined now, dotted as the box picked out in build mode is: a till hovered in Y, or what the bench, storage or
+# till I'm placing or have picked out works with. One mark each, made as they're needed, and kept.
 var outlined: Array = []
 var _outline_marks: Array[MeshInstance3D] = []
-# Whether placing a till put the outlines up, so they go when it's put away.
+# Whether something I'm placing or have picked out put the outlines up, so they go when it does.
 var _outlines_placing := false
-# Where the till I'm placing is, and the storage it would sell from there.
-var _would_sell := [{}, []]
+# How far it reaches, on the ground, and what that was worked out for: [the build, its id, StorageReach.of].
+var _reach := ReachMarks.new()
+var _reaches := [{}, 0, {}]
 var _off_paint := corner_paint(MARK_OFF)
 # A drag of driveway, Shift for a line and Ctrl+Shift for a rectangle: the tile it began on, or null.
 var _lay_from: Variant = null
@@ -373,6 +374,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 		part.visible = false
 		add_child(part)
 	add_child(_sides)
+	add_child(_reach)
 	var draft_paint := ShaderMaterial.new()
 	draft_paint.shader = _ghost_paint.shader
 	draft_paint.set_shader_parameter("tint", Color.WHITE)
@@ -939,6 +941,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	if _outlines_placing:
 		_outlines_placing = false
 		show_outlines([])
+	_reach.visible = false
 	note = ""
 	cursor = Cursors.ARROW
 	# Picking from the tray or a tool, or leaving build mode, lets go of what's picked out. The pointer's on the tray when
@@ -1172,6 +1175,10 @@ func _show_held() -> void:
 		_show_string_ghost(ends[0], ends[1], MARK)
 		return
 	_show_box(_held_rect())
+	if _held.box == Rect2i():
+		for among: Array in [[_held.builds, Session.state.builds], [_held.wants, Session.state.wanted]]:
+			for id: int in among[0]:
+				_show_reach(among[1][id], id)
 
 
 func _show_box(rect: Rect2i) -> void:
@@ -2513,6 +2520,22 @@ func _mark_sprinkles(sprinkler: Dictionary) -> void:
 	_show_tile_marks(marks)
 
 
+# How far a bench or some storage reaches from here, with what it works with outlined, and the words for that, or "" for
+# anything else. id is its own, if it's built or planned already. Worked out again when it moves, and now and then, as it looks
+# through everything built.
+func _show_reach(build: Dictionary, id := 0) -> String:
+	if not StorageReach.shows(build.what):
+		return ""
+	if _reaches[0] != build or _reaches[1] != id or Engine.get_process_frames() % 30 == 0:
+		_reaches = [build.duplicate(), id, StorageReach.of(Session.state, build, id)]
+	_reach.show_for(_reaches[2])
+	# A panel's outlines come first.
+	if outlined.is_empty() or _outlines_placing:
+		show_outlines(_reaches[2].with)
+		_outlines_placing = true
+	return _reaches[2].words
+
+
 # Dotted boxes over these builds, as over what's picked out in build mode, until they're shown again. [] takes them away.
 func show_outlines(ids: Array) -> void:
 	# A plan's outlined as well as what's built.
@@ -2591,13 +2614,12 @@ func _step_placing() -> void:
 	if in_build:
 		note = Things.BUILDS[what].name if _why == "" else _why
 	_show_ghost(is_plan)
-	# What a till would sell from, so nobody puts one down beside a friend's crates by surprise. Worked out again when it
-	# moves, and now and then, as it looks through everything built.
-	if what in ["counter", "bell", Tills.BOX] and not _to.is_empty():
-		if _would_sell[0] != _to or Engine.get_process_frames() % 30 == 0:
-			_would_sell = [_to.duplicate(), Tills.would_sell_from(Session.state, _to)]
-		show_outlines(_would_sell[1])
-		_outlines_placing = true
+	# What it would work with from there, so a bench isn't put out of reach of its storage, nor a till beside a friend's crates
+	# by surprise.
+	if not _to.is_empty():
+		var reaches := _show_reach(_to)
+		if _why == "" and reaches != "":
+			note = "\n".join([note, reaches]) if note != "" else reaches
 	if what in Water.SPRINKLERS:
 		_mark_sprinkles(_to)
 	if what in Pipes.TAKERS and _why == "" and not Pipes.has_water(Session.state, _to):
@@ -2969,7 +2991,8 @@ func _step_moving() -> void:
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
-	note = "\n".join([_why, Shifting.zone_note(Session.state, _planned_move()), SWINGS % _shift_work if _why == "" else ""].filter(func(words): return words != ""))
+	var reaches := _show_reach(build.merged(_to, true), moving) if not _to.is_empty() else ""
+	note = "\n".join([_why, Shifting.zone_note(Session.state, _planned_move()), SWINGS % _shift_work if _why == "" else "", reaches if _why == "" else ""].filter(func(words): return words != ""))
 	_show_sides(build.merged(_to, true))
 	var has_dropped := false
 	if _is_dragging and not _is_pressed:

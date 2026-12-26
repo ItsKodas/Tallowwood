@@ -85,27 +85,27 @@ func test_fridge_chips(t):
 	t.ok(want.has("Meal") and want.has("Produce") and want.has("Food"), "meals, produce and food")
 
 
-func test_a_set_fridge_by_the_kitchen_is_never_filled(t):
+# The kitchen's own fridge only ever gets what it cooks with, never what's there to sell.
+func test_a_set_fridge_by_the_kitchen_is_only_for_what_it_cooks(t):
 	shop()
 	land.set_build(fridge, {"takes": {"tags": ["Meal", "Produce"], "items": []}})
 	hold_slots(fridge, [{"item": "garden_salad", "count": 5}, {"item": "garden_salad", "count": 5}])
 	t.eq(Zones.zone_of(land.state, fridge), zone, "in the shop's zone")
 	var free: int = land.state.builds[fridge].slots.filter(func(s): return s == null).size()
 	t.eq(free, 6, "six free slots")
-	sign_selling("tomatoes")
-	fill(back, {"tomatoes": 40})
+	land.set_build(counter, {"till": only(["pumpkins"])})
+	fill(back, {"pumpkins": 20})
 	var trip := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
 	t.ok(not trip.is_empty(), "something is carried")
 	t.eq(trip.get("drops", []).filter(func(d): return d.id == fridge), [], "none into the fridge")
-	# A menu need (lettuces on the menu, the back store holding some) and a fill need, still never into the fridge.
+	# A menu need (lettuces on the menu, the back store holding some) goes there before any crate.
+	land.set_build(counter, {"till": only(["garden_salad"])})
 	land.set_build(board, {"menu": ["garden_salad"], "is_open": true})
 	fill(back, {"tomatoes": 40, "lettuces": 40})
 	var needs := Stocking.needs(land.state)
 	t.ok(needs.any(func(n): return n.kind == "menu" and n.item == "lettuces"), "the menu needs lettuces")
 	var again := Stocking.plan(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
-	t.eq(again.get("drops", []).filter(func(d): return d.id == fridge), [], "no menu or fill drop into the fridge")
-	var more := Stocking.tidy(land.state, Vector2(30.5, 5.5), Stocking.no_holds())
-	t.eq(more.get("drops", []).filter(func(d): return d.id == fridge), [], "nor a tidy drop")
+	t.ok(not again.is_empty() and again.drops.all(func(d): return d.id == fridge and d.kind == "menu"), "what's on the menu goes in it: %s" % [again])
 
 
 func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
@@ -136,15 +136,15 @@ func test_stocker_fetches_from_a_back_store_fridge(t):
 	t.ok(trip.get("drops", []).all(func(d): return d.id != cold), "never drops into it")
 
 
-func test_an_unset_fridge_is_left_alone(t):
+func test_an_unset_fridge_out_back_stocks_a_shop(t):
 	shop()
 	land.set_build(board, {"is_open": false})
 	sign_selling("lettuces")
 	var cold := back_fridge(Vector2i(60, 40))
 	fill(cold, {"lettuces": 40})
 	var held := Stocking.no_holds()
-	t.eq(Stocking.sources(land.state, held), {}, "not a source")
-	t.eq(Stocking.plan(land.state, Vector2(30.5, 5.5), held), {}, "nothing to fetch")
+	t.eq(Stocking.sources(land.state, held), {"lettuces": [[cold, 40]]}, "a source, as a set one is")
+	t.ok(Stocking.plan(land.state, Vector2(30.5, 5.5), held).get("pickups", []).all(func(p): return p.id == cold), "")
 
 
 func test_a_set_fridge_of_strays_is_tidied(t):

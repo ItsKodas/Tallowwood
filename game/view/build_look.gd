@@ -3,6 +3,8 @@ extends RefCounted
 
 # What can be built, as shapes. The middle of its cells is 0, 0 and its front faces the highway before it's turned.
 
+# How much taller a road sign's board is for each thing promoted on it.
+const SIGN_LINE := 0.42
 # Which neighbours a fence or a wall joins up with, as bits of a number.
 const JOINS := {Vector2i.RIGHT: 1, Vector2i.DOWN: 2, Vector2i.LEFT: 4, Vector2i.UP: 8}
 const JOINED := ["fence", "wall"]
@@ -103,7 +105,7 @@ static func mesh_of(build: Dictionary) -> Mesh:
 
 
 # Things from town are drawn by TownThingsLook.
-# joins is what it meets on each side, for what's in JOINED, and which size it is for a tank.
+# joins is what it meets on each side, for what's in JOINED, which size it is for a tank, and what a road sign promotes.
 static func mesh(what: String, joins := 0) -> Mesh:
 	if TownStock.is_town_build(what):
 		return TownThingsLook.mesh(what)
@@ -369,11 +371,14 @@ static func _make(what: String, joins: int) -> Blocks:
 				blocks.box(Vector3(0.0, 1.04, 0.35), Vector3(0.05, 2.5, 0.025), GoodsLook.COPPER_SHADE, Basis(Vector3.BACK, side * 0.79))
 		"sign":
 			for x in [-0.7, 0.7]:
-				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)
-			blocks.box(Vector3(0.0, 1.45, -0.04), Vector3(2.0, 0.96, 0.08), Paint.TIMBER_SHADE)
-			blocks.box(Vector3(0.0, 1.45, -0.09), Vector3(1.86, 0.82, 0.04), Paint.CHINA)
-			for x in 7:
-				blocks.lump(Vector3(-0.9 + x * 0.3, 1.97, -0.06), Vector3.ONE * 0.12, Blocks.lamp(Paint.LAMP), 5)
+				blocks.box(Vector3(x, 1.6, 0.06), Vector3(0.15, 3.2, 0.15), Paint.TIMBER)
+			# Up over people's heads, as it's wider than the tiles it stands on, and big enough to read from the road. joins is how
+			# many things it promotes, with a line more board for each.
+			var more := joins * SIGN_LINE
+			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.04), Vector3(4.08, 1.6 + more, 0.08), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.09), Vector3(3.94, 1.46 + more, 0.04), Paint.CHINA)
+			for x in 11:
+				blocks.lump(Vector3(-1.95 + x * 0.39, 3.3 + more, -0.06), Vector3.ONE * 0.13, Blocks.lamp(Paint.LAMP), 5)
 		"swag":
 			blocks.box(Vector3(0.0, 0.08, 0.0), Vector3(0.82, 0.14, 1.84), Paint.CANVAS)
 			blocks.box(Vector3(0.0, 0.17, 0.22), Vector3(0.74, 0.08, 1.34), Paint.CANVAS.lightened(0.16))

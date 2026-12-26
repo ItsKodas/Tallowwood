@@ -8,6 +8,11 @@ var zone := 0
 var _staffed := 0
 
 
+# The kitchen's fridge set up for meals, so ingredients go in crates.
+func meals_only() -> void:
+	land.set_build(fridge, {"takes": {"tags": ["Meal"], "items": []}})
+
+
 func shop(names := [SAM]) -> void:
 	kitchen(names)
 	crate_in = put("crate", Vector2i(22, 11))

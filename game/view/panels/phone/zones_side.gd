@@ -6,7 +6,7 @@ extends ChunkyPanel
 # host's refusals show in its own note, as the news is hidden behind the phone. FieldsSide is this with the Farming app's
 # fields in the zones' place.
 
-const HINT := "Pick a zone, then drag on the map to paint it. Right drag rubs out."
+const HINT := "Pick a zone, then drag on the map to paint it. Right drag removes."
 const NEW_ZONE := "New zone"
 const ALL_ZONES := "All zones"
 const DELETE_ZONE := "Delete zone"

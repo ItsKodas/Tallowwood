@@ -253,7 +253,7 @@ func test_a_shop_crate_open_to_anything_gets_what_the_shop_uses(t):
 	crop(PATCH + Vector2i(1, 0), true, "pumpkins")
 	farmhand()
 	drive_quiet(90.0)
-	t.eq([count(crate_in, "radishes"), count(back, "radishes")], [Things.CROPS.radishes.gives, 0], "radishes for the salads")
+	t.eq([count(fridge, "radishes"), count(crate_in, "radishes"), count(back, "radishes")], [Things.CROPS.radishes.gives, 0, 0], "radishes for the salads, in the kitchen's fridge")
 	t.eq([count(crate_in, "pumpkins"), count(back, "pumpkins")], [0, Things.CROPS.pumpkins.gives], "pumpkins out back")
 
 

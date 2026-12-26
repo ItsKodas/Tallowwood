@@ -215,7 +215,7 @@ func refresh_for(change: Dictionary) -> void:
 		"rest_open", "called":
 			_draw_head()
 			sign_tab.refresh()
-		"promotes", "renamed":
+		"promotes", "renamed", "sign_letters":
 			sign_tab.refresh()
 		# A meal may be off its till's list, or back on it, with nothing done to its board.
 		"promo_lit":

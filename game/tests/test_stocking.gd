@@ -304,6 +304,7 @@ func test_menu_ingredients_come_first(t):
 
 func test_a_one_crate_kitchen_gets_every_ingredient(t):
 	shop()
+	meals_only()
 	var more := put("crate", Vector2i(62, 40))
 	fill(back, {"lettuces": 40, "tomatoes": 40})
 	fill(more, {"radishes": 40})
@@ -316,6 +317,7 @@ func test_a_one_crate_kitchen_gets_every_ingredient(t):
 
 func test_a_one_crate_kitchen_leaves_room_for_the_fourth_thing(t):
 	shop()
+	meals_only()
 	box_selling("pumpkins")
 	var more := put("crate", Vector2i(62, 40))
 	fill(back, {"lettuces": 40, "tomatoes": 40})
@@ -536,6 +538,7 @@ func test_a_rubbed_out_shed_stocks_another_shop(t):
 
 func test_ingredients_go_where_the_table_reaches(t):
 	shop()
+	meals_only()
 	var far := put("crate", Vector2i(60, 12))
 	paint(Vector2i(60, 12), true)
 	t.eq(Zones.zone_of(land.state, far), zone, "")

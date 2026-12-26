@@ -1,10 +1,10 @@
 class_name PipeCard
 extends ChunkyPanel
 
-# Just above the tray while Pipes is picked: whether a drag lays pipe or rubs it out, and one button that joins up everything that isn't.
+# Just above the tray while Pipes is picked: whether a drag lays pipe or takes it out, and one button that joins up everything that isn't.
 
-const DRAW := "Draw"
-const RUB_OUT := "Rub out"
+const DRAW := "Place"
+const RUB_OUT := "Remove"
 const JOIN_ALL := "Join everything (%d)"
 const ALL_JOINED := "Everything's joined"
 const SAYS := "Drag from the tank to a roof%s.\nPipes are free and go under anything."

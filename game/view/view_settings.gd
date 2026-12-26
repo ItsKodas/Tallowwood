@@ -95,6 +95,18 @@ static func save_guide(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("guide", on, path)
 
 
+# Whether the next deeds show in the top left once the guide's over (DeedsCard). On until it's hidden.
+static func load_deeds(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "deeds", true) != false
+
+
+static func save_deeds(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("deeds", on, path)
+
+
 # Whether the console opens with the key left of 1. Off unless it's been turned on.
 static func load_console(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()

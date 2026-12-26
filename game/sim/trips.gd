@@ -200,7 +200,7 @@ func _release_all(trip: Dictionary) -> void:
 
 # At once, with no walk, when their shift ends, they're let go, their job changes or it's bedtime: each load into storage
 # that wants it with room, the trip's shop's nearest them first (only what its tables reach, for ingredients), then the back
-# store's (not goods on the ground, not a fridge), never another shop's, and for goods picked up tidying, only in the reaches
+# store's (not goods on the ground, and a fridge only for food that lasts longer in one, before the rest), never another shop's, and for goods picked up tidying, only in the reaches
 # they keep to; rotten food in a bin, else as _put_away_rotten says; what's left on piles beside them. Every hold goes, and
 # the trip's over.
 func put_away_now(walker: Dictionary) -> void:
@@ -230,7 +230,8 @@ func put_away_now(walker: Dictionary) -> void:
 		var kind := _kind_of(trip, item) if not trip.is_empty() else ""
 		var keep := _keep_of(loads, item)
 		var like: Dictionary = likes[item]
-		for id in _put_away_into(state, zone, kind, item, walker.at, like).filter(func(id): return Stocking.is_kept(keep, id)):
+		var into := _put_away_into(state, zone, kind, item, walker.at, like).filter(func(id): return Stocking.is_kept(keep, id))
+		for id in _tidied_to(state, trip, loads, item, like) + into:
 			var build: Dictionary = state.builds[id]
 			var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 			var want := mini(left[item], _room(state, id, item, like))
@@ -259,22 +260,39 @@ func put_away_now(walker: Dictionary) -> void:
 			like = Bag.past(like, spot.many)
 
 
+# For goods picked up tidying: where they were going, then where they came from, if that still wants them, with room.
+func _tidied_to(state: Dictionary, trip: Dictionary, loads: Array, item: String, like: Dictionary) -> Array:
+	var ids := []
+	for drop: Dictionary in trip.get("drops", []):
+		if drop.item == item and drop.kind == "tidy" and state.builds.has(drop.id) and _is_for(state, trip.zone, "tidy", drop.id, state.builds[drop.id], item):
+			ids.append(drop.id)
+	if ids.is_empty():
+		return []
+	for load: Dictionary in loads:
+		if load.item == item and state.builds.has(load.from) and not Things.is_loose(state.builds[load.from].what) and Storing.wants(state.builds[load.from], item):
+			ids.append(load.from)
+	return ids.filter(func(id: int) -> bool: return state.builds[id].has("slots") and Homestead.carried_by(state, id) == "" and _room(state, id, item, like) > 0)
+
+
 # Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
 # nearest first, then the back store's, its own stockpiles first. Room held for other trips is left for them. like is the stamp the goods go in with.
 func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, near: Vector2, like: Dictionary) -> Array:
 	var reach := Stocking.reach(state, zone) if kind == "menu" else []
 	var out := []
 	for in_zone in ([zone, 0] if zone != 0 else [0]):
+		# A kitchen's fridge too, for what it cooks with and doesn't sell as it is.
+		var goes_cold: bool = Cold.gains(item) and (in_zone == 0 or kind == "menu" and Stocking.stays_out(state, in_zone, item))
 		var ids: Array = Zones.storage_in(state, in_zone).filter(func(id):
 			var build: Dictionary = state.builds[id]
 			var is_wanted := Storing.wants(build, item) if in_zone == 0 else Stocking.is_wanted_for(build, kind, item)
-			return build.what != "fridge" and is_wanted and Homestead.carried_by(state, id) == "" \
+			return (build.what != "fridge" or goes_cold) and is_wanted and Homestead.carried_by(state, id) == "" \
 				and (in_zone == 0 or kind != "menu" or reach.has(id)) and _room(state, id, item, like) > 0)
 		var far := {}
 		for id in ids:
 			far[id] = Plot.middle_of(state.builds[id]).distance_to(near)
 		ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-		out.append_array(_piles_first(state, ids, item))
+		ids = _piles_first(state, ids, item)
+		out.append_array(Cold.first(state, ids, item) if in_zone == 0 or goes_cold else ids)
 	return out
 
 
@@ -525,7 +543,8 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		# shop there has started selling them.
 		var here := Zones.zone_of(state, stop.id)
 		var is_moved: bool = stop.get("to_pile", false) and build.get("takes") == null and (here == 0 or Stocking.stays_out(state, here, stop.item))
-		if not Things.is_loose(build.what) and Storing.wants(build, stop.item) and not is_moved:
+		var is_cooled: bool = stop.get("to_fridge", false) and not Cold.is_named(build, stop.item) and (here == 0 or Stocking.stays_out(state, here, stop.item))
+		if not Things.is_loose(build.what) and Storing.wants(build, stop.item) and not is_moved and not is_cooled:
 			return
 	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
 		return
@@ -541,7 +560,7 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	if not like.is_empty():
 		load.like = like
 	if kind == "tidy":
-		load.keep = Stocking.kept_in_reach(state, [stop.id], stop.item)
+		load.keep = Stocking.kept_in_reach(state, [stop.id], stop.item, stop.get("to_fridge", false))
 	walker.loads.append(load)
 	_home().set_build(stop.id, {"slots": slots})
 
@@ -593,7 +612,7 @@ func _throw_in(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 # (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything). Tidying puts goods in their own stockpile
 # wherever it is.
 static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: Dictionary, item: String) -> bool:
-	if kind == "tidy" and Storing.is_own_pile(build, item):
+	if kind == "tidy" and (Storing.is_own_pile(build, item) or Cold.takes(build, item)):
 		return true
 	if Zones.zone_of(state, id) != zone or not Stocking.is_wanted_for(build, kind, item):
 		return false
@@ -770,7 +789,7 @@ func _room(state: Dictionary, id: int, item: String, like: Dictionary) -> int:
 		return 0
 	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 	Stocking.put_held(slots, held, id)
-	return Bag.room_for(slots, item, like)
+	return Cold.room(state, build, slots, item, like)
 
 
 # A stockpile that isn't for this. Emptied, one can be made into another kind while goods for it, or out of it, are in
