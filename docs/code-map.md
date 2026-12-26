@@ -72,7 +72,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   past level 5, first in front, as each after the first costs more. Till they say, they stay at 5 and what they learn waits
   (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`),
   how soon a tray came out (`Baking.how_well`), or how a crop was looked after (`Garden.care`, from `parched` and `tended` on its soil).
-  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none.
+  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none. Metal has none either, as a Miner's grade is only in
+  what they learn (`Miners`, see The mine).
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
   their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
   score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low, when
@@ -125,7 +126,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     sold yet in `state.sheaves`. `Thanks` passes every sale on to `Learning`, which works out what each customer teaches and what they
     tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
-  - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
+  - Metal: `Digging`, `Scrapping`, `Furnaces`, `Anvils` and `Miners`.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
@@ -461,6 +462,11 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   but for swings, which aren't saved. `mine open` in the console clears them and `mine fresh` puts them back.
 - `state.mine.opened` is set as the last rock goes and kept for good, so a hill that can't be read opens with its way in clear. The rocks spill over
   the yard tile in front of each (`Mine.is_spill`), which is solid while its rock's there, and `Mine.takes_up` is what a reach is measured to.
+- `Miners` (`sim/miners.gd`) is whose ore is whose, as a count and not on the lumps. `state.miners` has what each player's dug that hasn't been
+  poured yet, by how good the split was and whether it teaches double, both settled as they dig. A pot remembers how much ore went in it
+  (`pot.ore`), and as each bar or tool's poured, `melted` takes that many off the counts, a lump each in turn, oldest first, and teaches
+  whoever dug them. A thunder egg does the same as it sells. The Miner's perks are here too: what plans are short of, sending ore up from a
+  landing's cart, the tally, and `mark` on a build.
 - `NextSteps` is what the Taxi page says to do about the rocks. The host ticks steps off in `state.mine.done`. Only `metal` comes undone, if the copper's
   gone before a pickaxe is poured. `NextSteps.wants_pickaxe` is why a furnace doesn't pick bars that'd use that copper up.
 - `Taxi._tell_of_mine` has Wal mention the mine once to each player on a ride to town (a person's `heard_of_mine`), while the first ride's still free.

@@ -1,6 +1,6 @@
 # Grower, Miner, Sheddie and Yard Boss
 
-26 December 2026. **Approved by the owner on 26 December 2026 ("Yes, Grower next"). Steps 1 and 2, the Grower and names in dishes, are built ([first plan](../plans/2026-12-26-the-grower.md) and [second](../plans/2026-12-26-names-in-dishes.md), which say what came out different). The Miner isn't.** These are the trades left in the first chapter, The Stall. It builds on
+26 December 2026. **Approved by the owner on 26 December 2026 ("Yes, Grower next"). All three steps, the Grower, names in dishes and the Miner, are built ([first plan](../plans/2026-12-26-the-grower.md), [second](../plans/2026-12-26-names-in-dishes.md) and [third](../plans/2026-12-26-the-miner.md), which say what came out different).** These are the trades left in the first chapter, The Stall. It builds on
 [trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December, and keeps its rules: ten
 levels, six perks each, a dearer second trade, and nobody ever needing a friend to go on.
 
