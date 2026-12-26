@@ -1289,9 +1289,14 @@ func _heard_came_to(change: Dictionary) -> void:
 			around.news.say(Gloom.WOKE_THEM % change.by, 7.0)
 
 
-# What I'd eat now: {"slot", "item"}, or {}. A plate in my hands comes before what's picked on the hotbar, and its slot's -1.
+# What I'd eat now: {"slot", "item"}, or {}. A plate in my hands comes before what's picked on the hotbar, and its slot's -1. On my feet it's
+# never one I'm bringing to a customer.
 func _food() -> Dictionary:
 	var plates := Plates.dishes(Session.state.people[Session.me])
+	if not folks.is_seated():
+		for order: Dictionary in Session.state.get("meal_orders", {}).values():
+			if order.by == Session.me:
+				plates.erase(order.dish)
 	if not plates.is_empty():
 		return {"slot": -1, "item": plates[0]}
 	var item := "" if hands.is_off_hand else _held_item()

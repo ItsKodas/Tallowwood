@@ -100,7 +100,6 @@ func _fill(players: Array) -> void:
 	reset_size()
 
 
-# Whether friends can pick each other up. Only the host can change it.
 # One of the host's switches for the whole land, which everyone can see.
 func _add_switch(called: String, about: String, is_on: bool, pressed: Callable) -> void:
 	var words := "On" if is_on else "Off"

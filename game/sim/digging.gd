@@ -548,6 +548,9 @@ func _put_out(who: Array, stop: Vector2i) -> void:
 			spot = Landings.steps_out_at(home.state, stop, i)
 		i += 1
 		others.append(spot)
+		# Anyone who sat down on the bench while the cart was on its way doesn't take the seat along.
+		if home.is_seated(name):
+			home.set_person(name, {"seat": {}})
 		home.send_to(name, Mine.IN_MINE, Mine.to_sim(spot))
 
 

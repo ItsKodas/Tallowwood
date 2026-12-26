@@ -75,7 +75,7 @@ func _tell(name: String, is_now := false) -> void:
 	var one: Dictionary = _now[name]
 	var told: Variant = _home().state.energy.get(name)
 	if told is Dictionary and not is_now and absf(one.now - told.now) < TELLS_EVERY and absf(one.top - told.top) < TELLS_TOP_EVERY and one.boost == told.boost \
-			and (one.now >= one.top) == (told.now >= told.top) and (one.now <= 0.0) == (told.now <= 0.0):
+			and (one.now < one.top or told.now >= told.top) and (one.now <= 0.0) == (told.now <= 0.0):
 		return
 	_home().change({"do": "energy", "name": name, "energy": one.duplicate()})
 

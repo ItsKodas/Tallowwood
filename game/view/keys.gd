@@ -291,12 +291,13 @@ static func _valid(binding) -> bool:
 	return false
 
 
+# One or two keys, or none, as when something was left without one so that nothing clashed.
 static func _usable(value) -> bool:
-	if not value is Array or value.size() < 1 or value.size() > 2:
+	if not value is Array or value.size() > 2:
 		return false
 	if not value.all(_valid):
 		return false
-	return value.size() == 1 or not _same(value[0], value[1])
+	return value.size() < 2 or not _same(value[0], value[1])
 
 
 # Reads keys.cfg. Anything I can't make sense of is left at its default, and what I don't know is kept for save().
