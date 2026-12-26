@@ -715,7 +715,7 @@ static func _room(p: Dictionary, id: int, item: String, may_start: bool, like: D
 		if room <= 0 or p.state.builds[id].what != "fridge":
 			return room
 		var zone := Zones.indexed_zone(p.state, id)
-		return kitchen_room(p.state, zone, id, slots, item, room, _cooks(p).get(zone, {})) if zone > 0 else room
+		return kitchen_room(p.state, zone, id, slots, item, room, _cooks(p).get(zone, {}), p.rooms) if zone > 0 else room
 	var out := 0
 	for slot in slots:
 		if Bag.same_stack(slot, item, like):
@@ -1303,15 +1303,16 @@ static func _cooks(p: Dictionary) -> Dictionary:
 
 
 # Of the room there is in a shop's fridge, what this item can have: a new stack only goes in an empty slot that nothing else its
-# kitchen cooks with, and has none of, would need. Its first stack always can. cooks is cooked_in.
-static func kitchen_room(state: Dictionary, zone: int, id: int, slots: Array, item: String, room: int, cooks: Dictionary) -> int:
+# kitchen cooks with, and has none of, would need. Its first stack always can. cooks is cooked_in, and rooms is
+# {id: slots} for other storage that's got something on its way there.
+static func kitchen_room(state: Dictionary, zone: int, id: int, slots: Array, item: String, room: int, cooks: Dictionary, rooms := {}) -> int:
 	var empty := slots.count(null) - Cold.for_meals(state, state.builds[id], slots)
 	if room <= 0 or empty <= 0:
 		return room
 	var has := {}
 	var beside := {}
 	for other: int in Zones.storage_in(state, zone):
-		for slot: Variant in slots if other == id else state.builds[other].get("slots", []):
+		for slot: Variant in slots if other == id else rooms.get(other, state.builds[other].get("slots", [])):
 			if slot != null:
 				has[slot.item] = true
 			elif other != id:
