@@ -10,7 +10,6 @@ signal turned
 
 const WORDS := TillCard.WORDS
 const TODAY := "Today so far"
-const DAY := "Day %d"
 const FLOWS := "%s in, %s out"
 const SUMS := "Profit on sales: %s. Everything else: %s."
 # There's always room for as much as this.
@@ -117,7 +116,7 @@ func _draw_sums(page: Dictionary, wages: int, tonight: int) -> void:
 	_clear(_sums)
 	var profit := Books.profit(page, wages)
 	var on_sales := Books.sales_profit(page)
-	var head := Chunky.label(TODAY if day == 0 else DAY % page.day, Chunky.TITLE)
+	var head := Chunky.label(TODAY if day == 0 else Seasons.words(page.day), Chunky.TITLE)
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var flows := Chunky.label(FLOWS % [MoneyGraph.dollars(Books.came_in(page)), MoneyGraph.dollars(Books.went_out(page, wages))], WORDS, Chunky.FAINT)
 	flows.size_flags_vertical = Control.SIZE_SHRINK_CENTER

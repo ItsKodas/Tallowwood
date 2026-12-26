@@ -183,7 +183,7 @@ func _show_saves(saves: Array, from: int) -> void:
 	_wear(saves[from] if from < saves.size() else {})
 	for save in saves.slice(from, from + MOST_SAVES):
 		var when := SavedWords.when(save.saved_at, Time.get_unix_time_from_system(), zone)
-		var about := "Day %d, $%d. %s" % [save.state.day, save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)]
+		var about := "%s, $%d. %s" % [Seasons.words(save.state.day), save.state.money, "An earlier morning" if save.is_earlier else when.left(1).to_upper() + when.substr(1)]
 		var there := look_in(save)
 		# New here goes first, on its own line, and who else of mine is in it only if there's room. The save's own line is
 		# always whole.
@@ -191,7 +191,7 @@ func _show_saves(saves: Array, from: int) -> void:
 		var button := SaveButton.new(Session.name_of(save), about, look() if there.is_empty() else there, is_same(save, saves[0]), NEW_HERE + "." if new_here != "" else "", new_here)
 		# Under the name I'll have there.
 		var names: Array = save.state.people.keys() if there.is_empty() else People.swapped(save.state.people.keys(), _name_in(save, _character.get("token", "")), there.name)
-		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "With %s" % ", ".join(names)
+		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "%s, with %s" % [Seasons.in_full(save.state.day), ", ".join(names)]
 		button.pressed.connect(carry_on_pressed.emit.bind(save))
 		button.pointed_at.connect(_wear.bind(save))
 		var rename := ChunkyButton.new([{"icon": "pencil"}], rename_pressed.emit.bind(save))

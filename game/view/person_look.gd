@@ -346,14 +346,14 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = EggLook.size_of(item) * HELD_EGG
 			most = 1
 			many = 1
-		"pumpkins", "pineapples", "lettuces":
+		"pumpkins", "pineapples", "lettuces", "watermelons":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
 			many = mini(many, 4)
 		_:
 			# Hot food side by side, one in each hand.
 			if Dishes.is_hot(item):
-				piece = HELD_CHIPS if item == "hot_chips" else HELD_WINGS
+				piece = HELD_CHIPS if GoodsLook.is_chips(item) else HELD_WINGS
 				most = 2
 				many = mini(many, Dishes.PLATES)
 			# A stack of plates, no higher than the chest.
@@ -405,14 +405,14 @@ static func _make_handful(item: String, count: int) -> Mesh:
 	return blocks.mesh(Blocks.person())
 
 
-# A hot snack in the hand, in a piece's room centred on at: hot chips in a paper bag striped red and white, as on its picture,
+# A hot snack in the hand, in a piece's room centred on at: chips in their striped paper bag, as on its picture,
 # with chips standing up out of it, or chicken wings heaped in an open cardboard box with its lid standing up behind them.
 static func _held_hot(blocks: Blocks, item: String, at: Vector3, piece: Vector3, number: int) -> void:
 	var colors: Array = GoodsLook.DISH_COLORS[item]
-	if item == "hot_chips":
+	if GoodsLook.is_chips(item):
 		var bag := piece * Vector3(0.86, 0.66, 0.86)
 		var middle := at + Vector3.DOWN * (piece.y - bag.y) / 2.0
-		GoodsLook.chip_bag(blocks, middle, bag)
+		GoodsLook.chip_bag(blocks, item, middle, bag)
 		var top := middle.y + bag.y / 2.0
 		for i in CHIPS_OUT.size():
 			var chip: Vector3 = CHIPS_OUT[i]

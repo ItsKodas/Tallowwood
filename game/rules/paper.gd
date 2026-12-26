@@ -79,6 +79,10 @@ const COUNTED := ["raved", "dusk", "baked", "served", "cooked", "ore", "scrap", 
 # the state, whether it's happened, head and words are the front page, and line is for whoever missed it. {stop} is the stop's name.
 # It's told once, the first morning it's so, or the next if something better has the front page. Don't reuse an id, or name anything Research still keeps to itself.
 static var BIG: Array[Dictionary] = _chapters() + ([
+	# Only for a save from before there were any. moments.morning asks as the night before ends.
+	{"id": "seasons", "pic": "autumn", "for_old": true, "is_so": func(state: Dictionary) -> bool: return Seasons.began(state) > 1 and int(state.day) + 1 >= Seasons.began(state), "head": "THE SEASONS ARE HERE",
+		"words": "The district has four of them now, thirty days each, and what grows depends on which one it is. Whatever's in the ground out at {stop} will finish growing. There's a calendar on your phone.",
+		"line": "The district got its seasons."},
 	{"id": "mine_open", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return MineState.is_open(state), "head": "OLD MINE OPEN AGAIN",
 		"words": "The rocks are gone from the mouth of the mine at Hollow Hill, and the crew from {stop} did it by hand. Nobody's been down there in years. Take a light.",
 		"line": "The old mine opened up."},
@@ -140,7 +144,7 @@ static func fill_in(state: Dictionary) -> void:
 # What's happened already isn't news. Session does this too once it's worked out how far a save from before Research had got.
 static func catch_up(state: Dictionary) -> void:
 	for one in BIG:
-		if not state.paper.told.has(one.id) and one.is_so.call(state):
+		if not one.get("for_old", false) and not state.paper.told.has(one.id) and one.is_so.call(state):
 			state.paper.told[one.id] = {"n": 0, "day": 0}
 	state.paper.best = maxi(state.paper.best, round_under(int(state.get("deeds", {}).get("best_day", 0))))
 
@@ -225,7 +229,7 @@ static func page_for(state: Dictionary, name: String) -> Dictionary:
 		return state.paper.told[a].day > state.paper.told[b].day if state.paper.told[a].day != state.paper.told[b].day else order.find(a) < order.find(b))
 	out.late = late.slice(0, MOST_LATE).map(func(id: String) -> String:
 		var day: int = state.paper.told[id].day
-		return ("Day %d. " % day if day > 0 else "") + _filled(state, big(id).line))
+		return (Seasons.words(day) + ". " if day > 0 else "") + _filled(state, big(id).line))
 	if late.size() > MOST_LATE:
 		out.late.append(OLDER % (late.size() - MOST_LATE))
 	out.day = page.day
@@ -242,7 +246,7 @@ static func _front(state: Dictionary, front: Dictionary) -> Dictionary:
 		"big":
 			var story := big(front.get("id", ""))
 			if not story.is_empty():
-				return {"head": _filled(state, story.head), "words": _filled(state, story.words), "pic": story.pic}
+				return {"head": _filled(state, story.head), "words": _filled(state, story.words), "pic": Seasons.of(int(state.day)) if story.pic in Seasons.ALL else story.pic}
 		"first":
 			return {"head": "G'DAY, HIGHWAY!", "pic": "truck",
 				"words": _filled(state, "This paper now goes all the way out to {stop}, and there'll be one in the mailbox every morning. If you do something good, don't be shy. We'll hear about it.")}
@@ -258,7 +262,7 @@ static func _front(state: Dictionary, front: Dictionary) -> Dictionary:
 
 # For someone reading their first one, who wasn't here from the start.
 static func _so_far(state: Dictionary, name: String) -> Dictionary:
-	var words := "Welcome to {stop}. It's day %d" % state.day
+	var words := "Welcome to {stop}. It's %s" % Seasons.words(state.day)
 	if Unlocks.is_on(state):
 		words += ", and the chapter's called %s" % Unlocks.CHAPTERS[clampi(int(state.get("chapter", 1)), 1, Unlocks.CHAPTERS.size()) - 1].name
 	words += "."

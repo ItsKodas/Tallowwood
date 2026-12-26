@@ -14,9 +14,9 @@ func test_what_the_status_says(t) -> void:
 	var title := DiscordWire.activity_for({"where": "title", "since": 5})
 	t.eq([title.details, title.has("state"), title.has("party"), title.timestamps.start], ["On the title screen", false, false, 5])
 	var solo := DiscordWire.activity_for({"where": "solo", "day": 4, "party": "abc", "code": "SECRET-CODE"})
-	t.eq([solo.details, solo.state, solo.has("party"), solo.has("secrets")], ["Playing solo", "Day 4", false, false], "solo never has a party or a way in")
+	t.eq([solo.details, solo.state, solo.has("party"), solo.has("secrets")], ["Playing solo", "Year 1, Autumn 4", false, false], "solo never has a party or a way in")
 	var open := DiscordWire.activity_for({"where": "friends", "day": 2, "here": 3, "party": "abc", "code": "SECRET-CODE"})
-	t.eq([open.details, open.state, open.party, open.secrets], ["Playing with friends", "Day 2", {"id": "abc", "size": [3, 10]}, {"join": "SECRET-CODE"}])
+	t.eq([open.details, open.state, open.party, open.secrets], ["Playing with friends", "Year 1, Autumn 2", {"id": "abc", "size": [3, 10]}, {"join": "SECRET-CODE"}])
 	t.eq(open.assets.large_image, "dusk_one")
 
 
@@ -40,7 +40,7 @@ func test_no_way_in_without_a_code_or_room(t) -> void:
 func test_invite_only_gives_no_join_secret(t) -> void:
 	var now := {"where": "friends", "day": 2, "here": 3, "party": "abc", "code": "SECRET-CODE", "invite_only": true}
 	var shut := DiscordWire.activity_for(now)
-	t.eq([shut.details, shut.state, shut.party, shut.has("secrets")], ["Playing with friends", "Day 2", {"id": "abc", "size": [3, 10]}, false])
+	t.eq([shut.details, shut.state, shut.party, shut.has("secrets")], ["Playing with friends", "Year 1, Autumn 2", {"id": "abc", "size": [3, 10]}, false])
 	t.ok(not JSON.stringify(shut).contains("SECRET-CODE"), "the code's nowhere in it")
 	now.invite_only = false
 	t.eq(DiscordWire.activity_for(now).secrets, {"join": "SECRET-CODE"}, "off, Join's as it was")
@@ -78,7 +78,7 @@ func test_says_hello_then_shows_what_changes(t) -> void:
 	t.eq(fake.commands().count("SET_ACTIVITY"), 1, "the same again isn't sent")
 	discord.show_now({"where": "solo", "day": 4, "since": 1})
 	await _wait(0.3)
-	t.eq(fake.last_activity().state, "Day 4")
+	t.eq(fake.last_activity().state, "Year 1, Autumn 4")
 	discord.queue_free()
 	await _wait(0.1)
 

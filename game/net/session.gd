@@ -52,11 +52,12 @@ const MOST_CHANGES_AT_ONCE := 100
 # 7 has the rocks across the way into the mine, which are a kind of rock of their own (Hill.FALLEN), so an older game would throw the hill out too.
 # 8 has one tank for the whole stop, bigger than an older game knows of, and pipes to it, without which an older game would water nothing.
 # 9 has the mine in layers, with iron and coal in its rock, which an older game would throw the hill out for.
-# 11 has one lot of research points for the whole stop, which an older game would take as each player's own. 10 is the seasons'.
+# 10 has the seasons' crops and dishes in it, which an older game would throw out of storage, and the ground.
+# 11 has one lot of research points for the whole stop, which an older game would take as each player's own.
 const SAVE_FORMAT := 11
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]
+const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
@@ -250,6 +251,12 @@ func set_larks(on: bool) -> void:
 func set_tiring(on: bool) -> void:
 	if is_host():
 		world.resting.set_on(on)
+
+
+# For the host: whether there's a fire danger sign, and the haze that goes with it. Kept with the land.
+func set_fire(on: bool) -> void:
+	if is_host() and on != FireDanger.is_on(state):
+		world.change({"do": "fire_on", "on": on})
 
 
 # For the host: who's been kicked and can't come back yet.

@@ -98,6 +98,8 @@ const FOLK := {
 	"after_rain": [
 		"There. All washed and put away.",
 		"The street looks brand new when it's wet.",
+	],
+	"after_rain !winter": [
 		"The frangipanis smell twice as good after that.",
 	],
 	"grey": [

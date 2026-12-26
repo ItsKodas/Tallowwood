@@ -81,9 +81,10 @@ static func around(number: int) -> Dictionary:
 	return out
 
 
-# Whether anything can grow on this cell of the bush around the land. Nothing does where Wal's cab waits.
+# Whether anything can grow on this cell of the bush around the land. Nothing does where Wal's cab waits, or in front of the fire danger sign.
 static func grows_at(cell: Vector2i) -> bool:
-	return not Taxi.BOX.intersects(Rect2(Vector2(cell), Vector2.ONE))
+	var tile := Rect2(Vector2(cell), Vector2.ONE)
+	return not Taxi.BOX.intersects(tile) and not FireDanger.CLEAR.intersects(tile)
 
 
 # What's drawn here, to draw something over it: {mesh, stands}, or {}.

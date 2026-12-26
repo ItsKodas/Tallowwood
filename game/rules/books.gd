@@ -56,7 +56,7 @@ static func kind_of(item: String) -> String:
 
 # Food, and what's only on its way to being it, which never goes off so Ages leaves it out.
 static func is_food(item: String) -> bool:
-	return Ages.is_food(item) or Pastries.is_raw(item) or item in ["wheat", "flour"]
+	return Ages.is_food(item) or Pastries.is_raw(item) or item in ["wheat", "flour", Pastries.FRUIT, Pastries.RAW_MINCE]
 
 
 # What an order comes to of each kind, {kind: dollars}. The delivery's shared by price, and it always adds up to what was paid.

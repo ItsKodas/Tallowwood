@@ -234,7 +234,7 @@ func test_wares_on_show_with_tags(t):
 	var top: float = TownThingsLook.TOPS[Town.layout().builds[bowser].what]
 	t.ok(is_equal_approx(main._town_folk._wares[bowser].node.position.y, top), "on top of the display")
 	var tags := main._town_folk.tags_in("berts")
-	t.eq(tags.size(), TownStock.SHOWS + Things.MOULDS.size(), "a tag over each of Bert's, his moulds' shelves too")
+	t.eq(tags.size(), TownStock.SHOWS + Things.MOULDS.size() + TownStock.CHRISTMAS.size(), "a tag over each of Bert's, his moulds' and Christmas things too")
 	t.eq(tags[0].words, "$150", "")
 	t.eq(tags[1].words, "Sold", "")
 	t.ok(tags[0].is_sold == false and tags[1].is_sold, "")
@@ -537,7 +537,7 @@ func as_sam() -> Array:
 
 
 func test_card_reads_right_for_phone_stock(t):
-	t.eq(BuyCard.lines_for("tomato_seeds"), ["Tomato seeds", "$4 each", "Ready in 4 days. Gives 3 tomatoes. " + ItemWords.NEEDS_WATER, "Carry it home, no delivery fee"])
+	t.eq(BuyCard.lines_for("tomato_seeds"), ["Tomato seeds", "$4 each", "Plant in Autumn, Spring and Summer. Ready in 4 days. Gives 3 tomatoes. " + ItemWords.NEEDS_WATER, "Carry it home, no delivery fee"])
 	t.eq(BuyCard.lines_for("wireless"), ["Radio", "$40", "Plays the stations on the dial. Click it to tune in.", "Carry it home, no delivery fee"])
 	t.eq(BuyCard.story_of("tomato_seeds"), "")
 	t.eq(BuyCard.lines_for("valve_radio"), ["Valve radio", "Plays the stations on the dial. From Ray's.", "$70", "Fits in your bag"])

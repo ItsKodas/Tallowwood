@@ -238,7 +238,7 @@ func _crops(walker: Dictionary, one: Dictionary, zone: int, picks: bool, only_ro
 	var fields := Paddocks.lookup(state)
 	var zones := Zones.lookup(state)
 	var is_planting := walker.has("seeds")
-	var rained := Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state))
+	var rained := Water.has_rained_by(state, state.hour)
 	var part := part_at(Vector2i(walker.at.floor()))
 	var dry := []
 	var ripe := []
@@ -305,7 +305,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
 			_take(walker, what, gives[what], cell, Garden.mark(state, soil, true))
 			home.staff.worth.picked(walker.name, what, gives[what])
-			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
+			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives, "planted_by": [soil.get("by", "")]})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
 			walker.farm.did = "picking"
@@ -443,11 +443,19 @@ func _look() -> bool:
 		if Garden.is_dead(soil):
 			_plan.dead[cell] = true
 		elif not Garden.is_planted(soil) and not Garden.is_claimed(soil, state.day) and not planned.has(cell):
-			_plan.spots[cell] = Paddocks.crop_for(state, cell)
+			_set_aside(cell)
 	for cell: Vector2i in fields:
 		if not state.soil.has(cell) and state.fields[fields[cell]].how != Paddocks.LEAVE and Planting.can_dig(state, cell, planned):
-			_plan.spots[cell] = Paddocks.crop_for(state, cell)
+			_set_aside(cell)
 	return true
+
+
+# A tile to plant, and with what: see _plan. One that's waiting for its crop's season is left be.
+func _set_aside(cell: Vector2i) -> void:
+	var state := _home().state
+	var crop := Paddocks.crop_for(state, cell)
+	if crop == "" or Seasons.can_plant_now(state, crop):
+		_plan.spots[cell] = crop
 
 
 # How many of these seeds here are for planting. As a Stocker's sources: none from storage left out for a while, nor what somebody's

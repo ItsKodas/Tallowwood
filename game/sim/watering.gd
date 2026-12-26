@@ -22,6 +22,8 @@ const TOO_DEAR := "That's more than you have."
 const ALL_JOINED := "That's joined already."
 # One bare tile in this many wears a stage further each night.
 const WEARS := 3
+# How many days before a crop dies the morning card says so.
+const WARNS_BY := 2
 
 var _land: WeakRef
 
@@ -58,7 +60,7 @@ func catch_rain(until: float) -> void:
 	var state := land.state
 	var had: Dictionary = state.rain if state.rain.day == state.day else {"day": state.day, "to": Weather.DAY_START, "part": state.rain.part}
 	var id := Water.tank_in(state)
-	var hours := Water.rain_hours(state.number, state.day, until, had.to, Weather.forced_in(state))
+	var hours := Water.rain_hours(state.number, state.day, until, had.to, Weather.forced_in(state), Seasons.began(state))
 	var now := {"day": state.day, "to": maxf(until, had.to), "part": had.part}
 	if id == 0 or hours.light + hours.heavy <= 0.0:
 		# Nothing anyone else needs to hear of.
@@ -170,7 +172,7 @@ func morning(ended: float, been_here: Array) -> void:
 	var state: Dictionary = land.state
 	var day: int = state.day
 	var number: int = state.number
-	var rained := Water.has_rained(number, day, ended, Weather.forced_in(state))
+	var rained := Water.has_rained_by(state, ended)
 
 	# The crops: watered, rained on, or left to wait.
 	var soils := {}
@@ -198,7 +200,7 @@ func morning(ended: float, been_here: Array) -> void:
 	# Bare soil wears, a tile here and a tile there. One that's gone back to grass is null.
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
-		if not Garden.is_planted(soil) and wears(number, day, cell):
+		if not Garden.is_planted(soil) and wears(number, day, cell) and not _waits(cell):
 			soils[cell] = Garden.wear(soil)
 
 	var tanks := {tank: level} if level != Water.level(state) else {}
@@ -206,30 +208,48 @@ func morning(ended: float, been_here: Array) -> void:
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
 
 
-# The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out. What they water
-# goes in soils, over what's there. With has_rained, what's out in the open has had its water. Gives {level: what's left, missed: how many tiles they'd have watered with more}.
+# What's growing that'll be dead within this many mornings if nothing waters it: {what: how many tiles}. day is the day that's starting, with
+# last night already counted. Not what a friend who's away planted, as it gets no drier till they're back (morning).
+static func dying(state: Dictionary, day: int, within := WARNS_BY) -> Dictionary:
+	return Garden.count(state, func(_cell: Vector2i, soil: Dictionary) -> bool:
+		var by: String = soil.get("by", "")
+		return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day \
+			and (by == "" or state.people.get(by, {}).get("here", false)))
+
+
+# The finished ones joined to the tank, lowest first.
+static func _sprinklers(state: Dictionary) -> Array:
+	var ids: Array = Pipes.net(state).builds.keys().filter(func(id: int) -> bool: return state.builds[id].what in Water.SPRINKLERS and state.builds[id].left <= 0)
+	ids.sort()
+	return ids
+
+
+# The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out, driest first, so a
+# short tank never lets some die while others have water every day. What they water goes in soils, over what's there. With has_rained, what's out in the open has had its water. Gives {level: what's left, missed: how many tiles they'd have watered with more}.
 func _run_sprinklers(soils: Dictionary, level: int, day: int, has_rained := false) -> Dictionary:
 	var state := _home().state
-	var missed := {}
-	var ids: Array = Pipes.net(state).builds.keys()
-	ids.sort()
-	for id: int in ids:
+	# {cell: how many days it's been dry}, in the order they're watered.
+	var wants := {}
+	for id: int in _sprinklers(state):
 		var sprinkler: Dictionary = state.builds[id]
-		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
-			continue
 		for offset in Water.sprinkles(sprinkler.what):
 			var cell: Vector2i = sprinkler.cell + offset
 			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
 			if soil.is_empty() or not Garden.is_growing(soil, day) or soil.get("watered", -1) == day or has_rained and not Water.is_covered(state, [cell]):
 				continue
-			if level <= 0:
-				missed[cell] = true
-				continue
-			level -= 1
-			var wet := soil.duplicate()
-			wet.watered = day
-			soils[cell] = wet
-	return {"level": level, "missed": missed.size()}
+			wants[cell] = soil.get("dry", 0)
+	var cells: Array = wants.keys()
+	if cells.size() > level:
+		var order := {}
+		for cell: Vector2i in cells:
+			order[cell] = order.size()
+		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return wants[a] > wants[b] if wants[a] != wants[b] else order[a] < order[b])
+	var waters := clampi(level, 0, cells.size())
+	for cell: Vector2i in cells.slice(0, waters):
+		var wet: Dictionary = soils.get(cell, state.soil.get(cell)).duplicate()
+		wet.watered = day
+		soils[cell] = wet
+	return {"level": level - waters, "missed": cells.size() - waters}
 
 
 # A load of water's come. The sprinklers run straight away over whatever they had none for this morning, then the rest stays in the tank.
@@ -238,11 +258,17 @@ func pour_in(many: int) -> void:
 	var state := land.state
 	var id := Water.tank_in(state)
 	var soils := {}
-	var ran := _run_sprinklers(soils, Water.level(state) + many, state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)))
+	var ran := _run_sprinklers(soils, Water.level(state) + many, state.day, Water.has_rained_by(state, state.hour))
 	if soils.is_empty():
 		land.set_build(id, {"water": ran.level})
 	else:
 		land.change({"do": "garden", "soil": soils, "tanks": {id: ran.level}})
+
+
+# Whether it's in a field that's waiting for its crop's season.
+func _waits(cell: Vector2i) -> bool:
+	var crop := Paddocks.crop_for(_home().state, cell)
+	return crop != "" and not Seasons.can_plant_now(_home().state, crop)
 
 
 # Whether bare soil here wears on the night after this day.

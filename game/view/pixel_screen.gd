@@ -64,9 +64,11 @@ var _has_drawn_edge := false
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _chunky_finish := ShaderMaterial.new()
+var _washed := Color(0.0, 0.0, 0.0, 0.0)
 var _each_unit := 20.0
 var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
+var _ground_scroll := Vector2.ZERO
 # How far towards straight down, from 0 to 1.
 var _tip := 0.0
 # For the map: how many small pixels a tile is, looking straight down, or 0 for the camera I play with. That one goes on being turned and
@@ -205,6 +207,44 @@ func look_down() -> void:
 	_fit()
 
 
+# A picture of the whole stop from straight above, for the phone's maps, at this many small pixels a tile. The world has to be lit for it
+# first. It's drawn off the screen and only it is: the game's own picture stays as it is, and what every shader's told goes back after.
+# RenderingServer.frame_post_draw goes off for it too, part way through a frame.
+func take_from_above(picture: StopPicture, dots: int) -> void:
+	picture.fit(dots)
+	var scrolled := picture.scrolled()
+	RenderingServer.global_shader_parameter_set("to_camera", Vector3.UP)
+	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
+	RenderingServer.global_shader_parameter_set("dots_across", 1.0)
+	# What covers the game's own picture covers any camera's in this world: the dark lines are wanted, and the rain isn't.
+	var covers := {_outline: true, _rain: false, _people_edge: false}
+	var was := covers.keys().map(func(one: MeshInstance3D) -> bool: return one.visible)
+	for one: MeshInstance3D in covers:
+		one.visible = covers[one]
+	# Kept out of it by the server alone, so they're drawn again as they were set to be.
+	var others: Array[SubViewport] = [world, _walls]
+	for other in others:
+		RenderingServer.viewport_set_update_mode(other.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_DISABLED)
+	RenderingServer.force_draw(false)
+	for other in others:
+		RenderingServer.viewport_set_update_mode(other.get_viewport_rid(), other.render_target_update_mode as RenderingServer.ViewportUpdateMode)
+	for i in was.size():
+		covers.keys()[i].visible = was[i]
+	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+	RenderingServer.global_shader_parameter_set("ground_scroll", _ground_scroll)
+	RenderingServer.global_shader_parameter_set("dots_across", float(SHRINK) / _shrink)
+
+
+# Who takes it, for Main to keep. It's in the game's own world.
+func make_picture() -> StopPicture:
+	var paint := ShaderMaterial.new()
+	paint.shader = _chunky_finish.shader
+	paint.set_shader_parameter("nearest_color", _chunky_finish.get_shader_parameter("nearest_color"))
+	var out := StopPicture.new(paint)
+	world.add_child(out)
+	return out
+
+
 func is_for_map() -> bool:
 	return _above > 0.0
 
@@ -251,12 +291,20 @@ func look_at_spot(spot: Vector3) -> void:
 	_put_picture()
 
 
+# The haze over the whole picture: its colour, with how much of it as the alpha.
+func wash(by: Color) -> void:
+	if by != _washed:
+		_washed = by
+		_finish.material.set_shader_parameter("wash", Vector4(by.r, by.g, by.b, by.a))
+
+
 # How far the picture's gone, in small pixels right and up, for the patterns that stay with the ground.
 func _scroll(scrolled: Vector2) -> void:
 	for layer in [_rain.material_override, _open_rain.material, _chunky_finish]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	# The same for the light at night, on every surface. See night.gdshaderinc.
-	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
+	_ground_scroll = Vector2(scrolled.x, -scrolled.y)
+	RenderingServer.global_shader_parameter_set("ground_scroll", _ground_scroll)
 
 
 func _put_picture() -> void:
@@ -421,6 +469,7 @@ func _change_dots() -> void:
 	_shrink = SHRINK if is_chunky else 1
 	RenderingServer.global_shader_parameter_set("dots_across", float(SHRINK) / _shrink)
 	_finish.material = _chunky_finish if is_chunky else _fine_finish()
+	_finish.material.set_shader_parameter("wash", Vector4(_washed.r, _washed.g, _washed.b, _washed.a))
 	# Not the walls' own picture: walls_over.gdshader needs its edges clean.
 	world.msaa_3d = Viewport.MSAA_DISABLED if is_chunky else Viewport.MSAA_4X
 	if is_inside_tree():

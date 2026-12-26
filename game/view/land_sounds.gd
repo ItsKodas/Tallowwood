@@ -99,6 +99,8 @@ var _until_creak := 12.0
 var _splash := {}
 # Where every downpipe and spout is, from Houses. Main sets it.
 var downpipes: Array[Vector2] = []
+# How loud the cicadas are at this time of year. Main sets it, from SeasonLook.
+var cicadas := 1.0
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
 var _cooked := 0.0
 
@@ -654,7 +656,7 @@ func _hear_doors(one: Dictionary) -> void:
 
 # Wind in the gums all day, cicadas in the heat and crickets after dark. Frogs and birds now and then, off in the trees.
 func _hear_bush(seconds: float, hour: float, wet: float) -> void:
-	var bush := bush_at(hour, wet)
+	var bush := bush_at(hour, wet, cicadas)
 	for name in bush:
 		_sounds.keep(name, name, bush[name])
 	for call in CALLS:
@@ -666,10 +668,10 @@ func _hear_bush(seconds: float, hour: float, wet: float) -> void:
 			_sounds.play_at(call.name, _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(CALLS_FROM.x, CALLS_FROM.y), 2.0)
 
 
-# Cicadas go quiet in the rain.
-static func bush_at(hour: float, wet := 0.0) -> Dictionary:
+# Cicadas go quiet in the rain. many is how loud they are for the time of year.
+static func bush_at(hour: float, wet := 0.0, many := 1.0) -> Dictionary:
 	var evening := smoothstep(17.5, 19.5, hour) if hour > 12.0 else 1.0 - smoothstep(4.5, 6.0, hour)
-	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0 * (1.0 - wet)}
+	return {"leaves": 1.0, "crickets": evening * 2.0, "cicadas": smoothstep(8.5, 11.5, hour) * (1.0 - smoothstep(18.0, 19.3, hour)) * 2.0 * (1.0 - wet) * many}
 
 
 # Rain, light or heavy, and wind in a storm. Indoors it's on the roof, so quieter.

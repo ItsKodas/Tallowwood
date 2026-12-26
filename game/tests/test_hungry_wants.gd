@@ -19,7 +19,7 @@ func test_hungry_drivers_want_half(t):
 	kitchen()
 	for wants in _drivers(50, 12.0):
 		t.eq(wants.size(), Wanting.how_many(Dishes.ALL.size()), "half of the dishes")
-		t.eq(wants.size(), 3, "three")
+		t.eq(wants.size(), 6, "six")
 		for dish in wants:
 			t.ok(dish in Dishes.ALL, "%s is a dish" % dish)
 		var seen := {}
@@ -32,9 +32,9 @@ func test_tea_leans_hot(t):
 	kitchen()
 	land.traffic._luck.seed = 1234
 	var want := Wanting.catches(["hot_chips"], Dishes.ALL, 18.0)
-	t.ok(absf(want - 0.764) < 0.01, "the exact chance is %s" % want)
+	t.ok(absf(want - 0.825) < 0.01, "the exact chance is %s" % want)
 	var share := _share(_drivers(600, 18.0), "hot_chips")
-	t.ok(share > 0.68 and share < 0.84, "about %s want hot chips at tea, got %s" % [want, share])
+	t.ok(share > 0.75 and share < 0.9, "about %s want hot chips at tea, got %s" % [want, share])
 
 
 func test_lunch_leans_cold(t):
@@ -130,6 +130,9 @@ func hot_chips_in(box: int, many: int, hot: float) -> void:
 # to hand over, in the hotbox or in someone's hands. The cold dishes are ordered all along.
 func test_hot_orders_only_with_hot_food_to_hand_over(t):
 	kitchen()
+	# Every season's dishes at once, with a second fridge to have the room for them.
+	land.state.seasons_from = Seasons.NEVER
+	put("fridge", Vector2i(27, 10))
 	_clocks(18.0, 100.0)
 	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": Tills.EVERY_DISH, "is_on": true}), "", "Every dish on")
 	fill(fridge, {"garden_salad": 2, "fruit_cup": 2})

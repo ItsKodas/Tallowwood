@@ -19,13 +19,13 @@ uniform vec2 size = vec2(64.0, 40.0);
 uniform float track_to = -8.0;
 // One dot for each of the town's cells, lit where there's gravel: the lane behind the shops and the ways between them.
 uniform sampler2D gravel : filter_nearest, repeat_disable, hint_default_black;
+// Where the jacarandas on the street stand.
+uniform vec2 jacarandas[2];
 #include "res://view/night.gdshaderinc"
+#include "res://view/season.gdshaderinc"
 
 const float GRAIN = 224.0;
 const float TILE = 32.0;
-const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
-const vec3 DRY = vec3(0.70, 0.66, 0.42);
-const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.40, 0.38, 0.43), vec3(0.37, 0.35, 0.40), vec3(0.44, 0.42, 0.47));
 const vec3 LINES = vec3(0.91, 0.86, 0.75);
@@ -34,6 +34,10 @@ const vec3 SLABS[3] = vec3[3](vec3(0.76, 0.73, 0.66), vec3(0.72, 0.69, 0.62), ve
 const vec3 JOINS = vec3(0.60, 0.57, 0.51);
 const float SLAB = 1.5;
 const float SOAKED_DARKER = 0.2;
+
+// How far out from one its petals fall, in cells, and their colours.
+const float PETALS = 2.6;
+const vec3 PETAL[2] = vec3[2](vec3(0.66, 0.52, 0.86), vec3(0.55, 0.40, 0.78));
 
 varying vec2 spot;
 varying float level;
@@ -58,6 +62,17 @@ bool on_track(vec2 at, vec4 path, float wears, bool road_is_after) {
 	float from_road = road_is_after ? path.w - at.y : at.y - path.y;
 	float grown = 0.1 + 0.35 * clamp(at.x / track_to, 0.0, 1.0) + wears;
 	return at.x < 0.0 && at.x > track_to + wears * 2.5 && from_road > wears - 0.12 && from_road < path.w - path.y - grown;
+}
+
+// Whatever's under a jacaranda in flower, with what it's dropped: thick near the trunk, and only a few at the edge.
+vec3 under_jacarandas(vec3 color, vec2 at, float speck) {
+	for (int i = 0; i < 2 && season_blooms.y > 0.0; i++) {
+		float near = 1.0 - distance(at, jacarandas[i]) / PETALS;
+		if (near > 0.0 && speck < season_blooms.y * near * 0.75) {
+			return PETAL[speck < 0.3 ? 0 : 1];
+		}
+	}
+	return color;
 }
 
 void vertex() {
@@ -98,11 +113,13 @@ void fragment() {
 	} else if (is_gravel(at + vec2(edge * 0.4, edge * 0.3))) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
-		color = GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
-		if (wet > 0.73 + speck * 0.12) {
-			color = mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
+		color = grass_today(speck, patch, wet);
+		// None grow in this ground's dry patches.
+		if (wet <= 0.73 + speck * 0.12) {
+			color = with_flowers(color, at, dots, patch);
 		}
 	}
+	color = under_jacarandas(color, at, speck);
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
 	vec3 here = vec3(at.x, level, at.y);

@@ -91,7 +91,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | | What you do |
 |---|---|
 | **Clear and gather** | Chop gums, break rocks, cut grass and turn the ground into garden beds. The plot is 88 by 68 tiles |
-| **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
+| **Grow** | Twelve crops, from radishes in two days to pineapples in eight, each planted in its own seasons, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. An oven under a roof gets a chimney. You can plan it before you've got the materials |
 | **Make** | Planks, bricks, gravel, charcoal and tools at a workbench, forge or anvil, by hand: drag a saw, swing a hammer or pump the bellows, as fast as you like up to a top. Faster wears you out more. Just being there does it slowly, staff can do it, and with nobody there it stops |
@@ -105,6 +105,8 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 ### Beyond the stop
 
 - **The town.** Wal's Cabs takes you to Tallowwood's main street: seeds, camping gear, radios, neon signs, and thirty one-off finds at Bert's. Locals stroll, chat and shelter from the rain.
+- **The year.** Autumn, winter, spring and summer, thirty days each, starting in autumn. Winter's the dry, with wattle and misty mornings. Summer starts hot and ends in the wet. The Calendar app on your phone shows what's on, what you can plant and what's coming. A crop that's in the ground always finishes, and drivers lean to food that suits the weather. What can't be made for lack of a crop comes off a menu and goes back on by itself, and the morning card offers one order for what's about to run out. Not released yet.
+- **Christmas.** From Summer 12 to New Year's Eve the town has a tree, lights, wreaths and Santa hats, and Bert sells trees, wreaths and tinsel. Wrap anything for a friend and leave it under your tree: they can open it from day 25, and it waits for good if they're away. The town leaves one for everybody who's ever played there, even someone who first turns up after the day. Kerr's has fruit mince for pies all summer. There are fireworks at midnight on New Year's Eve, and the next morning says what the crew did that year. If somebody missed it, the crew can call a late one from the calendar. Not released yet.
 - **The mailbox and The Tallowwood Times,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
 - **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
@@ -204,7 +206,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 
 ### Later, and not promised
 
-- **The four seasons:** Storms, The Wet, The Mild and The Dry, each with its own crops and crowd. The game has weather, but no seasons yet.
+- **A grass fire,** the last piece of the year, as a rough try to see whether it's good company. The fire danger sign across the highway and the haze on bad days are in already, and the host can switch all of it off. It's in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
 - Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.
@@ -292,7 +294,7 @@ The two complaints it found most often about games like these: it turns into cho
 **For the owner**
 
 - How much of each branch should finishing a chapter need?
-- **Does the game need a calendar?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. Either the game gets a year, or the crew chooses when those happen. Choosing fits better with friends who can't all be on.
+- **When do a chapter's big days happen?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. The game's getting a year, and Christmas comes in it, with a late one the crew can call. The rest can go on the calendar or be the crew's to call. Calling them fits better with friends who can't all be on.
 - How the staff limits of one to four spread over the nine chapters.
 - How someone who joins a late save catches up on trades and tools. (Research points are the whole stop's, so they can spend those straight away.)
 - **The free download.** Steam's rules don't allow a higher price there than anywhere else, so it can't stay free on GitHub and cost $5 on Steam. This needs settling before 1 February 2027. ([The Steam page](steam-page.md#before-1-february-2027) has the detail.)

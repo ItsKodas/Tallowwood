@@ -166,7 +166,8 @@ func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
 		var work := Splitting.at(state, one)
 		return [one, work.is_down, work.gives])
-	var now := [first, dots, tile, _hill, lit, lumps, Landings.all(Session.state).size(), Winding.of(Session.state).size(), Mine.changes if MineXray.is_on else -1]
+	# The land over it is the colour of the day.
+	var now := [int(state.get("day", 0)), first, dots, tile, _hill, lit, lumps, Landings.all(Session.state).size(), Winding.of(Session.state).size(), Mine.changes if MineXray.is_on else -1]
 	if now == _drawn:
 		return
 	_drawn = now

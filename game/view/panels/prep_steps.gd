@@ -27,6 +27,11 @@ const NEEDS := {
 	"pumpkin_wrap": ["pumpkins", "tomatoes"],
 	"fruit_cup": ["strawberries", "pineapples"],
 	"cut_chips": ["potatoes"],
+	"beetroot_salad": ["lettuces", "radishes", "beetroot"],
+	"corn_salad": ["sweet_corn", "tomatoes"],
+	"beetroot_sandwich": ["loaves", "lettuces", "beetroot", "loaves"],
+	"melon_cup": ["watermelons", "pineapples"],
+	"cut_sweet_chips": ["sweet_potatoes"],
 }
 # The foods sit side by side across this much of the board, and anywhere up and down their slot is on them.
 const FOOD_FROM := 0.02
@@ -93,6 +98,11 @@ func _init(for_dish: String, many: int) -> void:
 			cuts.append(0)
 			cut_spots.append([])
 			_used.append([])
+
+
+# Built in layers, with bread at the bottom and the top.
+static func is_sandwich(item: String) -> bool:
+	return NEEDS[item][0] == "loaves"
 
 
 func is_done() -> bool:
@@ -189,7 +199,7 @@ func can_take(food: String) -> bool:
 		left.erase(had)
 	if not food in left:
 		return false
-	if dish == "salad_sandwich":
+	if is_sandwich(dish):
 		# Bread on the bottom, the filling, then bread on top.
 		return food == "loaves" if in_bowl.is_empty() else (food != "loaves" or left.size() == 1)
 	return true
@@ -336,7 +346,7 @@ func words() -> String:
 		TOGETHER:
 			if dish == "pumpkin_wrap" and is_filled():
 				return "Click it or drag across to roll it"
-			if dish == "salad_sandwich":
+			if is_sandwich(dish):
 				if in_bowl.is_empty():
 					return "Click or drag in a slice of bread"
 				return "Bread on top" if can_take("loaves") else "Click or drag in the filling"

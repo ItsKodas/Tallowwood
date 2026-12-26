@@ -114,7 +114,7 @@ func test_a_busy_evening_fits_the_smallest_window(t):
 # Which notes can go when the card is full, least useful first: never who's left, wages, the town's news or Bert's.
 func test_which_notes_can_go(t):
 	var report := {"day": 2, "sold": {}, "stopped": 3, "no_space": 1, "no_way": 0, "drove_on": 0, "gathered": {"wood": 2}, "passed_out": [],
-		"wages": 40, "not_joined": ["sprinkler", "garden_tap"], "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."]}
+		"wages": 40, "not_joined": ["sprinkler", "garden_tap"], "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."], "dying": {"lettuces": 2}}
 	var noted := MorningCard.noted(report)
 	t.eq(noted.map(func(note): return note[1]), MorningCard.notes(report), "the same notes")
 	var goes: Array = MorningCard.droppable(report).map(func(i): return noted[i][0])
@@ -144,6 +144,9 @@ func test_everything_at_once_still_fits(t):
 		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
 		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
 		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
+		"dying": {"lettuces": big, "radishes": big}, "ring": Pages.BY, "season": {"icon": Seasons.WINTER, "title": "Year 1, Winter 1", "lines": [MorningCard.SEASON[Seasons.WINTER]], "short": MorningCard.SEASON_SHORT[Seasons.WINTER]},
+		"low": {"dishes": ["corn_salad", "pumpkin_wrap", "hot_chips"], "none": ["sweet_corn", "pumpkins"], "few": ["potatoes", "tomatoes"], "without": ["sweet_corn", "potatoes"],
+			"off": ["corn_salad", "pumpkin_wrap"], "goods": {"pumpkins": 9}, "price": big, "makes": big, "can_pay": true},
 	}
 	for many_sold in [3, 20, Things.GOODS.size()]:
 		report.sold = {}
@@ -158,7 +161,7 @@ func test_everything_at_once_still_fits(t):
 		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.staff_left[0],
 				"Wages came to $%d." % big, TownWords.town_news(), TownWords.at_berts(report.at_berts)]:
 			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
-		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
+		t.ok(card.find_children("", "ChunkyButton", true, false).size() in [2, 4], "and the buttons to ring Merv and start the day, with two for what's low if there's room")
 		if many_sold > 3:
 			t.ok(words.any(func(line): return line.ends_with("more things") or line.ends_with("things sold")), "the rest of what sold, or all of it, is one line")
 		# It leaves out no more than it must: trying each way in turn stops at the same one.
@@ -166,6 +169,7 @@ func test_everything_at_once_still_fits(t):
 			var drops := MorningCard.droppable(report)
 			var slow := MorningCard.new(report, Day.SORE_ALL_DAY)
 			tree.root.add_child(slow)
+			slow._is_short = card._is_short
 			for way in MorningCard._ways_to_fit(drops.size(), many_sold):
 				slow._show_way(drops, way)
 				await tree.process_frame
@@ -181,7 +185,8 @@ func test_everything_at_once_still_fits(t):
 # The smallest window at the biggest UI size has the fewest units of all: everything at once still fits, with EDGE above and
 # below, the button included. A bigger window keeps the old most.
 func test_fits_the_smallest_window_at_the_biggest_ui_size(t):
-	t.eq(MorningCard.most_high(720.0), MorningCard.MOST_HIGH, "")
+	t.eq(MorningCard.most_high(720.0), 680.0, "")
+	t.eq(MorningCard.most_high(2000.0), MorningCard.MOST_HIGH, "")
 	t.eq(MorningCard.most_high(UiSize.LEAST_ROOM.y), UiSize.LEAST_ROOM.y - MorningCard.EDGE * 2.0, "")
 	var tree: SceneTree = Engine.get_main_loop()
 	var window := tree.root

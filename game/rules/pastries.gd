@@ -83,6 +83,14 @@ const LIFE := {"shelf": 48.0, "fridge": 120.0}
 const BAKES := 60.0
 const BURNS := 30.0
 
+# Mince pies are for Christmas. They aren't a shape with fillings, but a thing of their own: a jar of fruit mince and a ball of dough make
+# a tray, and they bake as pastries do. The mince keeps for good, and Kerr's only has it in summer.
+const MINCE := "mince_pies"
+const RAW_MINCE := RAW + MINCE
+const FRUIT := "fruit_mince"
+const MINCE_TRAY := 6
+const NO_FRUIT := "No fruit mince. Kerr's sells it in Summer"
+
 const NO_DOUGH := "No dough. Make some first: 2 flour and a block of butter, or 2 flour for plain"
 const PICK_FILLING := "Pick a filling"
 const TOO_MANY := "That's as many fillings as it holds"
@@ -104,6 +112,11 @@ static func is_pastry(item: String) -> bool:
 
 static func is_baked(item: String) -> bool:
 	return item.begins_with(PREFIX)
+
+
+# A pastry or a mince pie, for everywhere the two are treated the same.
+static func is_a_bake(item: String) -> bool:
+	return is_baked(item) or item == MINCE
 
 
 static func is_raw(item: String) -> bool:
@@ -230,6 +243,7 @@ static func lives() -> Dictionary:
 	var out := {}
 	for id in baked_ids():
 		out[id] = LIFE
+	out[MINCE] = LIFE
 	return out
 
 
@@ -240,6 +254,7 @@ static func bakes() -> Dictionary:
 		var id := id_of(each[0], each[1], each[2])
 		var tray: int = SHAPES[each[0]].tray
 		out[raw_of(id)] = {"needs": tray, "makes": id, "gives": tray, "bakes": BAKES, "burns": BURNS}
+	out[RAW_MINCE] = {"needs": MINCE_TRAY, "makes": MINCE, "gives": MINCE_TRAY, "bakes": BAKES, "burns": BURNS}
 	return out
 
 

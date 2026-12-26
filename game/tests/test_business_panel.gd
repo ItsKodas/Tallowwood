@@ -874,7 +874,7 @@ func test_the_money_tab_follows_the_morning(t):
 	t.ok(not "$55" in money_words(panel), "it's on today")
 	panel.money_tab.graph.picked.emit(1)
 	var shown_words := money_words(panel)
-	t.ok(MoneyTab.DAY % 1 in shown_words and "$55" in shown_words, "%s" % [shown_words])
+	t.ok(Seasons.words(1) in shown_words and "$55" in shown_words, "%s" % [shown_words])
 	panel.free()
 	leave_session()
 

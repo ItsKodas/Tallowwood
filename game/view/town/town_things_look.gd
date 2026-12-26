@@ -242,6 +242,10 @@ const SEED_ROOM := AABB(Vector3(-0.8, 0.0, -0.35), Vector3(1.6, 0.3, 0.7))
 
 # The shops' displays are plain timber: a table with its top this high, a two-shelf stand with its top shelf this high, and
 # a low plinth on the floor, where what's on show goes.
+# A Christmas tree's width and height, and how wide a wreath is and how long a bit of tinsel.
+const TREE := Vector2(1.3, 1.92)
+const WREATH := 0.46
+const TINSEL := 0.94
 const TOPS := {"town_table": 0.75, "town_shelf": 0.95, "town_floor": 0.18}
 
 
@@ -276,6 +280,18 @@ static func mesh(what: String) -> Mesh:
 	return Blocks.keep("town %s" % what, func(): return _parts(what)[0].mesh())
 
 
+# What goes on a wall, up where it hangs and with its back to the wall. In mesh it stands on its foot, as it does on a display.
+static func hung_mesh(what: String) -> Mesh:
+	return Blocks.keep("town hung %s" % what, func():
+		var blocks := Blocks.new()
+		var at: Vector3 = BuildLook.HUNG_BY[what]
+		if what == "wreath":
+			ChristmasLook.wreath(blocks, at, WREATH)
+		else:
+			ChristmasLook.tinsel(blocks, at, TINSEL)
+		return blocks.mesh())
+
+
 # What shines by itself while it's lit, or null for what never lights. Bunting counts as lit by day, but it's only flags.
 static func lit_mesh(what: String) -> Mesh:
 	if not Things.BUILDS.get(what, {}).get("lit", "") in [TownStock.LIT_OPEN, TownStock.LIT_NIGHT]:
@@ -293,6 +309,8 @@ static func light_of(what: String) -> Dictionary:
 		return {"at": Vector3(0.0, NEON_BASE + 0.04, -0.25), "reach": NEON_REACH, "color": NEON_LIGHT[color],
 			"halo": color * (0.16 if what == "neon_open" else 0.3), "halo_size": 1.1}
 	match what:
+		"christmas_tree":
+			return {"at": Vector3(0.0, 0.8, 0.0), "reach": 3.4, "color": ChristmasLook.TREE_LIGHT, "halo": Builds.HALO, "halo_size": 2.0}
 		"find_kero_lamp":
 			return {"at": Vector3(0.0, 0.34, 0.0), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.2}
 		"find_rail_lamp":
@@ -404,6 +422,14 @@ static func _parts(what: String) -> Array:
 				_fishing_reel(body)
 			"old_picture_frame":
 				_picture_frame(body)
+			"christmas_tree":
+				ChristmasLook.tree(body, lit, TREE.y, TREE.x)
+			"wreath":
+				ChristmasLook.wreath(body, Vector3(0.0, WREATH * 0.62, 0.0), WREATH)
+			"tinsel":
+				ChristmasLook.tinsel(body, Vector3(0.0, TINSEL * 0.16, 0.0), TINSEL)
+			"carved_kookaburra":
+				ChristmasLook.kookaburra(body)
 			"town_table":
 				_table(body)
 			"town_shelf":

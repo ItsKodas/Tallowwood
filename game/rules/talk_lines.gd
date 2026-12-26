@@ -1699,7 +1699,7 @@ const REMARKS := {
 	"car !local": [
 		"Been in the car so long my legs forgot how to be legs.",
 	],
-	"night dry campfire !local": [
+	"night dry campfire !summer !local": [
 		"My hands are finally warm. First time since Brisbane.",
 	],
 	"night quiet !local !caravan": [

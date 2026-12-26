@@ -19,13 +19,13 @@ func _fields() -> Dictionary:
 	return _home().state.fields
 
 
-# {do: "make" | "rename" | "delete" | "grows", id, name, how, crops}. Make takes the next id and the lowest "Field %d" free,
+# {do: "make" | "rename" | "delete" | "grows" | "stand_in", id, name, how, crops, crop}. Make takes the next id and the lowest "Field %d" free,
 # whatever's asked. crops is the names with commas between, as a request can't hold a list.
 func ask_field(name: String, args: Dictionary) -> String:
 	var does: String = args.get("do") if args.get("do") is String else ""
 	if does == "make":
 		return _make(name)
-	if not does in ["rename", "delete", "grows"] or not args.get("id") is int:
+	if not does in ["rename", "delete", "grows", "stand_in"] or not args.get("id") is int:
 		return Homestead.NONSENSE
 	if not _fields().has(args.id):
 		return Paddocks.GONE
@@ -35,6 +35,8 @@ func ask_field(name: String, args: Dictionary) -> String:
 			return ""
 		"rename":
 			return _rename(name, args.id, args.get("name"))
+		"stand_in":
+			return _stand_in(name, args.id, args.get("crop"))
 	return _set_grows(name, args.id, args.get("how"), args.get("crops", ""))
 
 
@@ -76,6 +78,21 @@ func _set_grows(name: String, id: int, how: Variant, listed: Variant) -> String:
 	if field.how == how and field.crops == crops:
 		return ""
 	_send(name, {"do": "field_grows", "id": id, "how": how, "crops": crops}, field.name)
+	return ""
+
+
+# What fills a field while none of its own crops are in season, or "" to let it wait.
+func _stand_in(name: String, id: int, crop: Variant) -> String:
+	var state := _home().state
+	var field: Dictionary = _fields()[id]
+	if not crop is String or field.how != Paddocks.CROPS or crop != "" and not Things.CROPS.has(crop):
+		return Homestead.NONSENSE
+	if crop != "" and not Unlocks.is_item_open(state, Things.CROPS[crop].seed):
+		return Unlocks.NOT_YET
+	if crop != "" and not Seasons.can_plant_now(state, crop):
+		return Seasons.not_now(crop)
+	if field.get("stand_in", "") != crop:
+		_send(name, {"do": "field_stand_in", "id": id, "crop": crop}, field.name)
 	return ""
 
 

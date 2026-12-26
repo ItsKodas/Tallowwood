@@ -14,6 +14,7 @@ const TAXI := "taxi"
 const TREE := "tree"
 const FARMING := "farming"
 const TRADES := "trades"
+const CALENDAR := "calendar"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
@@ -24,9 +25,10 @@ const APPS := {
 	TAXI: {"name": "Taxi", "icon": "taxi"},
 	TREE: {"name": "Research", "icon": "research"},
 	TRADES: {"name": "Trades", "icon": "trades"},
+	CALENDAR: {"name": "Calendar", "icon": "calendar"},
 }
-# Storage, Farming, Parking, Research and Trades turn it sideways, so their maps have room. Every other app has it upright.
-const SIDEWAYS := [PARKING, STORAGE, FARMING, TREE, TRADES]
+# Storage, Farming, Parking, Research, Trades and Calendar turn it sideways, so what's on them has room. Every other app has it upright.
+const SIDEWAYS := [PARKING, STORAGE, FARMING, TREE, TRADES, CALENDAR]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
 const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
@@ -149,6 +151,8 @@ func show_app(which: String) -> void:
 			_shown = TreeApp.new()
 		TRADES:
 			_shown = TradesApp.new()
+		CALENDAR:
+			_shown = CalendarApp.new()
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -213,6 +217,10 @@ func tree() -> TreeApp:
 
 func trades() -> TradesApp:
 	return _shown as TradesApp
+
+
+func calendar() -> CalendarApp:
+	return _shown as CalendarApp
 
 
 # An app on the home screen, or null when something else is showing.

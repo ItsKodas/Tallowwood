@@ -76,7 +76,7 @@ const LINES := {
 	"usual": ["The usual, thanks.", "Just the usual, thanks.", "Same as always, thanks.", "You know me. The usual.", "The usual. Why change it?", "My usual, if there's some going.", "Usual, please. I've been looking forward to it.", "I'll have what I always have.", "The usual. Surprise nobody.", "Go on, the usual."],
 }
 # What's in something, when it isn't said as many: "Jo's lettuce", but "Jo's tomatoes".
-const PART_WORDS := {"lettuces": "lettuce", "pumpkins": "pumpkin", "pineapples": "pineapple", "wheat": "wheat", "loaves": "bread"}
+const PART_WORDS := {"lettuces": "lettuce", "pumpkins": "pumpkin", "pineapples": "pineapple", "wheat": "wheat", "loaves": "bread", "beetroot": "beetroot", "sweet_corn": "corn", "watermelons": "watermelon"}
 # The seats there's something to say about.
 const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 
@@ -128,6 +128,7 @@ static func met(to: Dictionary, change: Dictionary) -> void:
 	var person: Variant = to.people.get(change.name)
 	if person is Dictionary:
 		person.whose = change.whose
+		Christmas.met(to, change.name, change.whose)
 	if change.has("was_whose"):
 		changed(to, change.was_whose, change.whose)
 	to.get_or_add("played_as", {})[change.whose] = change.name
@@ -151,6 +152,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	Miners.changed(to, from, player)
 	MineState.changed(to, from, player)
 	Nadine.changed(to, from, player)
+	Christmas.changed(to, from, player)
 
 
 # A broken save's are mended.

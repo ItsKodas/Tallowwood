@@ -132,7 +132,7 @@ static func _flow() -> HFlowContainer:
 
 # Which of KINDS something is.
 static func kind_of(item: String) -> String:
-	if Pastries.is_pastry(item):
+	if Pastries.is_a_bake(item):
 		return "Pastries"
 	if Dishes.is_dish(item):
 		return "Dishes"
@@ -201,7 +201,7 @@ func _show_words(found: Dictionary, listed: Array) -> void:
 	var names := []
 	for thing: String in TillCard.CHIP_WORDS:
 		var is_any: bool = _everything_works() if thing == Tills.EVERYTHING \
-			else found[ALL].any(func(item): return Pastries.is_pastry(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item))
+			else found[ALL].any(func(item): return Pastries.is_a_bake(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item))
 		if thing in listed or Tills.can_list(build.what, thing) and is_any:
 			names.append(thing)
 	if names == word_buttons.keys() and not names.is_empty():
@@ -302,10 +302,10 @@ func _pad() -> void:
 # Which tile of words that's on sells this too, or "".
 func _cover_of(item: String, listed: Array) -> String:
 	if Dishes.is_dish(item):
-		return Tills.EVERY_DISH if Tills.EVERY_DISH in listed and item in Tills.dishes_kept(Session.state, Zones.zone_of(Session.state, till)) else ""
+		return Tills.EVERY_DISH if Tills.EVERY_DISH in listed and item in Tills.dishes_now(Session.state, Zones.zone_of(Session.state, till)) else ""
 	if Tills.EVERYTHING in listed and _everything_works():
 		return Tills.EVERYTHING
-	return Tills.EVERY_PASTRY if Tills.EVERY_PASTRY in listed and Pastries.is_pastry(item) else ""
+	return Tills.EVERY_PASTRY if Tills.EVERY_PASTRY in listed and Pastries.is_a_bake(item) else ""
 
 
 # How many are in each filter, and what's out of sight.

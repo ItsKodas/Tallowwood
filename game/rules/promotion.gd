@@ -75,7 +75,7 @@ static func lists(state: Dictionary, till: int, item: String, seen := {}) -> boo
 	var list := Tills.list_of(state, till)
 	if Things.IS_GOOD.has(item) and Tills.everything_applies(state, build, zone, list):
 		return true
-	if Pastries.is_baked(item) and Tills.every_pastry_applies(state, build, list):
+	if Pastries.is_a_bake(item) and Tills.every_pastry_applies(state, build, list):
 		return true
 	return item in Tills.sells_once(state, till, seen)
 
@@ -334,7 +334,7 @@ static func sign_id(state: Dictionary) -> int:
 # What a menu board can show: a dish, bread or a pastry, and a real one, as is_baked only looks at how the name starts. Raw food,
 # flour and wood aren't meals.
 static func can_show(item: String) -> bool:
-	return Things.ITEMS.has(item) and (Dishes.is_dish(item) or item == "loaves" or Pastries.is_baked(item))
+	return Things.ITEMS.has(item) and (Dishes.is_dish(item) or item == "loaves" or Pastries.is_a_bake(item))
 
 
 # The till a menu board is for: the finished counter or bell, never an honesty box, whose front is nearest it, close enough by,

@@ -6,7 +6,8 @@ extends StorageMap
 
 # What a crop's drawn as when its tiles are too small for its picture.
 const CROP_COLORS := {"radishes": Color("e0567f"), "lettuces": Color("8fce5a"), "tomatoes": Color("e8483a"), "strawberries": Color("ff7d8c"),
-	"pumpkins": Color("ef8a2c"), "pineapples": Color("ffd45c"), "potatoes": Color("c99568"), "wheat": Color("e6c35c")}
+	"pumpkins": Color("ef8a2c"), "pineapples": Color("ffd45c"), "potatoes": Color("c99568"), "wheat": Color("e6c35c"),
+	"beetroot": Color("a8386a"), "sweet_corn": Color("ffe066"), "sweet_potatoes": Color("d9794a"), "watermelons": Color("5fae5a")}
 
 
 func _init() -> void:
@@ -56,6 +57,10 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 
 # These are about storage, which isn't what this is for.
 func _draw_back_store(_state: Dictionary) -> void:
+	pass
+
+
+func _draw_storage(_state: Dictionary) -> void:
 	pass
 
 

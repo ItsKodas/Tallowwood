@@ -70,11 +70,11 @@ func test_town_is_far_from_the_stop(t):
 
 
 func test_bert_has_six_slots_and_lorna_a_display_each(t):
-	t.eq(Town.displays("berts").size(), TownStock.SHOWS + Things.MOULDS.size(), "his finds, and a shelf for each mould")
+	t.eq(Town.displays("berts").size(), TownStock.SHOWS + Things.MOULDS.size() + TownStock.CHRISTMAS.size(), "his finds, a shelf for each mould, and what he has in for Christmas")
 	t.eq(Town.displays("lornas").size(), TownStock.LORNAS.size())
 	t.eq(Town.displays("lornas").map(func(id): return Town.layout().builds[id].shows), Town.LORNAS_SHOWS as Array)
 	t.eq(Town.displays("berts").slice(0, TownStock.SHOWS).map(func(id): return Town.layout().builds[id].slot), [0, 1, 2, 3, 4, 5])
-	t.eq(Town.displays("berts").slice(TownStock.SHOWS).map(func(id): return Town.layout().builds[id].shows), Things.MOULDS as Array)
+	t.eq(Town.displays("berts").slice(TownStock.SHOWS).map(func(id): return Town.layout().builds[id].shows), Things.MOULDS + TownStock.CHRISTMAS)
 
 
 func test_shops_and_hours(t):
@@ -158,10 +158,12 @@ func test_each_shop_shows_what_it_sells(t):
 			t.ok(item in Town.SHOWS[shop], "%s shows %s" % [shop, item])
 		for item in Town.SHOWS[shop]:
 			t.ok(item in wanted, "%s sells %s" % [shop, item])
-	# Shelves first, then tables, then floor spots, as the brief lays them out, then Dot's wheat seeds, which came later.
+	# Shelves first, then tables, then floor spots, as the brief lays them out, then Dot's wheat seeds and the seasons' four,
+	# which came later.
 	var kinds := {"rays": ["town_shelf", "town_shelf", "town_table", "town_table"],
 		"cols": ["town_shelf", "town_shelf", "town_floor", "town_floor", "town_floor"],
-		"dots": ["town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_table", "town_floor", "town_shelf"]}
+		"dots": ["town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_table", "town_floor", "town_shelf",
+			"town_shelf", "town_table", "town_table", "town_shelf"]}
 	for shop in kinds:
 		t.eq(Town.displays(shop).map(func(id): return Town.layout().builds[id].what), kinds[shop], shop)
 

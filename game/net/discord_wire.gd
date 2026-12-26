@@ -40,7 +40,7 @@ static func activity_for(now: Dictionary) -> Dictionary:
 		"instance": false,
 	}
 	if where != TITLE:
-		out.state = "Day %d" % now.get("day", 1)
+		out.state = Seasons.in_full(now.get("day", 1))
 	if where == FRIENDS and now.get("party", "") != "":
 		var here: int = clampi(now.get("here", 1), 1, MOST)
 		out.party = {"id": now.party, "size": [here, MOST]}

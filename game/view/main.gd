@@ -76,6 +76,9 @@ const TOWN_TURN := 4
 const RIDE_EYE_GLIDES := 10.0
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
+# What changes how the stop looks from above, so the phone's maps take their picture of it again. Soil says so itself as it's
+# drawn, as the rain and a new day change it too. See _keep_stop_picture.
+const IN_PICTURE := ["wild", "soil", "garden", "no_parking", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "stop_lines", "move_plan"]
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
 # How long what Wal says on the way stays up: about as long as the ride.
@@ -214,7 +217,13 @@ var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
+# The stop from above, for the phone's maps to draw on.
+var _stop_picture: StopPicture
 var _land := Land.new()
+# The day the land was last coloured for and the first day it has seasons, how it looks then (see SeasonLook), and its morning mist.
+var _season_of := Vector3i.ZERO
+var _season := SeasonLook.TODAY
+var _mist := Mist.new()
 # Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
@@ -236,6 +245,9 @@ var ride_view := RideView.new()
 var found_view := FoundView.new()
 var _finder_look := FinderLook.new()
 var _wal := WalScene.new()
+var _fireworks := Fireworks.new()
+# Whether I've been told this lot has started.
+var _fireworks_told := false
 # Our talk's instance id, while it's on, or 0. A talk that's gone counts as null, so it can't be kept itself.
 var _wal_talk := 0
 var town_hands := TownHands.new(folks)
@@ -351,15 +363,17 @@ func _ready() -> void:
 	_builds.stands_changed.connect(_houses.stands_changed)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
+	_fireworks.went_up.connect(func() -> void: _sounds.play("rocket", 0.55 * _fireworks_heard()))
+	_fireworks.burst.connect(func(big: float) -> void: _sounds.play("firework", big * _fireworks_heard(), lerpf(1.12, 0.92, big - 0.4)))
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
 	screen.world.add_child(guide_marks.patch())
 	_hiding = Hiding.new([
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
-		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
+		func(spot): return _highway.before(spot) + _land.fire_sign.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
 	_builds.lowered = _houses.ledge_drop
 	_builds.can_see_in = _houses.can_point_at
 	_builds.roof_over = _houses.roof_over
@@ -401,6 +415,9 @@ func _ready() -> void:
 	map.places = folks.all_places
 	map.covers = _boxes_over_map
 	TreeMap.shots = _shots
+	_stop_picture = screen.make_picture()
+	MapView.picture = _stop_picture
+	_fields.dug.connect(func(_soil: Dictionary, _looks: Dictionary): _stop_picture.change())
 	PhonePanel.alerts = alerts
 	alerts.buzzed.connect(func():
 		_sounds.play("buzz")
@@ -645,7 +662,7 @@ func _process(delta: float) -> void:
 		folks.step(delta)
 		if is_here:
 			_wild.step(delta)
-			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
+			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
 		# The name's painted to go on whole dots, so again when the camera's in closer, further out or round another way.
@@ -694,6 +711,7 @@ func _process(delta: float) -> void:
 		if is_first_person:
 			_shut = 1.0 if _houses.is_under_roof(folks.spot) else 0.0
 		_show_weather()
+		_step_fireworks(delta)
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		_hiding.thin_over(_thin_spots() if is_here and not is_first_person and not map.visible and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
@@ -730,6 +748,7 @@ func _process(delta: float) -> void:
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	map.step(delta)
 	screen.is_held = map.holds_still()
+	_keep_stop_picture(delta)
 	_look_at_middle()
 	_sky.show_dome(_my_eyes.is_shown())
 	_show_night()
@@ -1053,6 +1072,8 @@ func load_land(words: String, last: Callable) -> void:
 		loading.run(words, [], last)
 		return
 	_is_drawing_land = true
+	# Drawn with the rest of it, with none of it there yet, so the first misty morning doesn't stop for it. empty() puts it away.
+	_mist.visible = true
 	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
@@ -1130,11 +1151,13 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
-	# No lamps or night are left behind for the title or the character's screen, which share the shaders.
-	LampList.show([])
-	StringList.show([])
-	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
-	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
+	_season_of = Vector3i.ZERO
+	_put_season(SeasonLook.TODAY)
+	_sky.haze = 0.0
+	screen.wash(Color(0.0, 0.0, 0.0, 0.0))
+	_mist.visible = false
+	# No lamps, night or season are left behind for the title or the character's screen, which share the shaders.
+	_no_night()
 
 
 # Wal's cabs where I am, the strip while one waits, and the ride while I'm on the road, whose music is the cab's radio. The
@@ -1583,6 +1606,7 @@ func show_place(where: String) -> void:
 		_land_sounds.clear()
 	if where == Town.IN_TOWN:
 		_town.show_street(Town.street())
+		_town.dress_up(Christmas.is_on(Session.state))
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
@@ -1628,6 +1652,7 @@ func _shown_turn() -> int:
 # In town, once a frame: the neon, the verandahs over me, the town's people about their day and the keepers saying hello, and
 # boots on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
 func _step_town(delta: float, may_make: bool) -> void:
+	_town.dress_up(Christmas.is_on(Session.state))
 	_town.step(folks.spot, _sky.lamps(), map.lifts_roofs())
 	for hello in _town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make):
 		_overlay.say_over(hello[0], hello[1])
@@ -2011,6 +2036,8 @@ func _on_changed(change: Dictionary) -> void:
 		_mine_news(change)
 		_hill_changed(change)
 		mine_hands.heard(change)
+	if is_here and change.do in IN_PICTURE:
+		_stop_picture.change()
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN or _is_town_talk(change):
@@ -2052,7 +2079,8 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say("Staff ordered seeds: $%d" % change.paid, 5.0)
 				elif change.by != Session.me:
 					around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
-				else:
+				# The morning card says so itself, and this would be behind it.
+				elif around.showing != "morning":
 					around.news.say("%s: %s" % [business.short, business.righto], 5.0)
 			"called_off":
 				around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
@@ -2141,10 +2169,20 @@ func _on_changed(change: Dictionary) -> void:
 				_houses.change()
 			"rest_open", "called", "sign_letters", "promotes", "promo_lit":
 				_signs_are_old = true
-			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_cells":
+			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_stand_in", "field_cells":
 				var line := zone_line(change, Session.me)
 				if line != "":
 					around.news.say(line, 4.0)
+			"present":
+				var line := present_line(change, Session.me)
+				if line != "":
+					around.news.say(line, 5.0)
+				if change.did == "open" and change.who == Session.me and is_at_stop():
+					_overlay.float_up(change.item, "+%d" % change.many, folks.spot)
+				if is_at_stop():
+					folks.reach_for(change.who)
+			"late_christmas":
+				around.news.say((Christmas.CALLED % [change.by, Seasons.words(change.day)]) if change.day > 0 else Christmas.CALLED_OFF % change.by, 6.0)
 			"seed_orders":
 				if change.by != Session.me:
 					around.news.say(("%s let staff order seeds" if change.is_on else "%s stopped staff ordering seeds") % change.by, 4.0)
@@ -2364,10 +2402,23 @@ func _on_changed(change: Dictionary) -> void:
 			_mark_piles(panel)
 	elif panel is BusinessPanel:
 		panel.refresh_for(change)
-	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
+	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine" or panel is PresentsPanel and change.do == "present":
 		panel.refresh()
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "staff_skill", "showed", "unpaid", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
+
+
+# What's said of a present, or "". What's in one is only said once it's opened.
+static func present_line(change: Dictionary, me: String) -> String:
+	match change.did:
+		"wrap":
+			var to: String = change.present.to
+			return "" if change.who == me else Christmas.FOR_YOU % change.who if to == me else Christmas.SENT % [change.who, to]
+		"open":
+			var what := Things.some(change.item, change.many)
+			var from: String = Christmas.THE_TOWN if change.by == "" else "you" if change.by == me else change.by
+			return (Christmas.OPENED_MINE % [what, from]) if change.who == me else Christmas.OPENED % [change.who, what, from]
+	return ""
 
 
 # The carter's been. What the tank had no room for went back.
@@ -2378,6 +2429,9 @@ func _heard_water(change: Dictionary) -> void:
 	around.news.say(came + (". $%d came back for what didn't fit" % change.back if change.back > 0 else ""), 6.0)
 
 
+const TREE_HINT := "Presents"
+const FIREWORKS_ON := "The fireworks have started, over the town."
+const PRESENT_HINT := "There's a present here for you"
 const FARMER_HERE := "%s from the farm up the road is here with something for you."
 const PASSERBY_HERE := "%s has pulled in and wants a word."
 const FARMER_GAVE := "%s gave %s %s."
@@ -2543,6 +2597,10 @@ func _bin_held(id: int, slot: int, many: int) -> void:
 		Session.ask("bin_put", {"id": id, "list": "bar", "slot": slot, "many": many, "item": stack.item})
 
 
+func _open_presents(id: int) -> void:
+	_open(PresentsPanel.new(id, func() -> int: return hands.slot))
+
+
 # many is how much of a pile to pick up.
 func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
@@ -2562,7 +2620,11 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
 	elif build.what == Mailbox.WHAT:
-		_open(PaperPanel.new(id))
+		var paper := PaperPanel.new(id)
+		paper.presents.connect(_open_presents.bind(id))
+		_open(paper)
+	elif build.what == Christmas.TREE:
+		_open_presents(id)
 	elif build.what == Sharpening.ANVIL and _is_for_sharpening(id):
 		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -2890,6 +2952,52 @@ func _keep_phone_map() -> void:
 	else:
 		folks.keys.take(looking)
 	looking.has_keys = folks.keys.are_free_but(looking)
+
+
+# The map that's open on the phone, of any of the apps that draw on the stop's picture, or null.
+func _map_on_phone() -> MapView:
+	var out: MapView = _phone_map()
+	if out == null and panel is PhonePanel and panel.parking() != null:
+		out = panel.parking().map
+	return out
+
+
+# The picture of the stop those maps draw on, taken as one opens or is zoomed, and again when something that shows has changed. In town or
+# the mine the stop isn't drawn, so there's none, and they draw their flat plan. It's before _show_night, which puts the lamps back.
+func _keep_stop_picture(delta: float) -> void:
+	var looking := _map_on_phone()
+	if looking == null or not is_at_stop() or _is_drawing_land:
+		_stop_picture.forget()
+		return
+	_stop_picture.until_taken -= delta
+	if _stop_picture.dots != looking.picture_dots() or _stop_picture.until_taken <= 0.0:
+		_take_stop_picture(looking.picture_dots())
+		looking.queue_redraw()
+
+
+# The world's dressed as the M map has it, a clear midday with the roofs off, and with nobody about, as they'd be left standing in the
+# picture. It's put back before anyone sees. Nothing here takes any time, so nothing that's easing along or part way through jumps.
+func _take_stop_picture(dots: int) -> void:
+	var light := _sky.look_midday(_stop_picture.TURN)
+	_houses.open_for_picture()
+	var thin := Blocks.thin
+	Blocks.go_thin([])
+	_land.soak(0.0)
+	_no_night()
+	var shows: Array[Node3D] = [_land, _wild, _fields, _strings, _wishes, _move_looks, _no_parking, _builds, _houses, _sky]
+	var was := {}
+	for part in screen.world.get_children():
+		if part is Node3D and not part is Camera3D and part.visible != (part in shows):
+			was[part] = part.visible
+			part.visible = not part.visible
+	screen.take_from_above(_stop_picture, dots)
+	for part: Node3D in was:
+		part.visible = was[part]
+	Blocks.go_thin(thin)
+	_houses.close_after_picture()
+	_sky.put_back(light)
+	# After the sky, as how much the rain dims goes by its hour.
+	_land.soak(0.0 if map.shows_world() else _weather.ground * _sky.rain_dims())
 
 
 # Everyone here and every staff walker, for the Storage and Farming maps' dots.
@@ -3561,7 +3669,7 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
-	if panel is BusinessPanel or panel is SellPanel:
+	if panel is BusinessPanel or panel is SellPanel or panel is PresentsPanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	if panel is CharacterPanel:
 		_place_menu()
@@ -3975,7 +4083,9 @@ func _what_now() -> Array:
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		if build.what == Mailbox.WHAT:
-			return [Keys.part("use_facing"), {"words": "Read the paper"}]
+			return [Keys.part("use_facing"), {"words": PRESENT_HINT if Christmas.has_one(state, Session.me) else "Read the paper"}]
+		if build.what == Christmas.TREE:
+			return [Keys.part("use_facing"), {"words": PRESENT_HINT if Christmas.has_one(state, Session.me) else TREE_HINT}]
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if customer != 0:
 		return order_hint(state, Session.me, customer)
@@ -5103,11 +5213,53 @@ func _light_world(seconds: float) -> void:
 	_sky.underground = 0.0 if is_map else _mine_look.underground
 	_sky.wet = 0.0 if is_map else maxf(_weather.wet, _weather.cloud)
 	_sky.storm = 0.0 if is_map else _weather.storm
+	_show_season()
+	_mist.lie(_season.mist if folks.place != Mine.IN_MINE and not is_map else 0.0, fposmod(Session.state.hour, 24.0), _sky.wet, _bitumen(), _land if is_at_stop() else null)
 	_sky.map_turn = map.turn() if is_map else -1
 	_sky.show_hour(BigMap.MIDDAY if is_map else Session.state.hour)
 	_sky.step(seconds)
+	screen.wash(_sky.wash())
 	for ground in [_land, _town, _mine_look]:
-		ground.soak(0.0 if is_map else _weather.ground)
+		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
+
+
+# How far down the place its road's two edges are, in tiles.
+func _bitumen() -> Vector2:
+	return Vector2(Plot.ROAD_FROM, Plot.ROAD_TO) if is_at_stop() else Vector2(Town.BITUMEN.position.y, Town.BITUMEN.end.y)
+
+
+# The land's colours for the time of year, and the fire danger. They only change with the day, which turns while everyone's asleep, or with
+# the host's switch for the fire danger.
+func _show_season() -> void:
+	var now := Vector3i(Session.state.day, mini(Seasons.began(Session.state), int(Session.state.day) + 1), int(FireDanger.is_on(Session.state)))
+	if now != _season_of:
+		_season_of = now
+		_put_season(SeasonLook.of(now.x, now.y))
+		_sky.haze = FireDanger.haze(Session.state, now.x)
+		_land.fire_sign.show_day(Session.state, now.x)
+
+
+func _put_season(look: Dictionary) -> void:
+	_season = look
+	SeasonLook.show(look)
+	_stop_picture.change()
+	_sky.crisp = look.crisp
+	_sky.rain_lifts = look.rain_lifts
+	_land_sounds.cicadas = look.cicadas
+
+
+# New Year's Eve's, or a late Christmas's, over the town. They're out of sight from under a roof or down the mine, where only the bangs come through.
+func _step_fireworks(delta: float) -> void:
+	var gone := Christmas.fireworks(Session.state)
+	if gone >= 0.0 and not _fireworks_told:
+		around.news.say(FIREWORKS_ON, 6.0)
+	_fireworks_told = gone >= 0.0
+	_fireworks.visible = not map.shows_world() and not build_mode.is_on and _shut < 0.5 and _mine_look.underground < 0.5 and not folks.is_riding()
+	_fireworks.step(delta, gone, _middle(), screen.camera_facing(), screen.half_seen())
+
+
+func _fireworks_heard() -> float:
+	return WeatherView.thunder_heard(1.0, _shut) * (1.0 - _mine_look.underground)
 
 
 # The rain and the lightning. There's none on the map.
@@ -5229,7 +5381,7 @@ func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
 	_lamps = _builds.lights() + _town.lights()
-	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights()
+	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights() + _fireworks.lights()
 	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share
@@ -5322,6 +5474,14 @@ func _show_night() -> void:
 	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))
 	RenderingServer.global_shader_parameter_set("night_floor", open * _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
+
+
+# No lamps, and none of the night, for every shader. _show_night puts it back.
+func _no_night() -> void:
+	LampList.show([])
+	StringList.show([])
+	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
 # Dark once everyone's asleep, then light again in the morning.

@@ -4,6 +4,7 @@ render_mode disable_fog;
 // The sky in first person (the console's fpv): its colours by the hour, clouds, stars, the sun or the moon, and the Glass House Mountains
 // along the skyline. SkyDome sets all of it. The finish puts it in the game's few colours, as it does everything else.
 global uniform float land_clock;
+#include "season.gdshaderinc"
 
 uniform vec3 high : source_color = vec3(0.4, 0.6, 0.8);
 uniform vec3 low : source_color = vec3(0.9, 0.85, 0.7);
@@ -26,7 +27,8 @@ uniform float middle = 0.0;
 // The light on the mountains from all round, and from the sun or the moon, which is less with it behind them.
 uniform vec3 peaks_shade = vec3(0.4);
 uniform vec3 peaks_sun = vec3(0.5);
-uniform vec3 land : source_color = vec3(0.16, 0.24, 0.16);
+// The land past where it's drawn, a shade of the season's grass.
+const vec3 LAND = vec3(0.485, 0.5, 0.593);
 
 // From 0 to 1 for three whole numbers. In whole numbers all through, as in rain_streaks.gdshaderinc.
 float hash(vec3 p) {
@@ -77,7 +79,7 @@ void sky() {
 		// Left to right as it's seen: facing away from the highway, the right is towards the low side of the land.
 		vec2 dots = vec2(middle + atan(-EYEDIR.x, EYEDIR.z) / dot_wide, size.y - up / flat_far / dot_wide);
 		if (up < 0.0) {
-			color = mix(land * (peaks_shade + peaks_sun * 0.5), low, 0.25);
+			color = mix(pow(season_grass[0].rgb * LAND, vec3(2.2)) * (peaks_shade + peaks_sun * 0.5), low, 0.25);
 		} else if (dots.x >= 0.0 && dots.x < size.x && dots.y >= 0.0 && dots.y < size.y) {
 			vec4 peak = texelFetch(peaks, ivec2(dots), 0);
 			float faces = 0.5 - 0.5 * dot(EYEDIR.xz / flat_far, normalize(towards_disc.xz + vec2(0.0001)));

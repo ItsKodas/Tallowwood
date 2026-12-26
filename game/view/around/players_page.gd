@@ -22,6 +22,8 @@ const LARKS_ARE := "Click a friend beside you to pick them up, and click again t
 const LARKS_OFF := "The host has it switched off."
 const TIRING := "Getting tired"
 const TIRING_IS := "Hard work wears you out and slows you down till you sit, eat or sleep. Nobody ever has to stop."
+const FIRE := "Fire danger"
+const FIRE_IS := "A sign across the highway shows it each day from Spring till the rain breaks, and bad days are hazy. Nothing burns."
 
 var _rows := Chunky.stack([], 8)
 # What's shown, as _wanted gives it, so the rows are only made again when who's here changes and never under the mouse.
@@ -69,7 +71,7 @@ func look() -> void:
 	if not Session.is_in():
 		return
 	var players := in_order()
-	var wanted := [players, Session.host_name(), Session.kicked(), _asked, Larks.are_on(Session.state), Energy.is_on(Session.state)]
+	var wanted := [players, Session.host_name(), Session.kicked(), _asked, Larks.are_on(Session.state), Energy.is_on(Session.state), FireDanger.is_on(Session.state)]
 	if wanted != _shown:
 		_shown = wanted
 		_fill(players)
@@ -92,6 +94,7 @@ func _fill(players: Array) -> void:
 		_rows.add_child(Chunky.paragraph(LATENCY_IS, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	_add_switch(LARKS, LARKS_ARE, Larks.are_on(Session.state), _press_larks)
 	_add_switch(TIRING, TIRING_IS, Energy.is_on(Session.state), _press_tiring)
+	_add_switch(FIRE, FIRE_IS, FireDanger.is_on(Session.state), _press_fire)
 	var out := Session.kicked()
 	if not out.is_empty():
 		_rows.add_child(Chunky.paragraph(KEPT_OUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
@@ -115,6 +118,11 @@ func _press_larks(on: bool) -> void:
 
 func _press_tiring(on: bool) -> void:
 	Session.set_tiring(on)
+	look()
+
+
+func _press_fire(on: bool) -> void:
+	Session.set_fire(on)
 	look()
 
 

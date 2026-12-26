@@ -4,7 +4,7 @@ extends Control
 # Everything around playing: the title screen, what comes after it, the card each morning, the Esc menu, notices and news.
 
 const RENAME := "What do you want to call it?"
-const DELETE := "Delete %s? It's on day %d with $%d. Once it's gone you can't get it back."
+const DELETE := "Delete %s? It's on %s with $%d. Once it's gone you can't get it back."
 const STARTED_BY := "%s started the day."
 const CANT_KEEP := "This carries on from an earlier morning, which writes over the save that can't be opened. There has to be a copy of that one first, and it couldn't be made. Is the disk full?"
 const CANT_RENAME := "That couldn't be saved. The disk might be full."
@@ -380,13 +380,35 @@ func _make(wanted: String) -> Control:
 				more.append_array(Miners.short_lines(Session.state))
 			if not more.is_empty():
 				report = report.merged({"rounds": more})
+			var season := MorningCard.season_note(Session.state)
+			var christmas := Christmas.morning_note(Session.state, Session.me)
+			if season.is_empty():
+				season = christmas
+			elif not christmas.is_empty():
+				season = season.merged({"lines": christmas.lines + season.lines, "short": christmas.short + " " + season.short}, true)
+			if not season.is_empty():
+				report = report.merged({"season": season})
+			var ring := MorningCard.water_to_ring(Session.state, report)
+			if ring > 0:
+				report = report.merged({"ring": ring})
+			elif Pages.water_order(Session.state) == 0:
+				report = report.merged({"by_can": true})
+			var day := int(Session.state.day)
+			if day > Seasons.began(Session.state) and Seasons.is_the_wet(day) and not Seasons.is_the_wet(day - 1):
+				report = report.merged({"the_wet": true})
+			var low := MorningCard.low_note(Session.state)
+			if not low.is_empty():
+				report = report.merged({"low": low})
 			# A bed only leaves me a bit slow for half an hour, which isn't worth a line.
 			var person: Dictionary = Session.state.people[Session.me]
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
+			card.filled.connect(func(id: int, crop: String): Session.ask("field", {"do": "stand_in", "id": id, "crop": crop}))
+			card.sorted.connect(func(dishes: Array, does: String, goods: Dictionary): Session.ask("nearly_out", {"dishes": dishes, "do": does, "goods": goods}))
+			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
-			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)))
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), MissedCard.season_words(Session.state), Christmas.has_one(Session.state, Session.me))
 			card.closed.connect(_heard_missed)
 			return card
 	return null
@@ -399,8 +421,8 @@ func _process(delta: float) -> void:
 		_swap("morning")
 	elif _may_have_missed and showing == "" and arrival == null and _menu == null and _settings == null and not notice.visible and Session.is_in() \
 			and not Session.state.people[Session.me].asleep and not Finding.is_on(Session.state):
-		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did.
-		if MissedCard.mine(Session.state, Session.me).is_empty():
+		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did, and any present that's waiting.
+		if MissedCard.mine(Session.state, Session.me).is_empty() and not Christmas.has_one(Session.state, Session.me):
 			_may_have_missed = false
 		else:
 			_swap("missed")
@@ -504,7 +526,7 @@ func _rename(save: Dictionary) -> void:
 func _delete(save: Dictionary) -> void:
 	var name := Session.name_of(save)
 	var called := name if name != "" else "this save"
-	notice.say(DELETE % [called, save.state.day, save.state.money], {"Keep it": func(): pass, "Delete": func():
+	notice.say(DELETE % [called, Seasons.in_full(save.state.day), save.state.money], {"Keep it": func(): pass, "Delete": func():
 		var is_gone := Session.delete_save(save)
 		_keep_typed()
 		if Session.saves().is_empty() and Session.skipped == 0:
@@ -743,6 +765,9 @@ func _stop_arriving() -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	if showing == "morning" and screen is MorningCard and change.do in ["order", "leave_out", "came", "went", "person"]:
+		var is_theirs: bool = change.do == "order" and change.order != null and change.order.from == RunningLow.FROM
+		(screen as MorningCard).look_at_low(Session.state, RunningLow.ORDER if is_theirs else RunningLow.LEAVE if change.do == "leave_out" else "")
 	match change.do:
 		"morning":
 			_swap("morning")
@@ -754,6 +779,12 @@ func _on_changed(change: Dictionary) -> void:
 			# Once, the morning the paper starts.
 			if Session.state.paper.first == Session.state.day and Mailbox.id_in(Session.state) != 0:
 				news.say(Paper.TOLD_OF % Keys.cap("use_facing"), News.SECONDS * 2.0)
+		"order":
+			if showing == "morning" and change.order != null and change.order.from == Pages.WATER and screen is MorningCard:
+				(screen as MorningCard).has_rung()
+		"field_stand_in":
+			if showing == "morning" and screen is MorningCard:
+				(screen as MorningCard).has_filled(Session.state)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)

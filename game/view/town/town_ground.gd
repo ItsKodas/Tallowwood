@@ -87,7 +87,29 @@ const NEON_GLOW := Color("ff9a40") * 0.5
 # The light it throws on the footpath at night, as LampList has lights.
 const NEON_LIGHT := Color(2.6, 1.5, 0.9)
 const NEON_REACH := 3.2
+# Which of Town.GUMS are jacarandas, and how far out from the town there are any more, in cells.
+const JACARANDAS := [0, 2]
+const PLANTED_IN := 9
 
+# The town's Christmas tree: how wide and high, and the light it throws at night. The lights along each front hang in loops this wide under
+# the verandah's sign, this far down, with this many bulbs to a loop, and light the footpath in turn.
+const TREE := Vector2(2.7, 4.3)
+const TREE_REACH := 6.0
+const LOOP := 1.0
+const LOOP_DOWN := 0.16
+const LOOP_BULBS := 4
+const ROW_LIGHTS := [Color(1.15, 0.45, 0.35), Color(0.4, 0.95, 0.5), Color(0.4, 0.65, 1.25), Color(1.15, 0.95, 0.35)]
+const ROW_REACH := 2.8
+const WREATH := 0.62
+
+# Whether it's Christmas, as I last showed it.
+var is_christmas := false
+# What's only up at Christmas, made the first time it is: each front's own, and the tree.
+var _christmas: Array[Node3D] = []
+var _tree_lit: Node3D
+var _tree_glow: MeshInstance3D
+# Where each front's lights light the footpath: [[at, color, front]].
+var _row_lights := []
 var _street := {}
 var _material := ShaderMaterial.new()
 # Each front's verandah and painted board, by its rect, so the one I'm in can go while I'm inside.
@@ -120,6 +142,11 @@ func show_street(street: Dictionary) -> void:
 	_covers.clear()
 	_glow = null
 	_lit.clear()
+	_christmas.clear()
+	_row_lights.clear()
+	_tree_lit = null
+	_tree_glow = null
+	is_christmas = false
 	_street = street
 	_ground(street)
 	var blocks := Blocks.new()
@@ -127,6 +154,7 @@ func show_street(street: Dictionary) -> void:
 	_sign(blocks, street.sign)
 	for pole in Town.bunting_poles():
 		blocks.box(Vector3(pole.x, ACROSS_POLE / 2.0, pole.y), Vector3(Town.BUNTING_POLE.x, ACROSS_POLE, Town.BUNTING_POLE.y), Paint.TIMBER)
+	_flower_bed(blocks, Town.BED)
 	add_child(blocks.node())
 	for facade in street.facades:
 		_front(facade.rect, facade.words)
@@ -166,14 +194,120 @@ func step(me: Vector2, lamps: float, lifts_all := false) -> void:
 		_glow.visible = lamps > 0.1
 	for lit in _lit:
 		lit.visible = lamps > 0.1
+	if is_christmas:
+		StringsLook.light_glows(lamps if lamps > 0.1 else 0.0, lamps)
+		_tree_lit.visible = lamps > 0.1
+		_tree_glow.visible = lamps > 0.1
+		for one in _christmas:
+			for glows in one.find_children("Glows", "", true, false):
+				glows.visible = lamps > 0.1
+
+
+# The lights, the wreaths and the tree go up for Christmas, and come down after it.
+func dress_up(is_on: bool) -> void:
+	if is_on == is_christmas or _street.is_empty():
+		return
+	is_christmas = is_on
+	if is_on and _christmas.is_empty():
+		_put_up()
+	for one in _christmas:
+		one.visible = is_on
+
+
+func _put_up() -> void:
+	var number := 0
+	for rect: Rect2i in _fronts:
+		var all := Node3D.new()
+		all.name = "Christmas"
+		# In loops along under the sign, out in front of it, where they never hide the shop's name.
+		var at := PackedVector3Array()
+		var loops := roundi(rect.size.x / LOOP)
+		var out := Town.POST_Y + 0.14
+		for i in loops * LOOP_BULBS + 1:
+			var part := i / float(LOOP_BULBS)
+			var down := sin(fposmod(part, 1.0) * PI) * LOOP_DOWN
+			at.append(Vector3(rect.position.x + 0.1 + part * (rect.size.x - 0.2) / loops, SIGN_FROM - 0.03 - down, out))
+		all.add_child(StringsLook.row(at, StringsLook.seed_of(number + 1)))
+		# A row along the top of the false front too, so they're seen from across the street with the verandah in shadow.
+		var top := PackedVector3Array()
+		for i in rect.size.x * 2 + 1:
+			top.append(Vector3(rect.position.x + i * 0.5, FRONT_TOP + 0.12, rect.end.y + FRONT_OUT + FRONT_THICK))
+		all.add_child(StringsLook.row(top.duplicate(), StringsLook.seed_of(number + 9)))
+		var blocks := Blocks.new()
+		for spot in wreaths_on(rect):
+			ChristmasLook.wreath(blocks, Vector3(0.0, 0.0, 0.0), WREATH)
+			var node := blocks.node()
+			node.position = spot
+			# Its front's to -z, and the street's to +z.
+			node.rotation.y = PI
+			all.add_child(node)
+			blocks = Blocks.new()
+		(_fronts[rect] as Node3D).add_child(all)
+		_christmas.append(all)
+		for i in maxi(rect.size.x / 4, 1):
+			_row_lights.append([Vector3(rect.position.x + (i + 0.5) * 4.0, 0.6, Town.POST_Y + 0.7), ROW_LIGHTS[(number + i) % ROW_LIGHTS.size()], _fronts[rect]])
+		number += 1
+	var tree := Node3D.new()
+	tree.name = "Tree"
+	tree.position = Vector3(Town.BED.x, 0.0, Town.BED.y)
+	var body := Blocks.new()
+	var lit := Blocks.new()
+	ChristmasLook.tree(body, lit, TREE.y, TREE.x)
+	var body_node := body.node()
+	tree.add_child(body_node)
+	_tree_lit = lit.node(Blocks.bright())
+	_tree_lit.visible = false
+	tree.add_child(_tree_lit)
+	_tree_glow = Sparks.glow(Builds.HALO, 5.0)
+	_tree_glow.position = Vector3(0.0, TREE.y * 0.5, 0.0)
+	_tree_glow.visible = false
+	tree.add_child(_tree_glow)
+	add_child(tree)
+	_christmas.append(tree)
+	_covers.append([body_node.mesh, tree.transform, [Town.BED], tree])
+
+
+# Where a front's wreaths hang: on the verandah posts either side of its door, or on the middle one of a shop that never opens. The door
+# itself is out of sight behind the sign from everywhere but inside.
+static func wreaths_on(rect: Rect2i) -> Array[Vector3]:
+	var door := rect.position.x + rect.size.x / 2.0
+	for shop in Town.SHOPS:
+		if Town.SHOPS[shop].rect == rect:
+			door = Town.DOORS[shop] + 0.5
+	var posts := Town.posts().filter(func(post: Vector2) -> bool: return rect.position.x <= post.x and post.x <= rect.end.x)
+	posts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(a.x - door) < absf(b.x - door))
+	var out: Array[Vector3] = []
+	for post: Vector2 in posts.slice(0, 2):
+		out.append(Vector3(post.x, 1.32, post.y + Town.POST.y / 2.0 + 0.05))
+	return out
+
+
+# A ring of stones round dark soil with flowers in it.
+func _flower_bed(blocks: Blocks, at: Vector2) -> void:
+	var middle := Vector3(at.x, 0.0, at.y)
+	var wide := Town.BED_SIZE.x / 2.0
+	blocks.tube(middle, 0.1, wide - 0.08, wide - 0.1, Color("6b4a34"), 12)
+	for i in 14:
+		var way := Vector3(cos(TAU * i / 14.0), 0.0, sin(TAU * i / 14.0))
+		blocks.lump(middle + way * (wide - 0.06) + Vector3.UP * 0.08, Vector3(0.32, 0.2, 0.26), Paint.STONES[i % 3], 6)
+	for i in 16:
+		var way := Vector3(cos(i * 2.39996), 0.0, sin(i * 2.39996)) * (wide - 0.28) * sqrt((i + 0.5) / 16.0)
+		blocks.box(middle + way + Vector3.UP * 0.16, Vector3(0.05, 0.16, 0.05), Paint.STALK)
+		blocks.box(middle + way + Vector3.UP * 0.26, Vector3(0.13, 0.08, 0.13), Paint.FLOWERS[i % Paint.FLOWERS.size()])
 
 
 # The lights it throws at night, as LampList wants them: the neon on the footpath, unless it's hidden with Ray's front.
 func lights() -> Array:
-	if _glow == null or not _glow.is_visible_in_tree():
-		return []
-	var at := _glow.global_position
-	return [{"at": Vector3(at.x, 0.4, at.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT}]
+	var out := []
+	if _glow != null and _glow.is_visible_in_tree():
+		var at := _glow.global_position
+		out.append({"at": Vector3(at.x, 0.4, at.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT})
+	if is_christmas and _tree_lit.is_visible_in_tree():
+		out.append({"at": Vector3(Town.BED.x, 1.2, Town.BED.y), "reach": TREE_REACH, "color": ChristmasLook.TREE_LIGHT})
+		for one: Array in _row_lights:
+			if one[2].visible:
+				out.append({"at": one[0], "reach": ROW_REACH, "color": one[1]})
+	return out
 
 
 # What could cover someone here, for Hiding. A front that's gone while I'm inside covers nobody.
@@ -198,6 +332,7 @@ func _ground(street: Dictionary) -> void:
 	_material.set_shader_parameter("south_path", _rect(paths[1]))
 	_material.set_shader_parameter("size", Vector2(Town.SIZE))
 	_material.set_shader_parameter("track_to", TRACK_TO)
+	_material.set_shader_parameter("jacarandas", PackedVector2Array(JACARANDAS.map(func(i: int) -> Vector2: return street.gums[i])))
 	_material.set_shader_parameter("gravel", ImageTexture.create_from_image(gravel_of(street)))
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
@@ -396,11 +531,12 @@ static func paint(blocks: Blocks, rows: Array, colors: Dictionary, top_left: Vec
 			x += run
 
 
-# The four gums along the south footpath, and the bush all round the town, the same every time.
+# The trees along the south footpath, two of them gums and two jacarandas, and the bush all round the town, the same every time. A few of
+# the trees nearest the town are jacarandas somebody planted. They're all where they were when they were gums and wattles.
 func _trees(street: Dictionary) -> void:
 	var standing := {}
-	for gum: Vector2 in street.gums:
-		standing[Vector2i(gum.floor())] = "gum"
+	for i in street.gums.size():
+		standing[Vector2i(street.gums[i].floor())] = "jacaranda" if i in JACARANDAS else "gum"
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(Town.NAME)
 	var town := Rect2i(Vector2i(-2, -2), Town.SIZE + Vector2i(4, 4))
@@ -410,7 +546,7 @@ func _trees(street: Dictionary) -> void:
 			continue
 		var roll := luck.randf()
 		if roll < 0.09:
-			standing[cell] = "gum" if roll < 0.055 else "wattle"
+			standing[cell] = "jacaranda" if town.grow(PLANTED_IN).has_point(cell) and posmod(cell.x + cell.y, 3) == 0 else "gum" if roll < 0.055 else "wattle"
 		elif roll < 0.17:
 			standing[cell] = "bush"
 		elif roll < 0.42:
@@ -427,7 +563,7 @@ func _trees(street: Dictionary) -> void:
 		for i in alike[key].size():
 			var stands: Transform3D = alike[key][i][1]
 			many.set_instance_transform(i, stands)
-			if key[0] in ["gum", "wattle"]:
+			if WildLook.THINS.has(key[0]):
 				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)], null])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many

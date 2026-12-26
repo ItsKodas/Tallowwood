@@ -35,7 +35,7 @@ func recipe_is(t, number: int, day: int, kind: String, spells: Array) -> void:
 
 func test_the_recipe_never_drifts(t) -> void:
 	# Change RECIPE and these together, or old saves and new ones get different weather.
-	t.eq(Weather.RECIPE, 1)
+	t.eq(Weather.RECIPE, 2)
 	recipe_is(t, 1, 22, "showers", [[9.588792, 12.496076, false], [17.365635, 20.308326, false]])
 	recipe_is(t, 1, 10, "showers", [[15.260005, 18.293262, false]])
 	recipe_is(t, 1, 11, "wet", [[6.0, 9.294544, false], [9.294544, 12.717907, true], [12.717907, 16.415702, false], [16.415702, 18.527601, true], [18.527601, 20.527601, false]])
