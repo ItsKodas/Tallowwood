@@ -144,6 +144,9 @@ func _has_plenty(player: String) -> bool:
 
 # They're back in their car, so it's settled whether they'll be here again.
 func left(shopper: Dictionary, kind: String) -> void:
+	# She's kept for herself (Nadine).
+	if shopper.has("nadine"):
+		return
 	var home := _home()
 	var state := home.state
 	var who := players_of(shopper)
@@ -247,6 +250,14 @@ func note_missed(player: String, more: int, who := 0, words := "") -> void:
 	if words != "":
 		missed.said = (missed.said + [{"who": RestTalk.name_of(home.state, who), "words": words}]).slice(-FamiliarFaces.MOST_SAID)
 	home.change({"do": "missed", "player": player, "missed": missed})
+
+
+# What Nadine wants somebody who's away told, on their card. The latest is enough.
+func note_book(player: String, words: String) -> void:
+	var home := _home()
+	if player == "" or Whose.is_staff(player) or player in connected() or Whose.name_of(home.state, player) == "":
+		return
+	home.change({"do": "missed", "player": player, "missed": home.state.get("missed", {}).get(player, {"many": 0, "said": []}).merged({"book": words}, true)})
 
 
 # Somebody away got better at a trade: {trade: the level they're on now}.

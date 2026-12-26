@@ -631,11 +631,17 @@ func _toot(one: Dictionary) -> void:
 			return
 
 
+# Duchess's gears are heard all over the stop, however far off.
+const GRIND_LEAST := 0.25
+
+
 func _hear_doors(one: Dictionary) -> void:
 	var was: int = _doing.get(one.id, one.doing)
 	_doing[one.id] = one.doing
 	if was == one.doing:
 		return
+	if one.id == Nadine.ID and one.doing == Traffic.PULLING_IN and Nadine.is_grinding(Session.state):
+		_sounds.play_at("grind", one.at, 1.2, 1.0, GRIND_LEAST)
 	if one.doing in [Traffic.PARKED, Traffic.IN_SPACE]:
 		if one.kind in BIG:
 			_sounds.play_at("air_brake", one.at)

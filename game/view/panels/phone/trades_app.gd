@@ -50,7 +50,8 @@ const NO_BOARD := "No menu board's showing it right now."
 const NO_SIGN := "It isn't up on the road sign right now."
 const SHARED := "%s signs it too, so you take a day each."
 const SHARED_BY := "%s sign it too, so you take a day each."
-const HEARS := ["trade", "miner", "mine", "build", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit", "promote"]
+const HEARS := ["trade", "miner", "mine", "build", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit", "promote", "nadine"]
+const NADINES := "Nadine's page"
 const WORDS := Brush.WORDS - 1
 const INNER := ParkingApp.INNER
 # How often it looks at who's due again.
@@ -59,6 +60,7 @@ const LOOKS_EVERY := 5.0
 var trade := Trades.COOK
 var map := PerkMap.new(Trades.COOK)
 var pick_button: ChunkyButton = null
+var page_button: ChunkyButton = null
 # {dish: its button}, and "" for none.
 var dish_buttons := {}
 # {trade: its button}.
@@ -182,7 +184,7 @@ func refresh() -> void:
 
 
 func _is_pointed_at() -> bool:
-	return is_instance_valid(pick_button) and pick_button.is_hovered() or trade_buttons.values().any(func(button): return button.is_hovered()) or dish_buttons.values().any(func(button): return button.is_hovered())
+	return is_instance_valid(pick_button) and pick_button.is_hovered() or is_instance_valid(page_button) and page_button.is_hovered() or trade_buttons.values().any(func(button): return button.is_hovered()) or dish_buttons.values().any(func(button): return button.is_hovered())
 
 
 # With only one trade, there's nothing to choose.
@@ -267,6 +269,8 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 		out.append(["words", WAITS, Chunky.FAINT])
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
+	if Nadine.is_in_pen(state):
+		out.append(["page"])
 	# After what there is to do, as it's long enough to push that off the bottom in a small window.
 	var waits := Miners.waiting(state, me) if trade == Trades.MINER else 0
 	if waits > 0:
@@ -355,6 +359,10 @@ func _made(part: Array) -> Control:
 			pick_button = ChunkyButton.new([{"words": part[2]}], func(): Session.ask(part[1], {"trade": trade}), true)
 			pick_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			return pick_button
+		"page":
+			page_button = ChunkyButton.new([{"icon": "notebook"}, {"words": NADINES, "size": WORDS}], func(): Session.ask("nadines_page"))
+			page_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			return page_button
 		"regular":
 			var picture := Faces.of(Known.look_of(Session.state, part[1], part[2]))
 			var shot := ContactsApp.StaffFaceBig.new(picture)

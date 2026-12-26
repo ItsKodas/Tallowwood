@@ -112,7 +112,8 @@ func test_a_regular_is_remembered(t):
 	t.eq(land.state.known.get(id), {"kind": Kinds.of(id, "ute"), "look": Kinds.look_of(id, Kinds.of(id, "ute")), "name": _name_of(id)}, "remembered")
 	land.traffic.shoppers.clear()
 	land.traffic.vehicles.clear()
-	land.state.day += 1
+	# Long enough for whatever they've got to tell next.
+	land.state.day += 10
 	var back := {"id": -1, "kind": "car"}
 	land.traffic._bring_back(back)
 	t.eq(back.id, id, "back again")
@@ -163,7 +164,7 @@ func test_forgotten_strangers_go(t):
 	land.state.known = {5: Known.entry(5, "car"), 6: Known.entry(6, "car")}
 	var save := land.saved()
 	land = Homestead.new(save.state, save.today)
-	t.eq(land.state.known.keys(), [5], "")
+	t.eq(land.state.known.keys(), [5, Nadine.ID], "")
 
 
 # Someone met before the newer choices keeps every one of the old ones, and gets the first of each new one.
@@ -205,7 +206,7 @@ func test_bad_known_is_mended(t):
 	var save_again := land.saved()
 	save_again.state.known = "nonsense"
 	land = Homestead.new(save_again.state, save_again.today)
-	t.eq(land.state.known.size(), 3, "a known that isn't a book is filled again")
+	t.eq(land.state.known.size(), 4, "a known that isn't a book is filled again")
 
 
 func test_chat_portrait_matches_the_body(t):

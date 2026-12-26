@@ -171,7 +171,7 @@ func test_a_plate_whose_customer_gives_up_goes_to_the_next(t):
 	var second := ordered()
 	hold()
 	t.eq(order_of(first).by, SAM, "")
-	land.traffic._give_up(first, Traffic.GIVES_UP[0])
+	land.traffic._give_up(first, CustomerLines.GIVES_UP[""][0])
 	t.eq([order_of(first), order_of(second).by], [{}, SAM], "")
 
 

@@ -214,7 +214,7 @@ func _wait_with(shopper: Dictionary) -> void:
 		if _until_ask <= 0.0:
 			_until_ask = ASKS_EVERY
 			var asks: Array = ASKS[state.passerby.about]
-			_home().change({"do": "says", "id": shopper.id, "words": asks[_asked % asks.size()]})
+			_home().voices.say(shopper.id, asks[_asked % asks.size()])
 			_asked += 1
 
 
@@ -284,7 +284,7 @@ func _chatter(it: Dictionary) -> void:
 	var words := _line(it.about, days, said)
 	var many: int = it.many + 1 if it.last == state.day else 1
 	_next_hour = state.hour + _luck.randf_range(APART.x, APART.y)
-	home.change({"do": "says", "id": who, "words": words})
+	home.voices.say(who, words)
 	_keep({"last": state.day, "many": many, "said": said})
 
 
@@ -309,7 +309,7 @@ func _someone_near() -> int:
 	var home := _home()
 	var awake := _awake()
 	for shopper in home.traffic.shoppers:
-		if shopper.doing in STILL and shopper.get("chatting", "") == "" and not shopper.get("put_off", false) \
+		if shopper.doing in STILL and shopper.get("chatting", "") == "" and not shopper.get("put_off", false) and not shopper.has("nadine") \
 				and awake.any(func(name: String) -> bool: return home._spots.get(name, Vector2.INF).distance_to(shopper.at) <= RestTalk.HEARS_WITHIN):
 			return shopper.id
 	return 0

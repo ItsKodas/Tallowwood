@@ -7,9 +7,9 @@ extends RefCounted
 # knows has ate too, {item: visits they had one of theirs on} (Regulars._note_ate). own is whoever was promised them, or "". had is
 # {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them one of these is
 # their first.
-# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up}}: how many
+# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up, book}}: how many
 # people had something of theirs while they were away, the last few things said about them, as {who, words}, and any levels they got to,
-# as {trade: level}.
+# as {trade: level}, and what Nadine has to tell them.
 
 # A friend who's played in this long counts as one of who plays here.
 const LATELY := 14.0 * 24.0 * 60.0 * 60.0
@@ -194,11 +194,15 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	if missed.has(from):
 		var more: Dictionary = missed.get(player, {"many": 0, "said": []})
 		var up := _ups(missed[from])
+		var was_book: String = missed[from].get("book", "")
 		for trade: String in _ups(more):
 			up[trade] = maxi(more.up[trade], up.get(trade, 0))
 		missed[player] = {"many": more.many + missed[from].many, "said": (missed[from].said + more.said).slice(-MOST_SAID)}
 		if not up.is_empty():
 			missed[player].up = up
+		var book: String = more.get("book", was_book)
+		if book != "":
+			missed[player].book = book
 		missed.erase(from)
 
 
@@ -242,6 +246,8 @@ static func drop_bad(state: Dictionary) -> void:
 			var up := _ups(all[player])
 			if not up.is_empty():
 				missed[player].up = up
+			if all[player].get("book") is String and all[player].book != "":
+				missed[player].book = all[player].book
 	state.missed = missed
 
 

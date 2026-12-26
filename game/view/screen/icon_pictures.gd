@@ -2427,6 +2427,18 @@ cccccccccco
 ..wwwwwww..
 ..w.w.w.w..
 ...........""",
+	"notebook": """
+...........
+.rrrrrrr...
+.rwwwwwR.y.
+.rwUUwwR.y.
+.rwwwwwR.y.
+.rwUUUwR.y.
+.rwwwwwR.y.
+.rwUUwwR.c.
+.rwwwwwR.k.
+.RRRRRRR...
+...........""",
 	"trades": """
 ...........
 ...w...w...

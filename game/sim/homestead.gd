@@ -106,7 +106,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out",
+	"promote", "board_meal", "field", "field_paint", "seed_orders", "nearly_out", "nadines_page",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -190,6 +190,8 @@ var shifts: Shifts
 var tutorial: Tutorial
 var farmer: Farmer
 var passerby: Passerby
+var nadine: NadineVisits
+var voices: Voices
 var progress: Progress
 var moments: Moments
 # Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
@@ -293,6 +295,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StaffWorth.drop_bad(state)
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
+	Said.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
 	Ingredients.drop_bad(state)
@@ -470,6 +473,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farmer = Farmer.new(self)
 	Passerby.fill_in(state)
 	passerby = Passerby.new(self)
+	Nadine.fill_in(state)
+	nadine = NadineVisits.new(self)
+	voices = Voices.new(self)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
 
@@ -807,6 +813,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# Whoever's nudging the stop along towards metal: see Passerby.
 		"passerby":
 			to.passerby = change.passerby
+		# What's kept of Nadine: see Nadine.
+		"nadine":
+			to.nadine.merge(change.set, true)
 		# Only news, but the first-days guide keeps that something's been picked.
 		"tended":
 			if to.get("tutorial") is Dictionary and change.does == "pick":
@@ -921,6 +930,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					var heard: Array = to.get_or_add("heard", {}).get_or_add(one, [])
 					if not change.topic in heard:
 						heard.append(change.topic)
+			Said.apply(to, change.get("said", []), change.get("at", 0.0))
+		"said":
+			Said.apply(to, change.lines, change.at)
 		"no_parking":
 			for x in Parking.columns(change.from, change.to):
 				if change.is_on:
@@ -1518,6 +1530,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"till_news":
 			return _till_news(name, args.ids) if _are(args, {"ids": TYPE_ARRAY}) else NONSENSE
+		"nadines_page":
+			return nadine.ask_page(name)
 		"chat":
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
@@ -1631,6 +1645,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			if traffic.shopper(args.id).get("chatting", "") != name:
 				return ""
 			change({"do": "chat_line", "by": name, "id": args.id, "words": args.words.left(200), "is_me": args.is_me})
+			if args.id == Nadine.ID and not args.is_me:
+				nadine.said(name, args.words.left(200))
 			return ""
 		# Anyone, from anywhere, as storage's setup is.
 		"zone":
@@ -3831,6 +3847,8 @@ func tick(seconds: float) -> void:
 	staff.step(seconds)
 	farmer.step(seconds)
 	passerby.step(seconds)
+	nadine.step(seconds)
+	voices.step(seconds)
 	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)
@@ -3970,6 +3988,7 @@ func end_day() -> void:
 	today.rotted += staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
+	nadine.gone()
 	service.end_of_day()
 	staff.clear()
 	fading.clear()

@@ -73,11 +73,15 @@ var note := ""
 var pointer := Vector2.ZERO
 
 var _main: Main
+# How much of the way a bubble moves each frame towards where there's room for it.
+const SLIDES := 0.2
 # {text, icon, at, left, up}
 var _floating: Array[Dictionary] = []
 var _time := 0.0
-# What visitors are saying: {id: {words, left}}.
+# What visitors are saying: {id: {words, left, lift}}. lift is how far it's been moved up.
 var _sayings := {}
+# Where each order pinned at a counter was last drawn.
+var _tickets: Array[Rect2] = []
 # The tile to walk at to get out of the mine (see Mine.way_out), and what that was worked out for.
 var _way_out := Mine.NOWHERE
 var _way_out_for := []
@@ -188,6 +192,7 @@ func _draw() -> void:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
 	_draw_way_out(brush)
 	if not is_at_stop:
+		_tickets.clear()
 		_draw_price_tags(brush)
 	if is_at_stop:
 		_draw_benches(brush)
@@ -197,6 +202,7 @@ func _draw() -> void:
 		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
 		_drawn.append_array(tags)
 		_draw_rings(brush)
+		_draw_notebook(brush)
 	# Under what anyone says: whoever pays may have a word as the coin goes up.
 	for one in _floating:
 		var gone: float = 1.0 - one.left / SECONDS
@@ -204,6 +210,8 @@ func _draw() -> void:
 		var parts := [{"icon": one.icon}, {"words": one.text}]
 		modulate.a = 1.0
 		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
+	# Up over any order pinned at a counter and whatever someone else is saying, so it covers neither.
+	var kept := _tickets.duplicate()
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -211,6 +219,11 @@ func _draw() -> void:
 		var tip := _main.screen.on_screen(head)
 		var room := Brush.note_size(_sayings[id].words, SAYS_WIDTH)
 		var bubble := Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room)
+		# It slides to where it goes, so nothing jumps as they walk past, and never off the top.
+		var lift := bubble.position.y - maxf(clear_of(bubble, kept, brush.each * 4.0).position.y, minf(bubble.position.y, 0.0))
+		_sayings[id].lift = lerpf(_sayings[id].get("lift", lift), lift, SLIDES)
+		bubble.position.y = roundf(bubble.position.y - _sayings[id].lift)
+		kept.append(bubble)
 		brush.speech(_sayings[id].words, bubble, tip.x)
 		_drawn.append(bubble.grow_side(SIDE_BOTTOM, brush.each * 3.0))
 	if note != "":
@@ -550,6 +563,20 @@ func _draw_rings(brush: Brush) -> void:
 			draw_rect(dot, ring_color(mark.share))
 
 
+# Nadine's notebook over her head, while she's here with something I haven't heard and isn't saying anything.
+func _draw_notebook(brush: Brush) -> void:
+	if _main.build_mode.is_on or _main.panel != null or _main.talk != null or _sayings.has(Nadine.ID) or not Nadine.has_news_for(Session.state, Whose.id_of(Session.state, Session.me)):
+		return
+	var head: Variant = _main.above_speaker(Nadine.ID)
+	if head == null:
+		return
+	var icon: Texture2D = Icons.texture("notebook")
+	var room := icon.get_size() * brush.each
+	var corner := (_main.screen.on_screen(head) - Vector2(room.x / 2.0, room.y + 8.0)).round()
+	brush.picture(icon, corner)
+	_drawn.append(Rect2(corner, room))
+
+
 # The dots of a ring this full, clockwise from the top: each one chunky pixel (each) square, a whole number of chunky
 # pixels from middle, so the ring keeps its hole at any size of window.
 static func ring_dots(middle: Vector2, share: float, each: float) -> Array[Rect2]:
@@ -563,6 +590,7 @@ static func ring_dots(middle: Vector2, share: float, each: float) -> Array[Rect2
 # What each one's making and how far along it is, or what's waiting to be taken away.
 # A ticket pinned at each counter with someone waiting, and a line at the top while I'm away from it.
 func _draw_counters(brush: Brush) -> void:
+	_tickets.clear()
 	var waiting := 0
 	var is_near := false
 	var at_bells := true
@@ -583,6 +611,7 @@ func _draw_counters(brush: Brush) -> void:
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
 			brush.line(parts, corner + Vector2(8.0, 5.0), Brush.DARK)
 			_drawn.append(Rect2(corner, room))
+			_tickets.append(Rect2(corner, room))
 	if waiting > 0 and not is_near:
 		var words := [{"words": "%d waiting at the %s" % [waiting, "bell" if at_bells else "counter"]}]
 		var room := brush.line_size(words) + Vector2(20.0, 12.0)

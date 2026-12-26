@@ -46,7 +46,7 @@ func test_with_everything_out_they_leave_politely(t):
 	land.take_changes()
 	behind()
 	land.request(SAM, "serve", {"id": counter})
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq([land.today.get("gave_up", 0), land.state.builds[counter].get("ticket")], [gave_up, null], "not giving up")
 
 
@@ -99,7 +99,7 @@ func test_told_with_nothing_else_they_leave_politely(t):
 	land.take_changes()
 	beside(one)
 	t.eq(land.request(SAM, "tell", {"id": one.id}), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq([order_of(one), one.doing, one.has("awaits"), land.today.get("gave_up", 0)], [{}, "back", false, gave_up], "")
 
 
@@ -141,7 +141,7 @@ func test_a_dish_spoken_for_counts_as_out(t):
 	land.take_changes()
 	beside(one)
 	t.eq(land.request(SAM, "tell", {"id": one.id}), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq([order_of(one), order_of(other).state], [{}, MealOrders.READY], "")
 
 
@@ -156,7 +156,7 @@ func test_at_the_till_spoken_for_is_out(t):
 	land.take_changes()
 	behind()
 	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq(land.state.builds[counter].get("ticket"), null, "")
 
 
@@ -176,7 +176,7 @@ func test_told_twice_they_never_go_back(t):
 	land.take_changes()
 	beside(one)
 	t.eq(land.request(SAM, "tell", {"id": one.id}), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq(order_of(one), {}, "")
 
 
@@ -215,7 +215,7 @@ func test_with_the_till_gone_they_leave_politely(t):
 	land.take_changes()
 	beside(one)
 	t.eq(land.request(SAM, "tell", {"id": one.id}), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.NO_WORRIES), "")
 	t.eq(order_of(one), {}, "")
 
 
