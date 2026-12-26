@@ -68,6 +68,7 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 var walkers: Array[Dictionary] = []
 var trips: Trips
 var farm: Farmhands
+var bench_hands: BenchHands
 var seed_orders: SeedOrders
 var worth: StaffWorth
 var _until_applicant := 40.0
@@ -81,6 +82,7 @@ func _init(land: Homestead) -> void:
 	_luck.randomize()
 	trips = Trips.new(land)
 	farm = Farmhands.new(land)
+	bench_hands = BenchHands.new(land)
 	seed_orders = SeedOrders.new(land)
 	worth = StaffWorth.new(land)
 
@@ -94,6 +96,7 @@ func clear() -> void:
 	walkers.clear()
 	trips.clear()
 	farm.clear()
+	bench_hands.clear()
 	_unwanted.clear()
 	_reaches.clear()
 
@@ -312,6 +315,7 @@ func _go_home(walker: Dictionary) -> void:
 	if walker.get("till", 0) != 0:
 		_release(walker)
 	walker.erase("table")
+	walker.erase("bench")
 	walker.erase("looking")
 	walker.erase("cooking")
 	walker.erase("cooked")
@@ -375,6 +379,8 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		trips.put_away_now(walker)
 	if walker.has("farm") and not one.job in ["farmhand", "needed"]:
 		farm.stop(walker)
+	if not one.job in ["stocker", "needed"]:
+		walker.erase("bench")
 	# Off Whatever's needed: the till and table they were using are let go.
 	if one.job != "needed":
 		if walker.get("till", 0) != 0:
@@ -463,16 +469,17 @@ func _work(walker: Dictionary, seconds: float) -> void:
 
 # A Stocker has no post. Every PLANS_EVERY they look for a trip, when something on the plot has changed since they last
 # looked, or it's been a while: rotten food off a shop's shelves, what a shop needs, rotten food anywhere else, or else
-# tidying up, the first that gives a trip they can set off on. With nothing to carry they wait, and after a while step over
-# by the Help Wanted sign, out of the way.
+# tidying up, the first that gives a trip they can set off on. With nothing to carry they work at a bench with something queued,
+# or else wait, and after a while step over by the Help Wanted sign, out of the way.
 func _stock(walker: Dictionary) -> void:
-	walker.doing = "idle"
+	var state := _home().state
+	var one: Dictionary = state.staff.get(walker.name, {})
 	if walker.get("plan_in", 0.0) > 0.0:
+		if not bench_hands.work(walker, one):
+			walker.doing = "idle"
 		return
 	walker.plan_in = PLANS_EVERY
 	if _looks_again(walker):
-		var state := _home().state
-		var one: Dictionary = state.staff.get(walker.name, {})
 		var zones := zones_for(state, one)
 		var zone := works_in(state, one)
 		var runs := _bin_runs(state, walker, zone)
@@ -489,6 +496,9 @@ func _stock(walker: Dictionary) -> void:
 			trips.start(walker, trip)
 			if walker.has("trip"):
 				return
+	if bench_hands.work(walker, one):
+		return
+	walker.doing = "idle"
 	_step_over(walker)
 
 
@@ -658,7 +668,7 @@ func _is_player_at_build(id: int, post: Dictionary) -> bool:
 func _make_room(walker: Dictionary, spot: Vector2) -> void:
 	var home := _home()
 	var one: Dictionary = home.state.get("staff", {}).get(walker.name, {})
-	for id: int in [walker.get("till", 0), walker.get("table", 0), walker.get("cooking", 0), one.get("post", 0)]:
+	for id: int in [walker.get("till", 0), walker.get("table", 0), walker.get("bench", 0), walker.get("cooking", 0), one.get("post", 0)]:
 		var post: Dictionary = home.state.builds.get(id, {})
 		if not post.is_empty() and Plot.far_from(spot, Plot.area(post)) <= 1.5:
 			home.idlers.nudge_from(spot, post, walker)
@@ -1457,6 +1467,7 @@ func _still_claims(walker: Dictionary) -> bool:
 func _claim(walker: Dictionary, till: int) -> void:
 	walker.till = till
 	walker.erase("table")
+	walker.erase("bench")
 	walker.erase("looking")
 	walker.erase("lot")
 	# Whatever walk they're on, to a table, the sign or aside, stops here: they turn for the till next.
@@ -1487,7 +1498,8 @@ func _release(walker: Dictionary) -> void:
 
 
 # What a Whatever's-needed hand does, after a trip and a plate to fetch: the till they've claimed; the lot they're making;
-# every PLANS_EVERY a restock, or else a table with something wanted; the table; the gardens in their zone (Farmhands), a tile
+# every PLANS_EVERY a restock, or else a table with something wanted; the table; a bench with something queued (BenchHands); the
+# gardens in their zone (Farmhands), a tile
 # at a time, so anything before it is looked at again between tiles; or nothing, and over by the sign.
 func _needed(walker: Dictionary, one: Dictionary) -> void:
 	var home := _home()
@@ -1591,7 +1603,10 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 				walker.wait = 1.0
 				return
 		walker.erase("table")
-	# With no table left to look at, the gardens. Nothing to do there either: looked at again in PLANS_EVERY, and a harvest
+	# With no table left to look at, what we've queued at a bench. It's before the gardens, as there's nearly always something to do there.
+	if not walker.has("looking") and bench_hands.work(walker, one):
+		return
+	# Then the gardens. Nothing to do there either: looked at again in PLANS_EVERY, and a harvest
 	# nowhere takes is held till then, as a Farmhand does.
 	if not walker.has("looking") and _clock >= walker.get("farm_at", 0.0):
 		if farm.work(walker, one):

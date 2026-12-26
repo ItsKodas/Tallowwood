@@ -73,7 +73,7 @@ The faster you go, the more each bit of work takes out of you:
 | Steady | 0.24 | 11 | eleven minutes |
 | Easy | 0.055 | 4 | never |
 
-Chopping is 0.40, and you get 0.15 a second back just standing. So flat out is a sprint, for when somebody's waiting on a wall. Counting the sit-down to get it back, it's no quicker than a steady pace over a whole room (45 seconds against 46).
+Chopping is 0.40, and you get 0.15 a second back just standing. So flat out is a sprint, for when somebody's waiting on a wall. Counting the sit-down to get it back, it's hardly quicker than a steady pace over a whole room (44 seconds against 49).
 
 - Worn out, groggy or both, your top speed drops the way your swing does, to 70% at the very worst. It never stops you.
 - Standing there costs nothing. With tiredness turned off for the save, none of it does.
