@@ -67,6 +67,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `state.played_as` is the character each player played last, and `state.was_player` leads ids that have changed to the
   ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
   one name.
+- **How good it is.** `Trades` has the levels, and what a player makes in a trade carries `grade` beside `by`: Plain, Good or
+  Ripper, settled as it's made and never after. `state.trades` is what each player's learnt. Care comes from the cuts
+  (`PrepSteps.care`, sent with `prep_done`) or the basket (`Frying.how_well`). Staff's food, bread and crops have none yet.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
   have one.
@@ -102,7 +105,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
     `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
-    thanks by name, taking turns.
+    thanks by name, taking turns. It passes meals on to `Learning`, which works out what each customer teaches and what they
+    tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
   - The phone and town: `Phone`, `Orders`, `Taxi`, `TownTrade` and `Finding` (whoever's still out at 3 am is found and

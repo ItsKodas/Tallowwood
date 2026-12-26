@@ -11,7 +11,8 @@ extends ChunkyPanel
 signal closed
 
 const HIGH := 190.0
-const WIDE := 1100.0
+# Where there is room (Main._sit_strip).
+const WIDE := 1180.0
 const LIST_WIDE := 250.0
 const PASTRY_WIDE := 150.0
 # Smaller than the dishes' rows, and with no tray count (it's in the tip and the part), so both columns leave the board its
