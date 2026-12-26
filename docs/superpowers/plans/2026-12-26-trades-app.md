@@ -4,7 +4,7 @@
 
 **Goal:** a Trades app on the phone shows how far along you are as a Cook, and lets you pick six perks as you go up levels.
 
-**Architecture:** `Trades` gets the list of perks and the rules for picking one. What each player's picked is in a new `state.perks`, changed only by the host. The perks themselves are what one player's own PC shows them, worked out from what every PC already has, so the host does nothing more while they're in use. The app is drawn like Research, with its own small map.
+**Architecture:** `Trades` gets the list of perks and the rules for picking one. What each player's picked is in a new `state.perks`, changed only by the host. The perks themselves are what one player's own PC shows them, worked out from what every PC already has, so the host does nothing more while they're in use, but for whose name is on a menu board. The app is drawn like Research, with its own small map.
 
 **Tech Stack:** Godot 4.8, GDScript. Checks with `game/tests/run.gd`.
 
@@ -30,7 +30,7 @@ Found before planning, and it changes two of the perks.
 
 - **Everyone already sees orders from anywhere at the stop.** The Orders list does it, but only for tills set to "Take orders only". At an ordinary counter or bell, what the line wants shows only over their heads. So **What's wanted** adds the line at every till to that list. Each PC is already sent what everyone in line wants (`Highway.rings`).
 - **The game doesn't know what a regular's had from you,** only what they've had, and how many times they've had something of yours. So **Remembered** needs that noted from now on, for everybody, or it would be empty when picked.
-- **Nobody's told when a basket wants a shake or a lift.** You hear the oil change if you're near. The smoke alarm before it burns is everyone's, and stays.
+- **Nobody's told when a basket wants a shake or a lift.** You hear the oil change if you're near. The smoke alarm before it burns is for anybody in or near that shop, and stays.
 
 ## My calls
 
@@ -44,13 +44,19 @@ Found before planning, and it changes two of the perks.
 
 - **A pick can't be undone.** You get all six in the end, so it's only the order that's yours.
 - **"Your basket" is one you lowered,** as it is for the grade.
-- **Running low is once a dish,** and not again till there's more than two and a minute's gone by. It counts plates in fridges and hotboxes that could be served, for dishes on an open till. It says nothing about what went off overnight.
+- **Running low is once a dish,** and not again till there's more than two and a minute's gone by. It goes by the open till with the fewest it could fetch, and names that till if another has more, so a full fridge in one shop doesn't hide an empty one in the other. It says nothing about what went off overnight, and nothing while you're in town or down the mine.
 - **Two Cooks can sign the same dish.** The board has one name a day and they take turns, so nobody has to be first and nobody's signature is taken. There are six dishes and up to ten players.
 - **A signature isn't a promise about the plate.** Sam's salad may go out under Jo's sign. But when the plate really is by whoever signed it, a driver may say so: "So this is the famous garden salad, Jo?"
 - **When there's nothing to pick,** because all that's left waits for Research, nobody's nagged. The app says the next one waits for the stop to grow.
 - **You're told of a pick** with the new level, on the card when you join, and by a number on the app's tile till it's used.
 - **The app's always on the home screen.** With no prep table opened yet it only says that trades turn up as the stop grows.
+- **A pick that's been waiting is told once** when Research opens what it was waiting for.
+- **What's wanted says the most where people order at the counter.** At a till that only takes orders, it adds just those who haven't got to the front. Its words say it's for the line.
 - **The level bar in the prep strip stays,** and this is where someone who only fries sees theirs.
+
+**For 2c:** the design lets a first trade change until level 7, and until 2c nothing stops a Cook going past it. So 2c has to give anyone already past 7 one free choice.
+
+**For the owner to know:** with Jo away, salads somebody else made still sell under "Jo's garden salad" while Jo's signature's on it. Drivers still thank whoever made the plate.
 
 ## Review Focus
 
@@ -71,7 +77,7 @@ Found before planning, and it changes two of the perks.
 | `view/panels/phone/phone_panel.gd`, `view/screen/icon_pictures.gd` | Its tile, its number and pictures |
 | `view/nudges.gd` (new) | What my perks tell me: Running low and Good ear |
 | `view/screen/orders_list.gd`, `view/screen/overlay.gd`, `view/main.gd`, `rules/frying.gd` | What's wanted, Cook's clock |
-| `rules/promotion.gd`, `view/builds.gd`, `view/panels/business/till_card.gd`, `rules/whose.gd`, `sim/thanks.gd` | Your signature |
+| `rules/promotion.gd`, `view/screen/overlay.gd`, `view/panels/business/till_card.gd`, `rules/whose.gd`, `sim/thanks.gd` | Your signature |
 | `view/panels/missed_card.gd` | Picks waiting when I join |
 
 ---
@@ -88,8 +94,9 @@ Found before planning, and it changes two of the perks.
 - `Trades.is_open(state, trade) -> bool`: the Cook's once `prep_table` is open.
 - Ask `perk` `{"trade", "perk"}` and ask `signature` `{"trade", "dish"}`, dish "" for none, only with that perk and a dish. Both beside `chip`: from anywhere, asleep or not. Change `{"do": "perks", "player", "trade", "perks": the whole record}`.
 - `Trades.signer(state, dish) -> String`: the player whose name it has today, "" for none. Of everyone who signs it and can still be named (`Whose.name_of`), ids sorted, the `state.day`th round.
-- `Trades.up_words(trade, level, to_pick)` ends "You've got a perk to pick, in Trades on your phone." when there's one. Level 2's and 4's words about Ripper stay.
-- `Trades.changed` joins both ids' picks, each once. `Trades.drop_bad` drops what isn't known, a second pick without its first, and a signature without its perk.
+- `Trades.pick_words(state, player, trade) -> String`: "You've got a perk to pick, in Trades on your phone.", or "". Said after `up_words` in the news, on the missed card when that's up anyway, and by itself when an `unlock` makes the first one that can be picked.
+- Whose they are goes by `Whose.id_of`, as `trades` does, never `Unlocks.player_of`. Nobody known is refused.
+- `Trades.changed` joins both ids' picks, each once, even with no `trades` under the old one. `Trades.drop_bad` drops what isn't known, a second pick without its first, and a signature without its perk.
 
 - [ ] Checks: picks at every level. Second before first refused. Locked refused, and its name in no words given. Two players at once. Junk of every shape. Ids joined. `signer` with none, one, two, and one whose person's gone.
 - [ ] Commit.
@@ -99,11 +106,11 @@ Found before planning, and it changes two of the perks.
 **Files:** `rules/familiar_faces.gd` `knows`, `changed`, `drop_bad`; `sim/regulars.gd` `players_of`, `_get_to_know`. Check: `zz_perks.gd`, `zz_faces.gd`.
 
 **Interfaces:**
-- `face.knows[player].ate`: `{item: visits they had one by that player}`, only once there's any. It counts nothing else: who knows whom best doesn't change.
+- `face.knows[player].ate`: `{item: visits they had one by that player}`, only once there's any. It counts nothing else: who knows whom best doesn't change. `players_of` stays as it is, since `_get_to_know` counts every key it gives: what each made is given separately. `changed` and `drop_bad` go through `ate` by name, and copy it.
 - `FamiliarFaces.theirs(state, player) -> Array`: ids of faces that have had something that player made or grew and aren't lost, soonest due first.
 - `FamiliarFaces.due_words(state, face) -> String`: "Due today", "Due tomorrow", "Due in 2 days", or "Any day now" once it's past.
 
-- [ ] Checks: two makers in one visit each get only theirs. An id change adds them up. A face from 0.17.0 with no `ate` opens and shows "Had yours 4 times".
+- [ ] Checks: two makers in one visit each get only theirs. An id change adds them up. A face from 0.17.0 with no `ate` opens and shows "Had yours 4 times", then "Hot chips 1, and 4 times before".
 - [ ] Commit.
 
 ### Task 3: The app
@@ -122,14 +129,14 @@ Found before planning, and it changes two of the perks.
 
 ### Task 4: What each perk does
 
-**Files:** `view/nudges.gd` (new), `orders_list.gd`, `overlay.gd`, `main.gd`, `rules/frying.gd`, `rules/promotion.gd`, `view/builds.gd`, `till_card.gd`, `rules/whose.gd`, `sim/thanks.gd`.
+**Files:** `view/nudges.gd` (new), `orders_list.gd`, `overlay.gd`, `main.gd`, `rules/frying.gd`, `rules/promotion.gd`, `till_card.gd`, `rules/whose.gd`, `sim/thanks.gd`.
 
 **Interfaces:**
-- **What's wanted:** `OrdersList.lines(state, line := {})`, `line` being `{dish: how many}` for everyone in `Highway.rings` after a dish who has no order. Each is `["Garden salad", "In line", "2"]`, under the orders and within the same `MOST_LINES`. Nothing changes without the perk.
-- **Running low:** `Nudges.plates(state) -> {dish: how many}` over finished fridges and hotboxes (`MealOrders.plates_of`), for dishes on an open till (`Tills.sells`, `Tills.is_open`). Counted at most once a second and only with the perk. From over 2 to 2 or fewer: "Only 2 garden salads left", "Only 1 garden salad left", "No garden salads left". A new day, a load, or the perk just picked starts it again from what's there.
+- **What's wanted:** `OrdersList.lines(state, line := {})`, `line` being `{dish: how many}` for everyone in `Highway.rings` after a dish who has no order. Each is `["Garden salad", "In line", "2"]`, most wanted first, under the orders. They fill what's left of `MOST_LINES`, and always have two. It's looked at again whenever the line changes, not only the orders. Nothing changes without the perk.
+- **Running low:** `Nudges.plates(state) -> {dish: [how many, till or 0]}`: for each open till's dishes, what it could fetch (`Kitchen.stores_for_counter`, `MealOrders.plates_of`), the least of any till, and which till if they aren't all the same. Counted at most once a second and only with the perk. From over 2 to 2 or fewer: "Only 2 garden salads left", "Only 1 garden salad left", "No garden salads left". A new day, a load, or the perk just picked starts it again from what's there.
 - **Good ear:** `Frying.crossed(state, fryers, me, was, now) -> [[id, "shake" or "lift"]]`, as `Baking.crossed` is, for baskets `me` lowered. "Your chips want a shake", "Your wings are ready to lift". Heard at the stop only.
-- **Cook's clock:** `Frying.clock_words(basket, now) -> String`: "Shake in 12", "Shake now", "Lift in 24", "Lift now, 14 left", and "" once it's overcooked. On a tag over the fryer while I can see it, on baskets I lowered, and in what hovering says. Seconds, rounded up, by the steady clock (`FryerLook.steady`).
-- **Your signature:** `Promotion.board_words(state, meal)`: "Jo's garden salad" with a signer, else as now. On the tag over a board and its row in Y. The board itself has the name chalked under the picture. `Whose.LINES.signature` and `signature_self`, said only when the plate's by a player who signs that dish and a menu board shows it.
+- **Cook's clock:** `Frying.clock_words(basket, now) -> String`: "Shake in 12", "Shake now", "Lift in 24", "Lift now, best for 6" (`JUST_RIGHT`, as the care goes down after), "Lift now, overcooks in 14", "Lift now, burns in 20", and "" once burnt. On a tag over the fryer while I can see it, on baskets I lowered, and in what hovering over anybody's says. Seconds, rounded up, by the steady clock (`FryerLook.steady`).
+- **Your signature:** the host puts the signer's name in `state.promo_lit.boards[id].by` as it works out what's lit, so every PC has the same one, and a new day, signature or name redraws it as a new meal does. `Promotion.board_words(meal, by)`: "Jo's garden salad", else as now. On the tag over a board and its row in Y. `Whose.LINES.signature` and `signature_self`, said only when the plate's by a player who signs that dish and a menu board shows it.
 
 - [ ] Checks in `zz_perks.gd` for everything that's worked out without a screen, and Review Focus 3, 4 and 5.
 - [ ] Commit.
@@ -140,3 +147,7 @@ Found before planning, and it changes two of the perks.
 - [ ] Open a 0.16.0 save and play a day.
 - [ ] Touched test files only. Two fresh reviewers: one for code, saves and multiplayer, one for balance, feel and words. Fix, and have the fixes checked.
 - [ ] Documents: `docs/README.md`, `docs/code-map.md`, Parts 2 and 3 of the game plan, `docs/trades.md`, the design's status and What's wanted. Merge into local main.
+
+## Reviewed
+
+26 December 2026, by a fresh agent, before anything was built. No blockers. Fixed above: names on boards going stale so that two PCs differ, a clock that let the best care slip away while it said there was time, What's wanted with no room for it on a busy night, `ate` breaking an id change, a waiting pick nobody's told of, and Running low hiding an empty shop behind a full one. Not taken up: opening the missed card for picks alone, which the reviewer advised against too.
