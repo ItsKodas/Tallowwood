@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - The host runs the world. Changes to `state` go through `Homestead.change()`. `rules/` is static, `sim/` is host only.
-- **A Cook's food is every dish:** the four from the prep table and the two from the fryer. Bread, pastries, crops, staff's food and food from before this carry no grade. They sell as now, with no new tip, and count as Good for who comes back.
+- **A Cook's food is every dish:** the four from the prep table and the two from the fryer. Bread, pastries, crops, staff's food and food from before this carry no grade. They sell as now, with no new tip. For who comes back, staff's dishes count as Plain and the rest as Good.
 - There's no "bad", nothing unkind is said about Plain, and nothing shows one friend's level to another.
 - Good needs 0.8 at levels 1 and 2, 0.75 at 3, 0.7 at 4 and 5, then 0.65. Ripper needs 0.95 at 4 and 5, 0.9 at 6 and 7, 0.8 at 8 and 9, and 0.75 at 10. Not before level 4.
 - Tips: 10% for Good and 25% for Ripper of what those things cost, added up over a customer's visit, to the nearest dollar, $10 at most.
@@ -36,11 +36,16 @@ kept full, players doing nothing. "For each Cook's worth" is meals a day divided
 |---|---|---|---|---|
 | Diner | 1 | 12.3 | 12.3 | 17 |
 | Diner | 4 | 27.5 | 12.5 | 17 |
+| Diner | 10 | 31.8 | 6.9 | 17 |
 | Truck stop | 1 | 13.8 | 13.8 | 17 |
+| Truck stop | 4 | 25.5 | 11.6 | 17 |
+| Nearly a cafe | 1 | 9.3 | 9.3 | 17 |
+| Nearly a cafe | 4 | 19.0 | 8.6 | 17 |
 
-At 3 a customer that's 37 to 41 a day: level 2 in about 45 minutes, level 5 in about 7 hours and level 10 in about 30, with more Ripper
-near the end. That's what the design aimed for (40 minutes, 7 hours, 30 hours), so its numbers stay. Nobody had a second meal in a visit.
-The farm stall has no staff, so it only feeds people when somebody's there to serve.
+At 3 a customer that's 26 to 41 a day for one or four on: level 2 in 45 to 65 minutes, level 5 in 7 to 11 hours and level 10 in about
+30 to 45, sooner with more Ripper. The design aimed for 40 minutes, 7 hours and 30 hours, and nobody but staff served in these, so its
+numbers stay. Ten on are held up by one till and two staff here, which players at a second till would fix. Nobody had a second meal in a
+visit. The farm stall has no staff, so it only feeds people when somebody's there to serve.
 
 ## My calls
 
@@ -49,7 +54,10 @@ The farm stall has no staff, so it only feeds people when somebody's there to se
 - **Learning from a friend's customers pairs them off:** my third customer today with your third. As each pair fills, each of us learns what the other's customer taught, or double from a friend two or more levels ahead.
 - **Cut chips have no grade,** as the fryer decides. The strip says so.
 - **Levels go straight past 5 for now.** Asking "Take this further?" only means something with a second trade, so it comes with the app. Which trade is first can still be changed until level 7.
-- **These tips aren't counted in the "Take $ in tips" goals,** which were set for tips at the table and in the box. They'd be done in a few days.
+- **Staff's dishes count as Plain for who comes back,** as the design says they are, or a friend's rushed lunch would lose regulars that
+  staff's would've kept. Bread, crops and old food count as Good.
+- **Nothing ever says "Plain".** In a shared fridge it would mark a friend's rushed work. Only Good and Ripper are named.
+- **These tips aren't counted in the "Take $ in tips" goals,** which were set for tips at the table and in the box. They'd be done in a few days. They are in the day's takings, as the dollar for home baking is.
 - **Test stops start with a Cook level** to match how far along they are, so Ripper can be tried at once.
 
 ## Review Focus
@@ -112,10 +120,10 @@ The farm stall has no staff, so it only feeds people when somebody's there to se
 
 **Interfaces:**
 - `Learning.tip_for(who: int, item: String, took: Array) -> int`: what this customer adds for these. `shopper.worth` is the shares so far and `shopper.tipped` what they've given. It's in the sale's `paid`, with `tip` on the `sale` change.
-- `Learning.sold(who: int, item: String, took: Array)`, called once by `Thanks.sold`: nothing if `shopper.taught` has that trade already.
+- `Learning.sold(who: int, item: String, took: Array)`, called once by `Thanks.sold`: nothing if `shopper.taught` has that trade already, which it only does once a player's learnt.
 - `today.learnt`: `{trade: {player id: [what each customer taught, in order]}}`, saved with the day and left out of the morning's report. Ids in it go through `Whose.now` before they're used.
 - Each customer: the maker learns `{0: 3, 1: 2, 2: 3, 3: 4}[grade] / more_hands()`. Then for each friend with at least as many customers of that trade today, each learns the other's of the same number, double from a friend two or more levels ahead, by the levels before this customer.
-- `Regulars.REMEMBERED` and `KEEPS_ON` become tables by grade, with nothing the same as Good. It's the best grade among what players made for them that visit.
+- `Regulars.REMEMBERED` and `KEEPS_ON` become tables by grade, by the best of what they had that visit.
 - `had` entries keep the best `grade`. For a Ripper there are more things to say: "Ripper feed. Tell {by} from me.", "{by} made this? That's a ripper.", and to them "Ripper feed, {by}. Cheers.", "That's a ripper, {by}."
 
 - [ ] Checks: two Cooks sharing 20 customers each learn what one on their own would. A late starter two levels behind learns faster. One token tray teaches a token. A day carried over a save doesn't pay twice. An id change mid-day. A $6 to $9 meal tips $1 for Good, $2 for Ripper.
@@ -128,10 +136,10 @@ The farm stall has no staff, so it only feeds people when somebody's there to se
 **Interfaces:**
 - The rated cuts, big foods, ticks and knife are always on. `PrepBoard.WORDS` has the three ratings.
 - `TradeBar.new("cook")` draws "Cook 3" and how far through the level I am, from `state.trades`. Pointing at it: "120 of 300 to level 4. You learn when people buy what you've made."
-- Once a lot's chopped, the strip says what it will be: "Good, 1 of 4". The number that flies into the fridge and floats over the table says it as well: "+5 Good". So does a lifted basket.
-- Food on a slot is named "Ripper garden salads". A stack of more than one: "3 Ripper, 2 Good."
-- A sale's tip floats on its own: "+$8", then "+$2 tip".
-- On a new level, only its Cook is told: "You're a level 4 Cook now. Your best can be Ripper." If they're away it's on the card when they join, as `missed[player].up`: `{trade: level}`.
+- Once a lot's chopped, the bar says what it will be, "Good" or "Ripper". The number that flies into the fridge and floats over the table says it as well: "+5 Good". So does a lifted basket.
+- Food on a slot is named "Ripper garden salads". A stack of more than one kind: "3 Ripper, 2 Good."
+- A sale's tip floats on its own: "+$8", then "+$2 tip" (`paid` has both).
+- On a new level, only its Cook is told: "You're a level 4 Cook now. Your best can be Ripper." If they're away it's on the card when they join, as `missed[player].up`: `{trade: level}`, which `FamiliarFaces.changed` and `drop_bad` keep.
 
 - [ ] By eye at the smallest window and the usual one.
 - [ ] Commit.
@@ -142,3 +150,29 @@ The farm stall has no staff, so it only feeds people when somebody's there to se
 - [ ] Two windows on the side monitor from a 0.17.0 save: a friend joins midway, both cook, a level comes up. Take pictures.
 - [ ] Fresh reviewers of the branch: one for code, saves and multiplayer, one for balance and feel. Check what they claim, fix, and have the fixes checked.
 - [ ] Update `docs/README.md`, the code map, Parts 2 and 3 of the game plan, and the design's status. Delete the `zz_` files, merge into local main, import there, and report.
+
+## Changed by the reviews
+
+**Of this plan,** by one fresh reviewer, all checked against the code: staff's dishes and "Plain" as above; a new level surviving a reload and
+an id change; radish and pineapple cuts, whose marks are only two of the picture's dots apart, so one dot off came out Near enough on one
+side and Bit off on the other; too many lots joining the nearest in grade first; an open strip hearing about its Cook's level.
+
+**Found while looking at it:** the level bar was only ever in copies run from the project, and with it the strip was 126 units too wide
+for the smallest window. It takes only what's spare now.
+
+## Simulated
+
+Two days each, players serving as well as staff, care 0.85 (Good) unless it says.
+
+| Stop | On | Cooks | Each learns a day | Tips a day | Takings a day |
+|---|---|---|---|---|---|
+| Diner, staff serving | 1 | 1 | 36 | $12 | $728 |
+| Diner, staff serving, care 0.5 (Plain) | 1 | 1 | 21 | $0 | $754 |
+| Diner | 4 | 1 | 61 | $45 | $1,537 |
+| Diner | 4 | 4 | 46 | $48 | $1,620 |
+| Diner | 10 | 1 | 40 | $61 | $2,163 |
+| Diner | 10 | 5 | 39 | $62 | $1,914 |
+| Truck stop, level 6, all Ripper | 4 | 2 | 48 | $89 | $1,215 |
+| Nearly a cafe, level 6, all Ripper | 10 | 4 | 48 | $137 | $1,765 |
+
+So level 2 comes in 30 to 50 minutes with someone serving, for one, four or ten, and tips are 2% to 8% of takings.

@@ -114,9 +114,6 @@ func _init(build_id: int, play := Callable()) -> void:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(gap)
 	titles.add_child(cook)
 	board.custom_minimum_size = BOARD_SIZE
 	board.happened.connect(_heard)

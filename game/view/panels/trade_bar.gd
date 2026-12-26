@@ -4,10 +4,11 @@ extends Control
 # How far I am in one of my trades (Trades), in a line: its name and my level, a bar of how far through the level I am, and what I'm
 # making will be once that's settled, if it's better than plain. Only mine: nobody's shown anyone else's.
 
-const WIDE := 270.0
+# It takes whatever's spare on its line, and no more than this has to be: a strip has to fit the smallest window (UiSize.LEAST_ROOM).
+const LEAST := 124.0
+# With less room than this for the bar itself, there's only the words.
+const LEAST_BAR := 12.0
 const SIZE := Brush.WORDS - 2
-const PAPER := Color("f7ead7")
-const PENCIL := Color("5c3524")
 const TIP := "%d of %d to level %d. You learn when people buy what you've made."
 const TOP := "As good as it gets."
 
@@ -24,7 +25,8 @@ var _learnt := -1.0
 func _init(for_trade: String) -> void:
 	trade = for_trade
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	custom_minimum_size = Vector2(WIDE, Brush.capital(SIZE) + 6.0)
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_minimum_size = Vector2(LEAST, Brush.capital(SIZE) + 6.0)
 	refresh()
 
 
@@ -58,11 +60,12 @@ func _draw() -> void:
 	var room: float = Trades.WORDS.values().reduce(func(most, words): return maxf(most, Brush.words_size(words, -1.0, SIZE).x), 0.0)
 	var from := Brush.words_size(name, -1.0, SIZE).x + 8.0
 	var to := size.x - room - 8.0
-	# A pencilled box on paper, filled as far as this level's gone.
-	var high := roundf(Brush.capital(SIZE))
-	var box := Rect2(Vector2(roundf(from), roundf(base - high)), Vector2(roundf(maxf(to - from, 10.0)), high))
-	draw_rect(box, PAPER)
-	draw_rect(Rect2(box.position, Vector2(roundf(box.size.x * share()), box.size.y)), PlainLook.HIGHLIGHT)
-	draw_rect(box, PENCIL, false, 2.0)
+	# A dark groove, filled as far as this level's gone.
+	if to - from >= LEAST_BAR:
+		var high := roundf(Brush.capital(SIZE))
+		var box := Rect2(Vector2(roundf(from), roundf(base - high)), Vector2(roundf(to - from), high))
+		draw_rect(box, Brush.DARK.darkened(0.5))
+		draw_rect(Rect2(box.position, Vector2(roundf(box.size.x * share()), box.size.y)), PlainLook.HIGHLIGHT)
+		draw_rect(box, PlainLook.FAINT.darkened(0.35), false, 2.0)
 	if lot > Trades.PLAIN:
 		Brush.write(self, Trades.WORDS[lot], Vector2(size.x - room, base), PlainLook.HIGHLIGHT, SIZE)
