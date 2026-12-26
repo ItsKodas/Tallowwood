@@ -152,7 +152,7 @@ func _update_about(state: Dictionary) -> void:
 	for crop: String in rows:
 		rows[crop].seeds = seeds.get(Things.CROPS[crop].seed, 0)
 	for crop: String in rows:
-		rows[crop].is_out = not Seasons.can_plant_now(state, crop)
+		rows[crop].waits_for = "" if Seasons.can_plant_now(state, crop) else Seasons.NAMES[Seasons.next_for([crop], state.day)]
 	var season := FieldNotes.season_words(state, field)
 	_season.visible = season != ""
 	_set_words(_season, season)
@@ -246,6 +246,7 @@ class CropRow extends ChunkyButton:
 	const SEED_WORDS := "%d seeds"
 	const ONE_SEED := "1 seed"
 	const NO_SEEDS := "no seeds"
+	const NONE := "none"
 
 	var is_in := false
 	var seeds := 0:
@@ -253,18 +254,17 @@ class CropRow extends ChunkyButton:
 			if seeds != value:
 				seeds = value
 				queue_redraw()
-	# Not its season, so it says when it is in place of its seeds.
-	var is_out := false:
+	const FROM := "from %s"
+	# When it's not its season, the next one it can go in, said in place of its seeds.
+	var waits_for := "":
 		set(value):
-			if is_out != value:
-				is_out = value
+			if waits_for != value:
+				waits_for = value
 				queue_redraw()
 	var _name := ""
-	var _in := []
 
 	func _init(crop: String, already_in: bool, on_press: Callable) -> void:
 		_name = Things.ITEMS[crop].name
-		_in = Things.CROPS[crop].in
 		is_in = already_in
 		# Only so line_size gives its height: _draw puts the rest in columns.
 		super([{"icon": crop}], on_press)
@@ -286,13 +286,12 @@ class CropRow extends ChunkyButton:
 		var sign_words := "x" if is_in else "+"
 		var right := size.x - pad.x - Brush.words_size("x", -1.0, ZonesSide.WORDS).x / 2.0
 		brush.words(sign_words, Vector2(right, middle), ZonesSide.WORDS, ink)
-		if is_out:
-			var at := right - GAP * 3.0
-			for i in range(_in.size() - 1, -1, -1):
-				var wide_icon := brush.line_size([{"icon": _in[i]}])
-				brush.line([{"icon": _in[i]}], Vector2(at - wide_icon.x, middle - wide_icon.y / 2.0).round())
-				at -= wide_icon.x + 2.0
-			return
-		var many := NO_SEEDS if seeds <= 0 else ONE_SEED if seeds == 1 else SEED_WORDS % seeds
+		var many := FROM % waits_for if waits_for != "" else NO_SEEDS if seeds <= 0 else ONE_SEED if seeds == 1 else SEED_WORDS % seeds
 		var wide := Brush.words_size(many, -1.0, ZonesSide.WORDS).x
-		brush.words(many, Vector2(right - GAP * 3.0 - wide / 2.0, middle), ZonesSide.WORDS, News.COLORS[News.WARNING] if seeds <= 0 and is_in else Chunky.FAINT)
+		# "Sweet potatoes" only leaves room for a word.
+		var end := right - GAP * 3.0
+		if end - wide < left + Brush.words_size(_name, -1.0, ZonesSide.WORDS).x + GAP:
+			many = waits_for if waits_for != "" else NONE if seeds <= 0 else str(seeds)
+			wide = Brush.words_size(many, -1.0, ZonesSide.WORDS).x
+			end = right - GAP * 2.0
+		brush.words(many, Vector2(end - wide / 2.0, middle), ZonesSide.WORDS, News.COLORS[News.WARNING] if (seeds <= 0 or waits_for != "") and is_in else Chunky.FAINT)

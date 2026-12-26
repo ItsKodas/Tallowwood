@@ -36,13 +36,12 @@ const SEASON := {
 	Seasons.SUMMER: "Summer's here. Hot and dry to start with, then in about ten days the rain breaks and it's the wet.",
 }
 const SEASONS_BEGIN := "The district has seasons now. It's %s."
-# What's new to plant this season, the fields with nothing to grow in it, and how many of those have a row.
+# What's new to plant this season, and the fields with nothing to grow in it.
 const NEW_CROPS := "You can plant %s now."
-const WAITS := "%s: %s"
+const ONE_WAITS := "%s is waiting for %s."
+const FIELDS_WAIT := "%d fields are waiting for their season."
 const FILL := "Grow %s till then"
-const FILLED := "%s it is"
-const MOST_FIELDS := 3
-const MORE_FIELDS := "%d more, in the Farming app."
+const FILLED := "They'll do"
 const DYING := "%s will die by the morning after next with no water."
 # Once some of them have only today left.
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
@@ -59,10 +58,11 @@ var _report := {}
 var _sore_until := 0.0
 var _is_named := true
 var _has_rung := false
-# {field id: true} for the ones filled from here.
-var _has_filled := {}
+var _has_filled := false
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
+# Nor anything about fields.
+var _is_shortest := false
 # Start day, or null till the place has a name.
 var go_button: ChunkyButton = null
 
@@ -110,6 +110,9 @@ func _ready() -> void:
 	# Even that can be too tall on the fullest mornings. The button to start the day has to be on the screen.
 	if get_combined_minimum_size().y > most:
 		_is_short = true
+		_show_way(drops, ways[low])
+	if get_combined_minimum_size().y > most:
+		_is_shortest = true
 		_show_way(drops, ways[low])
 
 
@@ -167,7 +170,9 @@ func _rows(gone: Array, sold: int) -> Array:
 		if not _is_short:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
-			rows.append_array(_field_rows(report.season.get("fields", [])))
+		if not _is_shortest and not report.season.fields.is_empty():
+			rows.append_array(_field_rows(report.season.fields))
+		if not _is_short:
 			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
@@ -220,26 +225,23 @@ static func _title(words: String, icon: String) -> Control:
 	return ChunkyLine.new([{"icon": icon, "size": Chunky.TITLE}, {"words": words, "size": Chunky.TITLE}])
 
 
-# A line for each field that's waiting, with a button for something to grow in it till then.
+# The fields that are waiting, on one line, with one button for something to grow in all of them till then.
 func _field_rows(fields: Array) -> Array:
-	var out := []
-	for field: Dictionary in fields.slice(0, MOST_FIELDS):
-		out.append(Chunky.paragraph(WAITS % [field.name, field.words], WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-		if field.crop == "":
-			continue
-		var done := [{"icon": field.crop}, {"words": FILLED % Things.ITEMS[field.crop].name}]
-		var button := ChunkyButton.new(done if _has_filled.has(field.id) else [{"icon": field.crop}, {"words": FILL % FieldNotes.name_of(field.crop)}])
-		button.disabled = _has_filled.has(field.id)
-		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		button.pressed.connect(func():
-			_has_filled[field.id] = true
-			button.parts = done
-			button.disabled = true
-			filled.emit(field.id, field.crop))
-		out.append(button)
-	if fields.size() > MOST_FIELDS:
-		out.append(Chunky.paragraph(MORE_FIELDS % (fields.size() - MOST_FIELDS), WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	return out
+	var words: String = ONE_WAITS % [fields[0].name, fields[0].until] if fields.size() == 1 else FIELDS_WAIT % fields.size()
+	var out := [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1)]
+	var crop: String = fields[0].crop
+	if crop == "":
+		return out
+	var button := ChunkyButton.new([{"icon": crop}, {"words": FILLED if _has_filled else FILL % FieldNotes.name_of(crop)}])
+	button.disabled = _has_filled
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(func():
+		_has_filled = true
+		button.parts = [{"icon": crop}, {"words": FILLED}]
+		button.disabled = true
+		for field: Dictionary in fields:
+			filled.emit(field.id, crop))
+	return out + [button]
 
 
 # The card stays up, so it says it's done.
@@ -281,7 +283,7 @@ static func notes(report: Dictionary) -> Array:
 
 
 # For a season's first morning, and the first there are any on an old save: {icon, title, lines, fields}, with fields the ones that are
-# waiting, as {id, name, words, crop}, crop being what could fill it or "". {} for any other.
+# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other.
 static func season_note(state: Dictionary) -> Dictionary:
 	var day := int(state.day)
 	var is_start := day == Seasons.began(state) and day > 1
@@ -301,7 +303,7 @@ static func season_note(state: Dictionary) -> Dictionary:
 			continue
 		if stand_in == "":
 			stand_in = Paddocks.stand_in_for(state)
-		fields.append({"id": id, "name": field.name, "words": FieldNotes.season_words(state, field), "crop": stand_in})
+		fields.append({"id": id, "name": field.name, "until": Seasons.NAMES[Seasons.next_for(field.crops, day)], "crop": stand_in})
 	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "fields": fields}
 
 
