@@ -170,7 +170,7 @@ func test_zones_tab_lists_zones_and_makes_one(t):
 	var side := app.zones
 	t.eq(side.zone_id, 0, "no zone picked")
 	t.ok(ZonesSide.HINT in side.words_shown(), "the hint")
-	t.eq(ZonesSide.HINT, "Pick a zone, then drag on the map to paint it. Right drag rubs out.", "")
+	t.eq(ZonesSide.HINT, "Pick a zone, then drag on the map to paint it. Right drag removes.", "")
 	t.eq(side.listed(), ids, "a button for each zone, in order")
 	for id in ids:
 		var button := side.zone_button(id)

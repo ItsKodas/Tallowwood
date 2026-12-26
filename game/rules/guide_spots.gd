@@ -21,6 +21,10 @@ static func find(state: Dictionary, what: String, was: Dictionary) -> Dictionary
 	var taken := _taken(state)
 	if was.get("what", "") == what and not was.has("ledge") and _is_good(state, was, taken):
 		return was
+	if what == BED:
+		for cell in _patch(state):
+			if _is_good(state, {"what": BED, "cell": cell, "turn": TURN}, taken):
+				return {"what": BED, "cell": cell, "turn": TURN}
 	var from := _wants(state, what)
 	var middle := Vector2i(from.floor())
 	var cells: Array[Vector2i] = []
@@ -116,8 +120,27 @@ static func _taken(state: Dictionary) -> Dictionary:
 	return out
 
 
-# Where it'd be best: the sign by the road near the way in, and everything else near what it works with.
+# Where things go round the old shack, from its top left tile: work and storage in the yard behind the tank (Shack.YARD), with
+# the garden past them (Shack.PATCH), and a seat and what sells in a row out the front, clear of the window's queue and the way to
+# the door.
+const ROUND_SHACK := {
+	"workbench": Vector2(6.5, 5.5),
+	Things.BLANK_PILE: Vector2(9.5, 5.5),
+	"stump": Vector2(6.5, -0.5),
+	Tills.BOX: Vector2(8.5, -0.5),
+	"crate": Vector2(10.5, 0.5),
+	"help_wanted": Vector2(-1.5, -0.5),
+}
+
+
+# Where it'd be best: the sign by the road near the way in, round the old shack while that stands, and everything else near what
+# it works with.
 static func _wants(state: Dictionary, what: String) -> Vector2:
+	var shack := Shack.area(state)
+	# A crate or a stockpile goes by what it's for, wherever that went.
+	var is_led: bool = what == "crate" and _strays(state, Tills.BOX, shack) or what == Things.BLANK_PILE and _strays(state, "workbench", shack)
+	if shack.has_area() and ROUND_SHACK.has(what) and not is_led:
+		return Vector2(shack.position) + ROUND_SHACK[what]
 	match what:
 		"sign":
 			return Plot.START + Vector2(2.0, -3.5)
@@ -138,15 +161,33 @@ static func _wants(state: Dictionary, what: String) -> Vector2:
 		"fridge":
 			return _by(state, ["bell", "counter"], Vector2(2.0, 2.0))
 		"stump":
-			# Out the front, by its door.
-			var shack := Shack.area(state)
-			return Vector2(shack.end.x + 1.5, shack.position.y - 0.5) if shack.has_area() else Plot.START + Vector2(-3.0, 0.0)
+			return Plot.START + Vector2(-3.0, 0.0)
 		BED:
 			# Beside the last one dug, so they make a patch.
 			if not state.soil.is_empty():
 				return Vector2(state.soil.keys()[-1]) + Vector2.ONE / 2.0
 			return Plot.START + Vector2(-2.0, 5.0)
 	return Plot.START
+
+
+# The garden's tiles, row by row, or none with no shack or once a bed's been dug somewhere else.
+static func _patch(state: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var shack := Shack.area(state)
+	var patch := Rect2i(shack.position + Shack.PATCH.position, Shack.PATCH.size)
+	if not shack.has_area() or not state.soil.is_empty() and not patch.has_point(state.soil.keys()[-1]):
+		return out
+	for y in range(patch.position.y, patch.end.y):
+		for x in range(patch.position.x, patch.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
+# Whether one of these stands somewhere other than where it's suggested by the shack.
+static func _strays(state: Dictionary, what: String, shack: Rect2i) -> bool:
+	var best: Vector2 = Vector2(shack.position) + ROUND_SHACK[what]
+	var built: Array = state.builds.values().filter(func(build): return build.what == what)
+	return not built.is_empty() and not built.any(func(build): return Plot.middle_of(build).distance_to(best) < 3.0)
 
 
 # Beside the first of these that's standing, or else a little way from the way in.

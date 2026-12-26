@@ -16,7 +16,7 @@ signal top_down_pressed
 signal clear_asked
 # Join it up, for these sprinklers and taps, or for everything there is with none.
 signal join_asked(ids: Array)
-# Draw or Rub out was picked, for Pipes.
+# Place or Remove was picked, for Pipes.
 signal pipes_do(does: String)
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)

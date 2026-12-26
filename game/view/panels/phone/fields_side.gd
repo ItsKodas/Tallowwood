@@ -6,7 +6,7 @@ extends ZonesSide
 # menu's missing.
 
 const PICK_ONE := "Pick a field, or make one and drag it out on the map."
-const PAINT_IT := "Drag on the map to paint it. Right drag rubs out."
+const PAINT_IT := "Drag on the map to paint it. Right drag removes."
 const NEW_FIELD := "New field"
 const ALL_FIELDS := "All fields"
 const DELETE_FIELD := "Delete field"

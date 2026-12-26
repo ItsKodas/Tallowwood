@@ -14,7 +14,7 @@ extends RefCounted
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
 # about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
 # whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. piles is whether step counts the
-# one about stockpiles, which older guides didn't have. from is the first id a build
+# one about stockpiles, which older guides didn't have, and early_pile whether it counts it straight after the workbench, not ninth. from is the first id a build
 # put up since this step began can have.
 
 # How often the host looks.
@@ -22,12 +22,15 @@ const CHECK_SECONDS := 1.0
 # The seeds Dot leaves the first to arrive, so the garden steps don't need a trip to town on day 1.
 const SEEDS := {"lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
 static var ALL_SEEDS: int = SEEDS.values().reduce(func(sum, many): return sum + many)
-# Enough for everything made up to the first watering, so nobody's sent back for more halfway: the workbench, mending the old
-# shack, a seat, a hoe and a watering can. There's some wood spare, as Ctrl and a click
-# asks for 11 lots of planks, and making that twice is 6 more than it all takes.
+# The first wood's for the workbench and the stockpile, with some spare to put in it. The rest, for mending the old shack, a seat,
+# a hoe and a watering can, comes once it has somewhere to go. What's spare covers Ctrl and a click too, which asks for 11 lots
+# of planks: making that twice is 6 more than it all takes. The stone's for all of it, as there's so little.
 const SPARE_WOOD := 6
-static var WOOD: int = _takes("wood") + SPARE_WOOD
-static var STONE: int = _takes("stone")
+static var FIRST_BUILDS: Array = [Things.BUILDS.workbench.cost, Things.BUILDS[Things.BLANK_PILE].cost]
+static var LATER: Array = [Things.BUILDS.stump.cost, Things.RECIPES[Things.HOE].takes, Things.RECIPES[Things.WATERING_CAN].takes]
+static var WOOD: int = _takes("wood", FIRST_BUILDS) + SPARE_WOOD
+static var STONE: int = _takes("stone", FIRST_BUILDS) + _takes("stone", LATER)
+static var SHACK_WOOD: int = _wood_for(Shack.planks())
 # Game hours a new hand has to work before "Let them work" is done, so it's seen, not skipped past the moment they're hired.
 const WORKED := 0.5
 const KITCHEN := ["bell", "prep_table", "fridge"]
@@ -59,8 +62,16 @@ static var STEPS: Array[Dictionary] = [
 			"tip": "{turn} turns what you're placing. Right click lets go of it."},
 		{"id": "bench_built", "words": "Let your character build it", "needs": ["bench_down"], "mark": {"does": "build", "what": "workbench"},
 			"tip": "Wrong spot? In build mode, click it, then drag it to move it. {delete_picked} takes it down and gives everything back."}]},
+	{"id": "stockpile", "title": "Start a stockpile", "about": "A stockpile holds heaps of one bulky thing, like wood. Building and the workbench use what's in it, so you don't have to carry it all.", "tasks": [
+		{"id": "pile", "words": "Build a stockpile by the workbench, from Storage", "mark": {"does": "build", "what": Things.BLANK_PILE}},
+		{"id": "pile_for", "words": "Choose what goes in it, when it asks or by clicking it. Wood's a good start", "needs": ["pile"], "mark": {"does": "choose_pile"},
+			"tip": "You can change what it's for whenever it's empty."},
+		{"id": "piled", "words": "With some on you, hold {use_facing} at it to put it all in", "needs": ["pile_for"], "mark": {"does": "pile_up"},
+			"tip": "Drivers can't buy from a stockpile, so what's in it stays yours."}]},
 	{"id": "fix_shack", "title": "Fix up the old shack", "about": "Someone left a shack by the water tank. Patch it up and it's yours.", "tasks": [
-		{"id": "shack_planks", "words": "Press {craft} at the workbench and make planks", "of": Shack.planks(), "item": "planks", "mark": {"does": "make", "item": "planks"},
+		{"id": "shack_wood", "words": "Axe more trees, for planks and a few tools", "of": SHACK_WOOD, "mark": {"does": "hit", "wild": ["gum", "wattle", "log"], "with": Things.AXE},
+			"tip": "Hold {use_facing} at the stockpile to drop off what you've got. It all counts."},
+		{"id": "shack_planks", "words": "Press {craft} at the workbench and make planks", "of": Shack.planks(), "item": "planks", "needs": ["shack_wood"], "mark": {"does": "make", "item": "planks"},
 			"tip": "{Ctrl} + click on + adds 10. A wood makes %d planks." % Things.RECIPES.planks.gives},
 		{"id": "shack_floor", "words": "Press {build_mode}, pick Floor, then hold {Shift} and drag over the hole to fill it all at once", "mark": {"does": "mend", "what": "timber_floor"},
 			"tip": "Without {Shift}, it goes down a tile at a time, wherever you drag."},
@@ -95,12 +106,6 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "stocked", "words": "With wood or stone in hand, right click the crate", "needs": ["box_sells", "crate"], "mark": {"does": "stock"}},
 		{"id": "sold", "words": "Wait for a driver to buy something", "needs": ["sign", "stocked"],
 			"tip": "Hold {use_facing} at the crate to put in more of what's there. Keep holding and it does storage nearby too."}]},
-	{"id": "stockpile", "title": "Start a stockpile", "about": "A stockpile holds heaps of one bulky thing, like wood or stone. Building and benches nearby use what's in it, and drivers can't buy from it.", "tasks": [
-		{"id": "pile", "words": "Build a stockpile near the workbench, from Storage", "mark": {"does": "build", "what": Things.BLANK_PILE}},
-		{"id": "pile_for", "words": "Choose what goes in it, when it asks or by clicking it. Wood's a good start", "needs": ["pile"], "mark": {"does": "choose_pile"},
-			"tip": "You can change what it's for whenever it's empty."},
-		{"id": "piled", "words": "With some on you, hold {use_facing} at it to put it all in", "needs": ["pile_for"], "mark": {"does": "pile_up"},
-			"tip": "Staff tidy loose wood, stone and the like into a stockpile first, if there's one for it."}]},
 	{"id": "hire", "title": "Hire a hand", "about": "Staff work while you do something else. They cost $%d an hour, paid each night. There's room for one to start with, and one more each chapter." % Staff.WAGE, "tasks": [
 		{"id": "help_wanted", "words": "Build a Help Wanted sign, from Shopfront", "mark": {"does": "build", "what": "help_wanted"}},
 		{"id": "came", "words": "Wait for someone to come by, 7 am to 6 pm", "needs": ["help_wanted"],
@@ -174,12 +179,16 @@ static func step_of(state: Dictionary) -> int:
 # A save that's been tampered with, or broken, loses its guide rather than showing nonsense. Nothing is added.
 static func drop_bad(state: Dictionary) -> void:
 	var guide: Variant = state.get("tutorial")
-	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool and guide.get("piles", false) is bool and guide.get("picked", false) is bool):
+	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool and guide.get("piles", false) is bool and guide.get("early_pile", false) is bool and guide.get("picked", false) is bool):
 		state.erase("tutorial")
 	elif guide is Dictionary and not (guide.get("ticks", []) is Array and guide.get("ticks", []).all(func(id): return id is String)):
 		guide.erase("ticks")
 	elif guide is Dictionary and not guide.get("from", 0) is int:
 		guide.erase("from")
+
+
+# Which step the stockpile was, before it came straight after the workbench.
+const PILE_WAS_AT := 9
 
 
 # A guide from before there were lists to tick (0.9.0 and 0.10.0) carries on from its step, with what's been done already
@@ -197,8 +206,14 @@ static func fill_in(state: Dictionary) -> void:
 	# From before the step about stockpiles: past the first sale, the same step's one further on.
 	if not guide.has("piles"):
 		guide.piles = true
-		if step_of(state) >= step_at("stockpile"):
+		if step_of(state) >= PILE_WAS_AT:
 			guide.step = mini(guide.step + 1, STEPS.size())
+	# From when that came after the first sale: the steps before it are one further on. Whoever's still on the shack starts a
+	# stockpile first, and whoever was on the stockpile goes on to what came after it.
+	if not guide.has("early_pile"):
+		guide.early_pile = true
+		if step_of(state) > step_at("stockpile") and step_of(state) <= PILE_WAS_AT:
+			guide.step = step_of(state) + 1
 	# From before the farmer came by, when picking came before the first salad.
 	if not guide.has("picked"):
 		guide.picked = step_of(state) > step_at("farmer") or CROPS.any(func(item): return have(state, item) > 0)
@@ -341,6 +356,9 @@ static func wants_kept(state: Dictionary) -> bool:
 static func count_of(state: Dictionary, task: Dictionary) -> int:
 	if task.id == "planted":
 		return clampi(maxi(_planted(state), ALL_SEEDS - _seeds_left(state)), 0, ALL_SEEDS) if _planted(state) > 0 else 0
+	# So does wood that's been made into planks for it.
+	if task.id == "shack_wood":
+		return clampi(task.of - maxi(0, _wood_for(Shack.still_takes(state) - have(state, "planks")) - have(state, "wood")), 0, task.of)
 	# Planks that have gone into the shack still count.
 	var used: int = task.of - Shack.still_takes(state) if task.id == "shack_planks" else 0
 	return clampi(have(state, task.get("item", task.id)) + used, 0, task.of)
@@ -384,6 +402,8 @@ static func is_done(state: Dictionary, id: String) -> bool:
 		"bench_down":
 			return stands(state, "workbench")
 		# Or one of their own, closed in with a roof on, and the shack can wait.
+		"shack_wood":
+			return have(state, "wood") >= _wood_for(Shack.still_takes(state) - have(state, "planks")) or Shack.is_any_roofed(state)
 		"shack_planks":
 			return have(state, "planks") >= Shack.still_takes(state) or Shack.is_any_roofed(state)
 		"shack_floor":
@@ -896,7 +916,7 @@ static func glass_cost() -> int:
 
 # What's wrong in the garden, from when there's something planted until the crops are picked, or "".
 static func _garden_line(state: Dictionary, at: String) -> String:
-	if not at in ["water", "sell", "stockpile", "hire", "work", "kitchen", "farmer", "salad", "serve", "pick"]:
+	if not at in ["water", "sell", "hire", "work", "kitchen", "farmer", "salad", "serve", "pick"]:
 		return ""
 	var dead := false
 	for cell: Vector2i in state.soil:
@@ -907,13 +927,21 @@ static func _garden_line(state: Dictionary, at: String) -> String:
 	return "Some crops died. Dig them up and plant again." if dead else ""
 
 
-# How much of this everything up to the first watering takes, with planks made from wood.
-static func _takes(item: String) -> int:
-	var planks: Dictionary = Things.RECIPES.planks
+# How much of this all of these take, with planks made from wood.
+static func _takes(item: String, costs: Array) -> int:
 	var out := 0
-	for cost: Dictionary in [Things.BUILDS.workbench.cost, Things.BUILDS.stump.cost, Things.RECIPES[Things.HOE].takes, Things.RECIPES[Things.WATERING_CAN].takes]:
-		out += cost.get(item, 0) + ceili(float(cost.get("planks", 0)) / planks.gives) * planks.takes.get(item, 0)
-	return out + ceili(float(Shack.planks()) / planks.gives) * planks.takes.get(item, 0)
+	for cost: Dictionary in costs:
+		out += cost.get(item, 0) + _for_planks(cost.get("planks", 0), item)
+	return out
+
+
+static func _for_planks(many: int, item: String) -> int:
+	return ceili(maxf(many, 0.0) / Things.RECIPES.planks.gives) * Things.RECIPES.planks.takes.get(item, 0)
+
+
+# The wood for this many planks to mend the shack, and for what's made after it.
+static func _wood_for(planks: int) -> int:
+	return _for_planks(planks, "wood") + _takes("wood", LATER)
 
 
 # How many of something there are: carried by anyone, here or not, in any storage, on the ground, or made and waiting at a
