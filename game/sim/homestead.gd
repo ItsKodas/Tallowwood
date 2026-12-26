@@ -760,6 +760,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("energy", {})[change.name] = change.energy
 		"tiring_on":
 			to.tiring = change.on
+		# Whether the land has a fire danger sign: see FireDanger.
+		"fire_on":
+			to.fire = change.on
 		"eaten":
 			Books.eaten(to, change.get("cents", 0))
 		# The town's lasting facts, such as who's been there today.

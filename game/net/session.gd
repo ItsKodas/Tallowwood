@@ -252,6 +252,12 @@ func set_tiring(on: bool) -> void:
 		world.resting.set_on(on)
 
 
+# For the host: whether there's a fire danger sign, and the haze that goes with it. Kept with the land.
+func set_fire(on: bool) -> void:
+	if is_host() and on != FireDanger.is_on(state):
+		world.change({"do": "fire_on", "on": on})
+
+
 # For the host: who's been kicked and can't come back yet.
 func kicked() -> Array:
 	return _kicked.keys()

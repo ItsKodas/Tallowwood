@@ -209,7 +209,7 @@ static func does_rounds(state: Dictionary, me: String) -> bool:
 static func happening(state: Dictionary, me: String, from: int) -> Dictionary:
 	var out := {}
 	for day in range(from, from + Seasons.LONG):
-		for one: Dictionary in Happenings.on(day):
+		for one: Dictionary in Happenings.on(state, day):
 			out.get_or_add(day, []).append({"icon": one.icon, "words": one.words})
 	var late: int = Christmas.of(state).get("late", 0)
 	if late >= from and late < from + Seasons.LONG:

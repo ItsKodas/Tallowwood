@@ -399,6 +399,8 @@ static func season_note(state: Dictionary) -> Dictionary:
 	var fresh := FieldNotes.open_crops(state).filter(func(crop: String) -> bool: return Seasons.can_plant(crop, day) and not Seasons.can_plant(crop, day - 1))
 	if not is_start and not fresh.is_empty():
 		lines.append(NEW_CROPS % FieldNotes.listed(fresh.map(FieldNotes.name_of)))
+	if Seasons.is_first(day) and season == Seasons.SPRING and FireDanger.is_on(state):
+		lines.append(FireDanger.SPRING_LINE)
 	lines.append_array(Christmas.year_lines(state))
 	var fields := []
 	var stand_ins := Paddocks.stand_ins_for(state)

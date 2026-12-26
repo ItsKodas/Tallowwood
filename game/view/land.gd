@@ -21,6 +21,7 @@ var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RGB
 var dug_picture := ImageTexture.create_from_image(_dug)
 # Roads and car spaces.
 var roads := CarParkLook.new(_material)
+var fire_sign := FireSign.new()
 
 
 func _init() -> void:
@@ -51,6 +52,7 @@ func _init() -> void:
 	_pegs(posts)
 	add_child(posts.node())
 	add_child(roads.signs)
+	add_child(fire_sign)
 
 
 # How soaked the ground is after rain, from 0 to 1.

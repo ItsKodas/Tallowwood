@@ -204,7 +204,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 
 ### Later, and not promised
 
-- **Fire season,** the last piece of the year. It starts with a warning sign and haze, then a rough try with an off switch. It's in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
+- **A grass fire,** the last piece of the year, as a rough try to see whether it's good company. The fire danger sign across the highway and the haze on bad days are in already, and the host can switch all of it off. It's in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
 - Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.

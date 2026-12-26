@@ -60,7 +60,7 @@ var wet := 0.0
 var storm := 0.0
 # The Night brightness setting, 0 to 1.
 var night_brightness := 0.5
-# From SeasonLook: how hazy the days are, in the dry end of summer, and how crisp, in winter.
+# How hazy the day is, from FireDanger, and how crisp, in winter, from SeasonLook.
 var haze := 0.0
 var crisp := 0.0
 # From there too: how far rain's kept from turning the day dark, in the wet.

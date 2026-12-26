@@ -209,7 +209,7 @@ var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
 # The day the land was last coloured for and the first day it has seasons, how it looks then (see SeasonLook), and its morning mist.
-var _season_of := Vector2i.ZERO
+var _season_of := Vector3i.ZERO
 var _season := SeasonLook.TODAY
 var _mist := Mist.new()
 # Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
@@ -1119,8 +1119,9 @@ func empty() -> void:
 	_weather.clear()
 	_darkness = 0.0
 	_out = 0.0
-	_season_of = Vector2i.ZERO
+	_season_of = Vector3i.ZERO
 	_put_season(SeasonLook.TODAY)
+	_sky.haze = 0.0
 	_mist.visible = false
 	# No lamps, night or season are left behind for the title or the character's screen, which share the shaders.
 	LampList.show([])
@@ -5071,18 +5072,20 @@ func _bitumen() -> Vector2:
 	return Vector2(Plot.ROAD_FROM, Plot.ROAD_TO) if is_at_stop() else Vector2(Town.BITUMEN.position.y, Town.BITUMEN.end.y)
 
 
-# The land's colours for the time of year. They only change with the day, which turns while everyone's asleep.
+# The land's colours for the time of year, and the fire danger. They only change with the day, which turns while everyone's asleep, or with
+# the host's switch for the fire danger.
 func _show_season() -> void:
-	var now := Vector2i(Session.state.day, mini(Seasons.began(Session.state), int(Session.state.day) + 1))
+	var now := Vector3i(Session.state.day, mini(Seasons.began(Session.state), int(Session.state.day) + 1), int(FireDanger.is_on(Session.state)))
 	if now != _season_of:
 		_season_of = now
 		_put_season(SeasonLook.of(now.x, now.y))
+		_sky.haze = FireDanger.haze(Session.state, now.x)
+		_land.fire_sign.show_day(Session.state, now.x)
 
 
 func _put_season(look: Dictionary) -> void:
 	_season = look
 	SeasonLook.show(look)
-	_sky.haze = look.haze
 	_sky.crisp = look.crisp
 	_sky.rain_lifts = look.rain_lifts
 	_land_sounds.cicadas = look.cicadas
