@@ -1,7 +1,7 @@
 class_name ParkingMap
 extends MapView
 
-# The road and the front of the land from above, drawn the way the M map draws it, small enough for the phone. Clicking a
+# The road and the front of the land from above, as the M map shows it, small enough for the phone. Clicking a
 # bay picks it. Dragging along the road marks it No parking, or, starting on a mark, clears it. Nothing is sent until the
 # drag ends, and the app sends it.
 
@@ -55,7 +55,7 @@ func _fit_phone() -> void:
 	window = Vector2i((size * _scale).floor())
 	if window.x <= 0 or window.y <= 0:
 		return
-	tile = maxi(floori(minf(window.x / WIDE, window.y / TALL)), 2)
+	tile = maxi(floori(minf(window.x / WIDE, window.y / TALL) / PixelScreen.SHRINK), 1) * PixelScreen.SHRINK
 	var middle := view.get_center().x
 	# Never wider than the road. Up the map, past the back of the land is only dark, keeping the road along the bottom.
 	view.size = Vector2(minf(window.x / float(tile), Plot.SIZE.x), window.y / float(tile))
@@ -165,16 +165,25 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / _scale)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(window)), BACK)
 	var shown := Rect2i(view.position.floor(), view.size.ceil()).grow(1)
-	_draw_ground(state, shown)
-	_draw_wild(state.wild, shown)
-	_draw_road()
-	_draw_strip_driveway(state)
+	var is_real := _draw_picture()
+	if is_real:
+		_draw_road_lines()
+		_draw_grid()
+	else:
+		_draw_ground(state, shown)
+		_draw_wild(state.wild, shown)
+		_draw_road()
+		_draw_strip_driveway(state)
 	for x: int in path_ends.merged(driveway_ends):
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
 	_draw_no_parking(marks_now())
 	for id in state.builds:
-		_draw_build(state.builds[id])
-	_draw_pieces(state.walls, state.floors)
+		if not is_real:
+			_draw_build(state.builds[id])
+		elif Parking.is_bay(state.builds[id].what):
+			_draw_bay(state.builds[id], false)
+	if not is_real:
+		_draw_pieces(state.walls, state.floors)
 	_draw_edge()
 	_draw_pointing(state)
 	draw_set_transform(Vector2.ZERO)
