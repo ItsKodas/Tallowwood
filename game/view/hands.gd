@@ -1770,7 +1770,11 @@ func _step_working(seconds: float) -> void:
 		_folks.land_mine()
 		if target.has("soil"):
 			_just_hit[target.soil] = LEAVE_BE_SECONDS
-			Session.ask("tend", {"cell": target.soil, "slot": slot, "does": Farming.job(Session.state, target.soil, _folks.held)})
+			var does := Farming.job(Session.state, target.soil, _folks.held)
+			if does == "pick" and _has_grown(Perks.ARMFUL):
+				Session.ask("armful", {"cell": target.soil})
+			else:
+				Session.ask("tend", {"cell": target.soil, "slot": slot, "does": does})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
@@ -1782,9 +1786,13 @@ func _step_working(seconds: float) -> void:
 		is_at_it = false
 
 
-# A row to water: Shift as the button goes down, with the can in my hand.
+# A row to water, or with the perk to hoe or plant: Shift as the button goes down, with the can, the hoe or seeds in my hand.
 func _starts_row() -> bool:
-	return _folks.held in Things.CANS and Input.is_key_pressed(KEY_SHIFT)
+	return Input.is_key_pressed(KEY_SHIFT) and (_folks.held in Things.CANS or (_folks.held == Things.HOE or Garden.crop_of(_folks.held) != "") and _has_grown(Perks.LONG_ROWS))
+
+
+func _has_grown(perk: String) -> bool:
+	return Perks.has(Session.state, Whose.id_of(Session.state, Session.me), Trades.GROWER, perk)
 
 
 # Marks the row from where the button went down to the pointer, and sends it once the button's let go.
@@ -1793,23 +1801,27 @@ func _step_row() -> void:
 	if _row_from == null:
 		_stop_working()
 		_row_from = cell
-	var most := Water.can_holds(Session.state.people[Session.me])
+	var is_can := _folks.held in Things.CANS
+	var most := Water.can_holds(Session.state.people[Session.me]) if is_can else Farming.ROW
 	var row := row_of(_row_from, cell, most)
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
-	var dry := near.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one))
+	var job := "till" if _folks.held == Things.HOE else "plant"
+	var wants := near.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one) if is_can else Farming.job(Session.state, one, _folks.held) == job)
 	if near.size() < row.size():
 		_far_mark.visible = true
 		_far_mark.transform = _mark_over(row)
 	if not near.is_empty():
-		_put_mark(_rect_of(near), MARK if not dry.is_empty() else MARK_OFF)
+		_put_mark(_rect_of(near), MARK if not wants.is_empty() else MARK_OFF)
 	var water: int = Session.state.people[Session.me].get("water", 0)
-	note = CLOSER if near.is_empty() else Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, most]
+	var tiles := "%d %s" % [wants.size(), "tile" if wants.size() == 1 else "tiles"]
+	note = CLOSER if near.is_empty() else (Watering.NOTHING_TO_WATER if is_can else Farming.NOTHING_TO_DO) if wants.is_empty() \
+		else "Water %s\nCan: %d of %d" % [tiles, water, most] if is_can else ("Hoe %s" if job == "till" else "Plant %s") % tiles
 	cursor = "hand"
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	if not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		if not near.is_empty():
-			Session.ask("water_row", {"slot": slot, "cells": near})
+			Session.ask("water_row" if is_can else "tend_row", {"slot": slot, "cells": near})
 		_row_from = null
 		_is_pressed = false
 
@@ -2313,6 +2325,10 @@ func _tell_of_crop() -> String:
 	if Garden.is_growing(soil, state.day):
 		when += "\n" + ("Watered today" if Water.looks_watered(state, cell) else "Wilting. Needs water" if Garden.is_wilted(soil) else "Needs water")
 	var by: String = soil.get("by", "")
+	if days == 0 and state.day - soil.ready > 1:
+		when = "Ready for %d days" % (state.day - soil.ready)
+	if by != "" and soil.get("parched", 0) > 0:
+		when += "\nWent dry %s" % ("one night" if soil.parched == 1 else "%d nights" % soil.parched)
 	return "%s\n%s%s" % [crop, when, "" if by in ["", Session.me] else "\nPlanted by %s" % by]
 
 

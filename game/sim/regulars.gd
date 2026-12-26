@@ -114,7 +114,10 @@ static func _best_of(shopper: Dictionary) -> int:
 			if grade == 0:
 				grade = Trades.PLAIN if Whose.is_staff(one.by) and Trades.of_item(one.item) != "" else Trades.GOOD
 			best = maxi(best, grade)
-	return best if best > 0 else Trades.GOOD
+	if best > 0:
+		return best
+	# What staff grow has nobody's name on it.
+	return Trades.PLAIN if shopper.get("got", []).any(func(item): return Trades.of_item(item) == Trades.GROWER) else Trades.GOOD
 
 
 # What says whether they keep on: how good what they had was. But for whoever's only served them or built where they sit, plain food

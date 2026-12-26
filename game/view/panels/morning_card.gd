@@ -17,11 +17,12 @@ const TIGHT_GAP := 4
 # Notes that always stay, however full the card is: what gets no water, who's left, what wages came to, and the town's news.
 const KEEPS := ["not_joined", "staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
-const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
+const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "rounds", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
 	"closed", "passed_out", "news", "stored_for", "ran_dry"]
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
 const RAN_DRY := "The tank ran dry, so the sprinklers missed %d %s. Join more roof to it, or ring for water."
+const TOMORROW := {"clear": "Tomorrow looks clear.", "showers": "Showers tomorrow.", "wet": "A wet day tomorrow.", "storm": "A storm tomorrow afternoon."}
 const MORE_SOLD := "%d more things"
 const ALL_SOLD := "%d things sold"
 const SIGN_BROUGHT := "The sign brought in %d %s."
@@ -188,12 +189,28 @@ static func notes(report: Dictionary) -> Array:
 	return noted(report).map(func(note): return note[1])
 
 
+# What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.
+static func rounds(state: Dictionary) -> Array:
+	var day := int(state.day)
+	var dry := Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.get("watered", 0) < day - 1)
+	var ripe := Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.ready == day + 1)
+	var out := []
+	if not dry.is_empty():
+		out.append("No water yesterday: %s." % Garden.on_tiles(dry))
+	if not ripe.is_empty():
+		out.append("Ripe tomorrow if they're watered: %s." % Garden.on_tiles(ripe))
+	out.append(TOMORROW[Weather.day_of(state.number, day + 1).kind])
+	return out
+
+
 # The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
 static func noted(report: Dictionary) -> Array:
 	var out: Array = report.get("news", []).map(func(line): return ["news", line])
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
-		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
+		out.append(["ripe", "Ready to pick: %s." % Garden.on_tiles(ripe)])
+	for line: String in report.get("rounds", []):
+		out.append(["rounds", line])
 	var not_joined: Array = report.get("not_joined", [])
 	if not not_joined.is_empty():
 		out.append(["not_joined", not_joined_words(not_joined)])

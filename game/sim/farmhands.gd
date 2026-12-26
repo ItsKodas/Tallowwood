@@ -301,7 +301,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			var gives := {what: Things.CROPS[what].gives}
 			home.today.gathered[what] = home.today.gathered.get(what, 0) + gives[what]
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
-			_take(walker, what, gives[what], cell, Whose.mark(state, soil.get("by", "")))
+			_take(walker, what, gives[what], cell, Garden.mark(state, soil, true))
 			home.staff.worth.picked(walker.name, what, gives[what])
 			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
@@ -317,7 +317,7 @@ func _reaches(walker: Dictionary, cell: Vector2i) -> bool:
 	return Plot.far_from(walker.at, rect) <= Homestead.REACH + Homestead.REACH_SLACK and Homestead.is_clear_to(walker.at, rect, _home().in_the_way())
 
 
-# Into their arms, with what they've picked already. whose is the mark of whoever planted it (Whose.mark), so one load can be lots.
+# Into their arms, with what they've picked already. whose is the mark of whoever planted it (Garden.mark), so one load can be lots.
 static func _take(walker: Dictionary, item: String, many: int, cell: Vector2i, whose := {}) -> void:
 	for load: Dictionary in walker.loads:
 		if load.item == item and load.from == 0 and load.get("picked", false):
@@ -333,7 +333,7 @@ static func _add_lot(load: Dictionary, many: int, whose: Dictionary) -> void:
 	var lots: Array = Bag.first_lots(load.get("like", {}), load.many) if load.many > 0 else []
 	load.many += many
 	for i in lots.size():
-		if not lots[i].has("day") and lots[i].get("by", "") == whose.get("by", ""):
+		if not lots[i].has("day") and lots[i].get("by", "") == whose.get("by", "") and Trades.grade_of(lots[i]) == Trades.grade_of(whose):
 			lots[i] = lots[i].merged({"count": lots[i].count + many}, true)
 			many = 0
 			break

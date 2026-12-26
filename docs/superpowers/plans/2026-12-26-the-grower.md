@@ -16,7 +16,7 @@
 - 0.2 off for a night it stood dry if the planter was playing that day. 0.05 off for each day it stood ripe, up to 0.2. Never over 0.8 if staff picked it and no player ever watered it.
 - A crop that comes back starts again with full marks after each picking.
 - What staff plant is nobody's, and Plain. A friend can water or pick yours and it's still yours.
-- Tips are the same share as for meals, up to $10 a customer.
+- Tips are the same share as for meals, and at most $3 a customer for crops, inside the $10 (see As built).
 - No perk earns money or makes anything better.
 - Old saves open. What's planted keeps its planter's name and loses no marks for nights before the update. Somebody joining midway needs nothing extra.
 - Host only changes state through `Homestead.change`. Plain Australian English, no em dashes.
@@ -37,31 +37,31 @@
 
 **Produces:** `Garden.care(soil: Dictionary, day: int, is_by_staff := false) -> float`; soil fields `parched: int` (dry nights that count) and `tended: bool`; `Trades.GROWER := "grower"`; `Trades.grade(at_level: int, care: float, trade := COOK) -> int`; `Trades.mark` passes its trade on.
 
-- [ ] `Garden.overnight` adds one to `parched` where it adds one to `dry`. `picked` clears `parched` and `tended`. Neither is there until it's needed, so old soil reads as none.
-- [ ] `Farming.tend` and `Watering.water_row` set `tended` when a player waters. Sprinklers, rain and staff don't.
-- [ ] `Garden.care`: `1.0 - 0.2 * parched - minf(0.05 * (day - ready), 0.2)`, not under 0, and at most 0.8 when staff pick one that isn't `tended`.
-- [ ] `Trades`: `GOOD_NEEDS` and `RIPPER_NEEDS` go by trade. The Baker keeps the Cook's. `of_item` gives `GROWER` for a crop that's food, so not wheat. `NAMES` and `EACH` get it (200 for now: Task 5).
-- [ ] Picking, by a player or staff, marks the crop with `Trades.mark(state, soil.by, GROWER, Garden.care(...))`. `Farmhands._add_lot` only joins lots of one maker *and* grade.
-- [ ] `Garden.fill_in` puts junk right: `parched` a whole number from 0, `tended` a bool.
-- [ ] Check in `zz_grower.gd`: every row of the design's table at levels 1, 4, 6 and 10; strawberries picked twice; a planter who was away; soil with no new fields; six growers' crops in one crate.
+- [x] `Garden.overnight` adds one to `parched` where it adds one to `dry`. `picked` clears `parched` and `tended`. Neither is there until it's needed, so old soil reads as none.
+- [x] `Farming.tend` and `Watering.water_row` set `tended` when a player waters. Sprinklers, rain and staff don't.
+- [x] `Garden.care`: `1.0 - 0.2 * parched - minf(0.05 * (day - ready), 0.2)`, not under 0, and at most 0.8 when staff pick one that isn't `tended`.
+- [x] `Trades`: `GOOD_NEEDS` and `RIPPER_NEEDS` go by trade. The Baker keeps the Cook's. `of_item` gives `GROWER` for a crop that's food, so not wheat. `NAMES` and `EACH` get it (200 for now: Task 5).
+- [x] Picking, by a player or staff, marks the crop with `Trades.mark(state, soil.by, GROWER, Garden.care(...))`. `Farmhands._add_lot` only joins lots of one maker *and* grade.
+- [x] `Garden.fill_in` puts junk right: `parched` a whole number from 0, `tended` a bool.
+- [x] Check in `zz_grower.gd`: every row of the design's table at levels 1, 4, 6 and 10; strawberries picked twice; a planter who was away; soil with no new fields; six growers' crops in one crate.
 
 ### Task 2: Learning, tips, thanks and who remembers you
 
 **Files:** `game/sim/learning.gd`, `game/rules/whose.gd`, `game/rules/familiar_faces.gd`, `game/sim/thanks.gd`
 
-- [ ] A shopper who buys a crop somebody planted teaches the Grower, as `Learning.sold` does for the rest. It isn't shared out by `more_hands`, as just as many shoppers come however many of us are on.
-- [ ] `FamiliarFaces._goes_with`: crops go with the Grower, not the Cook. Faces from before `ate` was kept still show in every trade.
-- [ ] `Whose.LINES` gets `ripper_grew`, `ripper_grew_self`, and `signature` works for crops too. "Ripper feed" is never said about a lettuce.
-- [ ] Check: each line reads right for "lettuces", "a pumpkin" and "potatoes".
+- [x] A shopper who buys a crop somebody planted teaches the Grower, as `Learning.sold` does for the rest. It isn't shared out by `more_hands`, as just as many shoppers come however many of us are on.
+- [x] `FamiliarFaces._goes_with`: crops go with the Grower, not the Cook. Faces from before `ate` was kept still show in every trade.
+- [x] `Whose.LINES` gets `ripper_grew`, `ripper_grew_self`, and `signature` works for crops too. "Ripper feed" is never said about a lettuce.
+- [x] Check: each line reads right for "lettuces", "a pumpkin" and "potatoes".
 
 ### Task 3: Seeing it
 
 **Files:** `game/view/main.gd`, `game/view/hands.gd`, `game/view/panels/phone/trades_app.gd`, `game/view/panels/trade_bar.gd`
 
-- [ ] Picking floats "+3 Good" or "+3 Ripper". `tended` carries `grade`.
-- [ ] Pointing at a crop says "Went dry one night" or "Went dry 2 nights", and "Ready for 3 days" once it's been waiting more than one.
-- [ ] The Trades app has the Grower's words. It's open from the first day, as anybody can hoe, so the app is never empty.
-- [ ] Look at it at 1,090 by 617 with three trades open.
+- [x] Picking floats "+3 Good" or "+3 Ripper". `tended` carries `grade`.
+- [x] Pointing at a crop says "Went dry one night" or "Went dry 2 nights", and "Ready for 3 days" once it's been waiting more than one.
+- [x] The Trades app has the Grower's words. It's open from the first day, as anybody can hoe, so the app is never empty.
+- [x] Look at it at 1,090 by 617 with three trades open.
 
 ### Task 4: The six perks
 
@@ -69,25 +69,49 @@
 
 | Perk | What it does here |
 |---|---|
-| **Round the paddocks** | My morning card also says what'll be ripe tomorrow if it's watered, what went dry last night, and tomorrow's weather (`Weather.day_of`) |
+| **Paddock rounds** | My morning card also says what'll be ripe tomorrow if it's watered, what went dry last night, and tomorrow's weather (`Weather.day_of`) |
 | **Hands off** | At 5 pm, one line naming what I planted that hasn't had water today |
 | **Armful** | One click picks every ripe tile of that crop joined to the one I clicked, that I can reach (`Water.ROW_REACH`) and carry, 25 at most |
 | **Long rows** | Shift and drag with the hoe or seeds, up to 10 tiles, as the can does |
 | **Remembered** | As the others have |
-| **Your signature** | A crop. A menu board showing it says "Jo's tomatoes" |
+| **Your signature** | A crop. The road sign says "Jo's tomatoes" while they're up there. No menu board shows a crop |
 
-- [ ] `Farming.armful(name, cell)` and `Farming.row(name, slot, cells, does)` on the host, each checking the perk, the reach of every tile and what's being carried. Each sends one `garden` change, one for what they carry, and one `tended` with `cells`.
-- [ ] Everything that listens for `tended` (`Homestead`, `Moments`, sounds, pictures) copes with `cells`.
-- [ ] The host's answer to a tile somebody else got to first: skip it and do the rest.
-- [ ] `Perks.can_sign` for a crop goes by `Discovered.knows`.
-- [ ] Check each in `zz_grower.gd`, with a client that lies.
+- [x] `Farming.armful(name, cell)` and `Farming.row(name, slot, cells, does)` on the host, each checking the perk, the reach of every tile and what's being carried. Each sends one `garden` change, one for what they carry, and one `tended` with `cells`.
+- [x] Everything that listens for `tended` (`Homestead`, `Moments`, sounds, pictures) copes with `cells`.
+- [x] The host's answer to a tile somebody else got to first: skip it and do the rest.
+- [x] `Perks.can_sign` for a crop goes by `Discovered.knows`.
+- [x] Check each in `zz_grower.gd`, with a client that lies.
 
 ### Task 5: Measure, then set the number
 
-- [ ] Crop buyers a day, three days each: only a stall, solo and with four; a kitchen as well, solo and with four.
-- [ ] Set `EACH[GROWER]` so that with a kitchen as well, the Grower keeps up with the Cook. Write the numbers here.
+- [x] Crop buyers a day, three days each: only a stall, solo and with four; a kitchen as well, solo and with four.
+- [x] Set `EACH[GROWER]` so that with a kitchen as well, the Grower keeps up with the Cook. Write the numbers here.
 
 ### Task 6: See it, review it, merge it
 
-- [ ] Two windows, host and a friend who joins midway. An old save opened.
+- [x] Two windows, host and a friend who joins midway. An old save opened.
 - [ ] Fresh reviewers, then a checker for the fixes. Update `docs/README.md`, `docs/code-map.md`, Parts 2 and 3 of the game plan, `docs/trades.md` and this file. Merge into local main.
+
+## As built
+
+What differs from the design, and why:
+
+- **Tips on crops stop at $3 a customer**, as on bakes, not $10 or the $5 it had to fall back on. They go off the shelf a few at a time, and with Armful and sprinklers a Ripper costs little work.
+- **The signature is on the road sign**, not a menu board, as no board shows crops.
+- **"Round the paddocks" is called "Paddock rounds"**, so it fits in the smallest window.
+- **Long rows leave alone what a friend dug today.** One tile at a time still can be planted.
+- What staff grow counts as Plain for who comes back.
+
+Measured, three days each, with everything Ripper. Crops a day is what's picked: 28 is about 40 tiles and 63 about 100.
+
+| Stop | Players | Crops a day | Crop buyers | Meals | Grower learns, each | Cook learns, each (all Good) | Tips at $3, $5 and $10 |
+|---|---|---|---|---|---|---|---|
+| Diner, stall only | 1 | 28 | 15 | | 60 | | $43, $58, $65 |
+| Diner, stall only | 1 | 63 | 31 | | 124 | | $87, $122, $132 |
+| Diner, stall only | 4 | 63 | 21 | | 66 | | $62, $93, $132 |
+| Diner with a kitchen | 1 | 28 | 14 | 9 | 55 | 26 | |
+| Diner with a kitchen | 1 | 63 | 32 | 8 | 128 | 23 | |
+| Diner with a kitchen | 4 | 63 | 20 | 14 | 58 | 16 | |
+| Truck stop with a kitchen | 4 | 140 | 32 | 23 | 94 | 24 | $108, $132, $190 |
+
+All Good teaches three quarters of that. So `EACH[GROWER]` is 250 against the Cook's 100: alone with 40 tiles a Grower takes a bit longer than a Cook for each level, and with 100 tiles a bit less.

@@ -103,15 +103,14 @@ static func theirs(state: Dictionary, player: String, trade: String) -> Array:
 	return ids
 
 
-# Whether they've had something of a player's that goes with this trade. Crops go with the Cook's till there's a Grower. A save from before what they had
-# was kept only knows how many times, so it goes with any.
+# Whether they've had something of a player's that goes with this trade. A save from before what they had was kept only knows how many times, so it goes with any.
 static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
 	var known := knows(face, player)
 	return known.made > 0 and (known.get("ate", {}).is_empty() or known.ate.keys().any(_goes_with.bind(trade)))
 
 
 static func _goes_with(item: String, trade: String) -> bool:
-	return Trades.of_item(item) == trade or trade == Trades.COOK and Trades.of_item(item) == ""
+	return Trades.of_item(item) == trade
 
 
 # What they've had of a player's in a trade, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go

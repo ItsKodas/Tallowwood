@@ -1846,6 +1846,7 @@ func _on_changed(change: Dictionary) -> void:
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
 					_fields.change(cell)
+				_houses.ground_changed()
 				# Rain or a sprinkler changed how full they are.
 				var tanks: Dictionary = change.tanks
 				for id: int in tanks:
@@ -1856,7 +1857,7 @@ func _on_changed(change: Dictionary) -> void:
 				if change.by != Session.me or not change.does in Farming.DIGS:
 					folks.reach_for(change.by)
 				if change.by == Session.me:
-					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5, true, change.get("grades", {}))
 			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
 			"watered", "poured":
 				folks.reach_for(change.by)
@@ -2296,9 +2297,11 @@ func _show_made(made: Dictionary) -> void:
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
-func _float_goods(gives: Dictionary, at: Vector2, is_stop := true) -> void:
+# grades is {how good: how many} when it's all one item and there's more to say than how many.
+func _float_goods(gives: Dictionary, at: Vector2, is_stop := true, grades := {}) -> void:
 	for item in gives:
-		_overlay.float_up(item, "+%d" % gives[item], at, -1, is_stop)
+		for grade: int in grades if not grades.is_empty() else {0: gives[item]}:
+			_overlay.float_up(item, "+%d%s" % [grades.get(grade, gives[item]), Trades.after(grade)], at, -1, is_stop)
 
 
 func _spot_of(player: String) -> Vector2:

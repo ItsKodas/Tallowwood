@@ -13,6 +13,10 @@ const TOO_ROUGH := "The soil's gone rough. Use the hoe on it first."
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]
 const TOO_LATE := "Somebody got to that first."
+const NOTHING_TO_DO := "Nothing there wants that."
+# How many tiles go in one armful, and in one long row (Perks).
+const MOST_PICKED := 25
+const ROW := 10
 # For whoever doesn't say what they thought was growing.
 const ANYTHING := "anything"
 
@@ -100,6 +104,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var soil: Variant = null if does == "untill" else Garden.dug(name, land.state.day)
 	var what := ""
 	var gives := {}
+	var grades := {}
 	var water: int = land.state.people[name].get("water", 0)
 	match does:
 		"plant":
@@ -114,23 +119,106 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			gives = {what: Things.CROPS[what].gives}
 			if not Carry.fits(carry, gives):
 				return land.no_room()
-			# It's whoever planted it's, whoever picks it.
-			Carry.put(carry, what, gives[what], Whose.mark(land.state, land.state.soil[cell].get("by", "")))
+			var like := Garden.mark(land.state, land.state.soil[cell])
+			grades = {Trades.grade_of(like): gives[what]}
+			Carry.put(carry, what, gives[what], like)
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 		"water":
 			if water <= 0:
 				return Watering.CAN_EMPTY
 			what = land.state.soil[cell].what
-			soil = land.state.soil[cell].duplicate()
-			soil.watered = land.state.day
+			soil = Garden.watered(land.state.soil[cell], land.state.day)
 	land.change({"do": "soil", "cell": cell, "soil": soil})
 	if does == "water":
 		land.set_person(name, Watering.after_watering(land.state.people[name], 1))
 	elif not does in DIGS:
 		land.set_carried(name, carry)
-	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives})
+	land.change({"do": "tended", "by": name, "cell": cell, "does": does, "what": what, "gives": gives}.merged({} if grades.is_empty() else {"grades": grades}))
 	return ""
+
+
+# Everything ripe in the patch round this tile, as far as they can reach and carry (Perks.ARMFUL).
+func armful(name: String, cell: Vector2i) -> String:
+	var land := _home()
+	var state := land.state
+	if not _has(name, Perks.ARMFUL):
+		return Homestead.NONSENSE
+	var off := _why_not_at(name, cell)
+	if off != "":
+		return off
+	if not Garden.is_ripe(state.soil.get(cell, {}), state.day):
+		return TOO_LATE
+	var what: String = state.soil[cell].what
+	var each: int = Things.CROPS[what].gives
+	var carry := land.carried(name)
+	var spot := land.spot_of(name)
+	var around := land.in_the_way()
+	var soils := {}
+	# How many of each grade.
+	var grades := {}
+	for one: Vector2i in Garden.patch(state, cell, func(to: Vector2i) -> bool: return Watering.reaches(spot, to, around), MOST_PICKED):
+		if not Carry.fits(carry, {what: each}):
+			break
+		var like := Garden.mark(state, state.soil[one])
+		grades[Trades.grade_of(like)] = grades.get(Trades.grade_of(like), 0) + each
+		Carry.put(carry, what, each, like)
+		soils[one] = Garden.picked(state.soil[one], state.day)
+	if soils.is_empty():
+		return land.no_room()
+	var gives := {what: each * soils.size()}
+	land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
+	land.change({"do": "garden", "soil": soils, "tanks": {}})
+	land.set_carried(name, carry)
+	land.change({"do": "tended", "by": name, "cell": cell, "does": "pick", "what": what, "gives": gives, "cells": soils.keys(), "grades": grades})
+	return ""
+
+
+# A row hoed, or planted with the seeds in this slot, in order (Perks.LONG_ROWS). A tile that can't be is passed over and the rest still are.
+func row(name: String, slot: int, cells: Array) -> String:
+	var land := _home()
+	var state := land.state
+	var carry := land.carried(name)
+	var bar: Array = carry.bar
+	if not _has(name, Perks.LONG_ROWS) or slot < 0 or slot >= bar.size() or bar[slot] == null or cells.size() > ROW \
+			or not cells.all(func(cell: Variant) -> bool: return cell is Vector2i):
+		return Homestead.NONSENSE
+	var item: String = bar[slot].item
+	var does := "till" if item == Things.HOE else "plant"
+	var what := Garden.crop_of(item)
+	if does == "plant" and what == "":
+		return Homestead.NONSENSE
+	if does == "till" and land.is_too_soon(name):
+		return ""
+	var spot := land.spot_of(name)
+	var around := land.in_the_way()
+	var holds := Shifts.holds(state)
+	var soils := {}
+	for cell: Vector2i in cells:
+		if soils.has(cell) or bar[slot] == null or job(state, cell, item) != does or not Watering.reaches(spot, cell, around) or does == "plant" and Shifts.is_held_cell(holds, cell):
+			continue
+		# What a friend's just dug is theirs to plant. One tile at a time still can be, if they've asked for a hand.
+		if does == "plant" and Garden.is_claimed(state.soil[cell], state.day) and state.soil[cell].get("by", name) != name:
+			continue
+		if does == "till":
+			soils[cell] = Garden.dug(name, state.day)
+			continue
+		var soil := Garden.plant(what, state.day, name)
+		if not Water.looks_watered(state.merged({"soil": {cell: soil}}, true), cell) and land.watering.sprinkle(cell):
+			soil.watered = state.day
+		soils[cell] = soil
+		Bag.take_from(bar, slot, 1)
+	if soils.is_empty():
+		return NOTHING_TO_DO
+	land.change({"do": "garden", "soil": soils, "tanks": {}})
+	if does == "plant":
+		land.set_carried(name, carry)
+	land.change({"do": "tended", "by": name, "cell": soils.keys()[0], "does": does, "what": what, "gives": {}, "cells": soils.keys()})
+	return ""
+
+
+func _has(name: String, perk: String) -> bool:
+	return Perks.has(_home().state, Whose.id_of(_home().state, name), Trades.GROWER, perk)
 
 
 # Digs up what's growing here, or lets bare soil go back to grass. Seeds only come back on the day they went in.

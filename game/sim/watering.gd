@@ -351,9 +351,7 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 			continue
 		if not reaches(spot, cell, land.in_the_way()):
 			continue
-		var wet: Dictionary = state.soil[cell].duplicate()
-		wet.watered = state.day
-		soils[cell] = wet
+		soils[cell] = Garden.watered(state.soil[cell], state.day)
 		has -= 1
 	if soils.is_empty():
 		return CAN_EMPTY if has <= 0 else NOTHING_TO_WATER

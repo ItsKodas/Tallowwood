@@ -19,6 +19,9 @@ const BAKED := "Your %s %s ready to come out"
 # When I'm told what goes off tonight, before the busiest of the road, or as soon as I'm at the stop after it.
 const GOES_OFF_AT := 16.0
 const GOES_OFF := "%s you made will go off tonight if %s not used up."
+# When I'm told what I planted that'll go without water tonight: there's still light enough to see to it.
+const DRY_AT := 17.0
+const DRY := "Not watered today: your %s."
 # The most kinds it names. The rest are counted.
 const MOST_KINDS := 2
 const KEEPS := " A fridge would keep %s."
@@ -30,6 +33,8 @@ var _plates := {}
 var _day := -1
 # The day I was last told what goes off that night.
 var _told_off := -1
+# The same, for what's dry.
+var _told_dry := -1
 # The cook clock when baskets and trays were last looked at, kept steady as the fryer's look is, or -1 before the first.
 var _looked_at := -1.0
 # Whether there was a perk to pick, when last looked.
@@ -40,6 +45,7 @@ var _had_pick := true
 func start_again() -> void:
 	_plates = {}
 	_told_off = -1
+	_told_dry = -1
 	_looked_at = -1.0
 	_had_pick = true
 
@@ -76,6 +82,11 @@ func step(delta: float, is_here: bool, fryers: Array, ovens: Array) -> Array:
 		var off := off_words(state, me, Session.me)
 		if off != "":
 			out.append(off)
+	if is_here and state.hour >= DRY_AT and _told_dry != int(state.day) and Perks.has(state, me, Trades.GROWER, Perks.HANDS_OFF):
+		_told_dry = int(state.day)
+		var dry := Garden.count(state, func(cell, soil): return Whose.now(state, Whose.id_of(state, soil.get("by", ""))) == me and Water.needs_water(state, cell))
+		if not dry.is_empty():
+			out.append(DRY % Garden.on_tiles(dry))
 	if not Perks.has(state, me, Trades.COOK, Perks.LOW):
 		_plates = {}
 	elif is_here:

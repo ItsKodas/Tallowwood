@@ -434,7 +434,8 @@ static func sign_rows(state: Dictionary) -> Array:
 		out.append(closed if is_closed else {"text": "OPEN", "kind": "open"})
 	var lit: Array = state.get("promo_lit", Promotion.NOTHING_LIT).things
 	for item: String in state.get("promotes", []):
-		out.append({"text": Promotion.sign_words(item), "kind": "promo" if item in lit and not is_closed else "promo_dim"})
+		var by := Promotion.sign_by(state, item)
+		out.append({"text": Promotion.sign_words(item) if by == "" else Promotion.board_words(item, by).to_upper(), "kind": "promo" if item in lit and not is_closed else "promo_dim"})
 	if name != "" and is_closed:
 		out.append(closed)
 	if state.get("rest_open", false):

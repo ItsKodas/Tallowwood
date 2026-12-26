@@ -61,7 +61,7 @@ func note(what: Dictionary) -> void:
 			if what.does == "pick":
 				_count("picked", by, what.gives.values().reduce(func(sum: int, many: int) -> int: return sum + many, 0))
 			elif what.does == "plant":
-				_count("planted", by)
+				_count("planted", by, what.get("cells", [0]).size())
 		"hit":
 			if what.is_last and what.what in ["gum", "wattle"]:
 				_count("trees", by)
