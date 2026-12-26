@@ -29,7 +29,7 @@ const MENU := "menu"
 # Down the mine, past the mouth.
 const MINE := "mine"
 # Which file each song is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
-# again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
+# again after that many quiet seconds. One that's once plays once instead, and the mood's next song follows. Seasons are for songs that only play in some seasons (none yet).
 # title is the name players see on the radio. dark is the same recording heard from far down a tunnel, for the mine alone: as
 # long as its song to the sample, with the same loop, so the two can play as one.
 const SONGS := {
@@ -51,13 +51,14 @@ const SONGS := {
 	"headlights-at-dusk": {"title": "Headlights", "file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
 	"busy-roadhouse-at-dusk": {"title": "Rush Hour", "file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
 	"crystal-caverns": {"title": "Crystals", "file": "res://music/crystal-caverns.ogg", "dark": "res://music/crystal-caverns-dark.ogg", "loop_offset": 55.300, "seasons": []},
+	"outback-journey": {"title": "The Journey", "file": "res://music/outback-journey.ogg", "rest": 4.0, "once": true, "seasons": []},
 	"deep-sonar": {"title": "Deep Sonar", "file": "res://music/deep-sonar.ogg", "dark": "res://music/deep-sonar-dark.ogg", "loop_offset": 41.120, "seasons": []},
 }
 # Which songs are in which mood. A song can be in more than one. A mood's place in here goes into its order, so a new one goes
 # last, or every save's songs would change places.
 const MOODS := {
 	"menu": ["menu"],
-	"storm": ["storms-rolling-in", "wet-weather"],
+	"storm": ["storms-rolling-in", "wet-weather", "outback-journey"],
 	"rain": ["light-rain", "wet-weather"],
 	"clearing": ["sun-breaking-through"],
 	"dawn": ["first-light"],
@@ -67,6 +68,10 @@ const MOODS := {
 	"night": ["night", "2am-truck-stop"],
 	MINE: ["crystal-caverns", "deep-sonar"],
 }
+# The big one is for the land at its wildest: it opens about two storms in three, and plays to its end even if the sky's clearing by
+# then. It opens an ordinary day now and then too, about one in this many, and starts only once that day.
+const JOURNEY := "outback-journey"
+const JOURNEY_ONE_IN := 6
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
 const WEATHER_MOODS := ["storm", "rain", "clearing"]
 
@@ -95,6 +100,9 @@ var _songs: Array[String] = []
 var _song_for := 0.0
 # Whether a song has come to its end since this mood started.
 var _ended := false
+# The save and its day, and the one the big song last opened.
+var _today := []
+var _had_it_on := [0]
 
 # One entry for each player still making sound: {"name", "player", "fade", "target", "last"}.
 var _voices: Array[Dictionary] = []
@@ -141,6 +149,12 @@ static func order(number: int, day: int, mood_name: String, spell: int) -> Array
 		var swap := songs[i]
 		songs[i] = songs[j]
 		songs[j] = swap
+	if mood_name == "day" and rng.randi_range(1, JOURNEY_ONE_IN) == 1:
+		songs.push_front(JOURNEY)
+	# It's first in a third of them as they come.
+	elif mood_name == "storm" and rng.randi_range(1, 2) == 1:
+		songs.erase(JOURNEY)
+		songs.push_front(JOURNEY)
 	return songs
 
 
@@ -227,6 +241,8 @@ func _consider() -> void:
 			return
 		if mood in WEATHER_MOODS and not _wanted in WEATHER_MOODS and not _ended:
 			return
+		if track == JOURNEY and mood == "storm" and not _ended:
+			return
 	mood = _wanted
 	_songs = _wanted_songs
 	_wanted = ""
@@ -236,17 +252,23 @@ func _consider() -> void:
 	if track in _songs:
 		return
 	# One that's still fading out carries on, for whoever only put their head in the mine.
-	var going := _songs.filter(func(song: String) -> bool: return song in sounding())
-	_begin(_songs[0] if going.is_empty() else going[0])
+	var going := _songs.filter(func(song: String) -> bool: return _voices.any(func(voice: Dictionary) -> bool: return voice.name == song and voice.player.playing))
+	_begin(_not_heard()[0] if going.is_empty() else going[0])
+
+
+# The mood's songs, but for the big one on an ordinary day that's had it.
+func _not_heard() -> Array:
+	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if mood == "day" and _had_it_on == _today else _songs
 
 
 # After a long time on one song, the next one in the order (never the same one again).
 func _next_song() -> void:
 	_song_for = 0.0
 	var at := _songs.find(track)
+	var left := _not_heard()
 	for i in range(1, _songs.size()):
 		var song := _songs[(at + i) % _songs.size()]
-		if song != track:
+		if song != track and song in left:
 			_begin(song)
 			return
 
@@ -256,6 +278,13 @@ func _begin(song: String) -> void:
 	if song == track:
 		return
 	track = song
+	if song == JOURNEY and mood == "day":
+		_had_it_on = _today
+	# One that's between plays has nothing to fade back in, so it starts again.
+	for voice in _voices.duplicate():
+		if voice.name == song and not voice.player.playing:
+			_voices.erase(voice)
+			voice.player.queue_free()
 	for voice in _voices:
 		voice.target = 1.0 if voice.name == song else 0.0
 	if not song in sounding():
@@ -272,8 +301,18 @@ func _sound(song: String) -> void:
 		player.finished.connect(func():
 			if song == track:
 				song_ended()
-			player.create_tween().tween_callback(player.play).set_delay(SONGS[song].rest))
+			player.create_tween().tween_callback(_after_rest.bind(song, player)).set_delay(SONGS[song].rest))
 	_voices.append({"name": song, "player": player, "fade": 0.0, "target": 1.0, "last": 0.0})
+
+
+# A song that plays to its end has had its rest.
+func _after_rest(song: String, player: AudioStreamPlayer) -> void:
+	if song != track:
+		return
+	if SONGS[song].has("once") and _songs.size() > 1:
+		_next_song()
+	else:
+		player.play()
 
 
 # The song the mood calls for, for a radio on Game music to play in step with it. null before there is one.
@@ -324,6 +363,7 @@ func _on_changed(change: Dictionary) -> void:
 func _follow_the_sky(seconds: float) -> void:
 	var state: Dictionary = Session.state
 	var weather := Weather.now(state, state.hour)
+	_today = [state.number, state.day]
 	var to := MINE if is_under else mood_for(state, weather)
 	settle(to, order_for(state, weather, to), seconds)
 
