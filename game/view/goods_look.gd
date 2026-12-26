@@ -11,9 +11,13 @@ const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "toma
 const ROOTED := ["strawberry_runners", "pineapple_tops", "sweet_potato_slips"]
 # A watermelon's stripes.
 const MELON := [Color("2f7a48"), Color("a9cf6a")]
+# Each dish, one and the next. A third is what sits on top, for a dish that'd look like another without it.
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
 	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")],
-	"hot_chips": [Color("f0c050"), Color("e0a83a")], "chicken_wings": [Color("c9772e"), Color("b5651f")]}
+	"hot_chips": [Color("f0c050"), Color("e0a83a")], "chicken_wings": [Color("c9772e"), Color("b5651f")],
+	"beetroot_salad": [Color("c04a80"), Color("d05c90"), Color("8fc058")], "corn_salad": [Color("ffe470"), Color("ffdc5c"), Color("e8503c")],
+	"beetroot_sandwich": [Color("e3b878"), Color("d9a868"), Color("c04a80")], "melon_cup": [Color("5cbc66"), Color("50aa5a"), Color("f0564a")],
+	"sweet_chips": [Color("fa9848"), Color("f08434")]}
 const GLASS := Color("a9d3d8")
 const BREAD := Color("f0d9a8")
 const SNAGS := [Color("8a4a2c"), Color("7a3f25")]
@@ -576,26 +580,34 @@ static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> 
 	blocks.box(foot + Vector3.UP * high, Vector3(0.12, 0.07, 0.12), Paint.FLOWERS[number % Paint.FLOWERS.size()])
 
 
-# Straight on a hotbox's tray, with no plate: hot chips standing in paper bags striped red and white, as on their picture, gold
+# Straight on a hotbox's tray, with no plate: chips standing in paper bags striped red and white (or green), as on their picture, gold
 # at the top, and wings heaped in open brown boxes.
 const CHIP_BAG := Color("d8402f")
+# Sweet potato chips come in green, so the two are told apart from across the kitchen.
+const SWEET_BAG := Color("3f9450")
 const CHIP_PAPER := Color("f2e6c8")
 const WING_BOX := Color("b08a5a")
 
 
-# A paper bag of chips, bag big, centred on middle: cream paper with red stripes down it, standing just proud of the paper so no
+# In a bag. Any other hot dish is in a box.
+static func is_chips(item: String) -> bool:
+	return item in ["hot_chips", "sweet_chips"]
+
+
+# A paper bag of chips, bag big, centred on middle: cream paper with stripes down it, standing just proud of the paper so no
 # two faces lie in one plane. The same on a tray and in someone's hands.
-static func chip_bag(blocks: Blocks, middle: Vector3, bag: Vector3) -> void:
+static func chip_bag(blocks: Blocks, item: String, middle: Vector3, bag: Vector3) -> void:
+	var stripe := SWEET_BAG if item == "sweet_chips" else CHIP_BAG
 	blocks.box(middle, bag, CHIP_PAPER)
 	for across in [-0.3, 0.3]:
-		blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), CHIP_BAG)
-	blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), CHIP_BAG)
+		blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), stripe)
+	blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), stripe)
 
 
 static func _hot_snack(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
 	var colors: Array = DISH_COLORS[item]
-	if item == "hot_chips":
-		chip_bag(blocks, at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55))
+	if is_chips(item):
+		chip_bag(blocks, item, at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55))
 		blocks.lump(at + Vector3.UP * size.y * 0.27, size * Vector3(0.62, 0.3, 0.46), colors[number % 2], 6)
 		return
 	blocks.box(at + Vector3.DOWN * size.y * 0.32, size * Vector3(0.88, 0.26, 0.82), WING_BOX)
@@ -632,6 +644,8 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		# On a white plate.
 		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
 		blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.36, 0.7), DISH_COLORS[item][number % 2], 6)
+		if DISH_COLORS[item].size() > 2:
+			blocks.lump(at + Vector3.UP * size.y * 0.06, size * Vector3(0.44, 0.24, 0.44), DISH_COLORS[item][2], 6)
 		return
 	match item:
 		"loaves":
@@ -706,10 +720,10 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
 			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))
 			return
-		"cut_chips":
-			# A tray of pale chips, piled up.
+		"cut_chips", "cut_sweet_chips":
+			# A tray of raw chips, piled up.
 			blocks.box(at + Vector3.DOWN * size.y * 0.38, size * Vector3(0.95, 0.12, 0.95), Paint.STONES[0].lightened(0.2))
-			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.8, 0.4, 0.8), Color("f0d58a").darkened(0.06 * (number % 2)), 6)
+			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.8, 0.4, 0.8), (Color("f0d58a") if item == "cut_chips" else Color("ffb890")).darkened(0.06 * (number % 2)), 6)
 		"grass":
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)

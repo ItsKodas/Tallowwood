@@ -10,6 +10,7 @@ const NAMES := [
 	"pieces_potato", "piece_potato", "tray", "tray_chips",
 	"pieces_beetroot", "piece_beetroot", "pieces_corn", "piece_corn", "pieces_sweet_potato", "piece_sweet_potato",
 	"pieces_watermelon", "piece_watermelon",
+	"layer_beetroot", "cup_lid_melon", "tray_sweet_chips",
 ]
 
 

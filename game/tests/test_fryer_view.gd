@@ -377,6 +377,7 @@ func test_smoke_and_steam(t):
 func test_basket_colours(t):
 	var want := {
 		"cut_chips": ["f2e3b0", "e0a83a", "9a5a24", "2a2420"],
+		"cut_sweet_chips": ["ffb890", "f08434", "8f4420", "2a2420"],
 		"wings": ["e9a3a0", "b8642c", "7a3a1c", "2a2420"],
 	}
 	for food in want:
@@ -386,7 +387,7 @@ func test_basket_colours(t):
 			t.eq(colour, Color(want[food][stage]), "%s at %d" % [food, stage])
 			seen[colour] = true
 		t.eq(seen.size(), 4, "every stage of %s its own" % food)
-	for food in ["cut_chips", "wings"]:
+	for food in ["cut_chips", "cut_sweet_chips", "wings"]:
 		var loose := FryerLook.spread(FryerLook.pieces(food, 4, false))
 		var bunched := FryerLook.spread(FryerLook.pieces(food, 4, true))
 		t.ok(bunched < loose * 0.7, "%s bunch to the middle: %f against %f" % [food, bunched, loose])
