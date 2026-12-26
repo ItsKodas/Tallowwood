@@ -18,6 +18,10 @@ const NO_FLOOR: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1
 const NO_WALL: Array[Vector2i] = [Vector2i(3, 6), Vector2i(5, 6), Vector2i(7, 6), Vector2i(0, 3)]
 # A wheelie bin against its front, clear of the window's queue and round the corner from its door.
 const BIN := Vector2i(4, -1)
+# A crate beside the bin, in front where it's easy to see, with the first person's tools and Dot's seeds in it. Whoever joins later has their
+# own tools on them. It's bigger inside than one that's built, so all of it fits.
+const CRATE := Vector2i(5, -1)
+const LEFT_BEHIND := {Things.AXE: 1, Things.PICKAXE: 1, Things.SCYTHE: 1, Things.HOE: 1, Things.WATERING_CAN: 1, "lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
 # From its door to the clearing where everyone starts, so no trees are in the way of getting to it or seeing it.
 const WAY_IN := Rect2i(38, 1, 4, 3)
 # Behind the starter tank, for the guide's workbench, stockpile and garden, and along the road in front, for what sells
@@ -49,6 +53,13 @@ static func put_up(state: Dictionary) -> void:
 			state.walls[edge + CELL * 2] = _piece("serving_window" if edge == WINDOW else "door" if edge == DOOR else "timber_wall")
 	# It came with the land, as the starter tank did, so putting it up was no deed.
 	Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"what": "bin", "cell": CELL + BIN, "turn": 0, "left": 0, "is_gift": true, "by": ""}})
+	var slots := LEFT_BEHIND.keys().map(func(item): return {"item": item, "count": LEFT_BEHIND[item]})
+	Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"what": "crate", "cell": CELL + CRATE, "turn": 0, "left": 0, "is_gift": true, "by": "", "slots": slots}})
+
+
+# Whether this has any of the first person's tools still in it. They can be taken out but never put back.
+static func has_tools(build: Dictionary) -> bool:
+	return build.get("slots") is Array and build.slots.any(func(slot): return slot != null and slot.item in Things.TOOLS)
 
 
 static func _piece(what: String) -> Dictionary:

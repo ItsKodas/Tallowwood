@@ -143,8 +143,11 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	started = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], BESIDE)
 	panel = await _open(tree, started[1])
 	for item in Things.RECIPES:
+		if not Making.is_by_hand(item) and Things.made_at(item) != "workbench":
+			t.ok(not panel.squares[item].is_here, "%s is made at something else" % item)
+			continue
 		t.ok(panel.squares[item].is_here, "%s beside it" % item)
-		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight", "copper_sheets", Things.COPPER_CAN, "mine_lantern"], "%s beside it, and there aren't any planks for wood or a can, glass for a flashlight or a lantern, or copper" % item)
+		t.eq(panel.squares[item].is_greyed, item in ["wood", "flashlight", "copper_sheets", "mine_lantern"], "%s beside it, and there aren't any planks for wood, glass for a flashlight or a lantern, or copper" % item)
 	await _end(tree, started[1], started[2])
 
 
@@ -153,13 +156,13 @@ func test_short_of_something_greys_it(t):
 	var started: Array = await _start(tree, [{"item": "wood", "count": 1}, {"item": "stone", "count": 1}])
 	var land: Homestead = started[0]
 	var panel := await _open(tree, started[1])
-	t.eq([panel.squares.gravel.is_greyed, panel.squares.hoe.is_greyed, panel.squares.sticks.is_greyed], [true, true, false], "gravel takes 2 stone, a hoe 2 wood")
+	t.eq([panel.squares.gravel.is_greyed, panel.squares.sticks.is_greyed], [true, false], "gravel takes 2 stone")
 	panel.pick("gravel")
 	t.ok(panel.make_button.disabled, "")
 	land.set_person(SAM, {"bar": [{"item": "wood", "count": 2}, {"item": "stone", "count": 2}] + Bag.empty(Things.BAR - 2)})
 	_tell(land)
 	panel.refresh()
-	t.eq([panel.squares.gravel.is_greyed, panel.squares.hoe.is_greyed], [false, false], "and with enough, they aren't")
+	t.ok(not panel.squares.gravel.is_greyed, "and with enough, it isn't")
 	t.ok(not panel.make_button.disabled, "")
 	await _end(tree, started[1], started[2])
 
@@ -168,11 +171,11 @@ func test_the_needs_counts(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 1}, {"item": "planks", "count": 7}])
 	var panel := await _open(tree, started[1])
-	panel.pick("hoe")
-	t.eq(panel.name_label.text, "Hoe", "")
+	panel.pick("mine_lantern")
+	t.eq(panel.name_label.text, "Mine lantern", "")
 	t.eq(panel.have.text, "0 nearby", "")
-	t.eq(panel.shown_needs(), [["2 wood", "12 here", true], ["1 stone", "1 here", true]], "each, and how many are here")
-	t.eq(panel.makes.text, "Makes 1 hoe", "")
+	t.eq(panel.shown_needs(), [["1 wood", "12 here", true], ["1 pane of glass", "0 here", false]], "each, and how many are here")
+	t.eq(panel.makes.text, "Makes 1 mine lantern", "")
 	panel.pick("gravel")
 	t.eq(panel.shown_needs(), [["2 stone", "1 here", false]], "not enough for one")
 	t.eq(panel.need_rows[0].here.color, CraftPanel.SHORT, "so it's red")
@@ -190,9 +193,9 @@ func test_most_sets_the_amount(t):
 	panel.pick("planks")
 	panel.most_button.pressed.emit()
 	t.eq(panel.many, 13, "one lot for each wood")
-	panel.pick("hoe")
+	panel.pick("bricks")
 	panel.most_button.pressed.emit()
-	t.eq(panel.many, 6, "the wood runs out first")
+	t.eq(panel.many, 30, "and for each stone")
 	panel.pick("wood")
 	panel.most_button.pressed.emit()
 	t.eq(panel.many, 1, "no planks, so 1")
@@ -249,10 +252,10 @@ func test_the_make_buttons_words(t):
 	for i in 9:
 		panel.plus.pressed.emit()
 	t.eq(_words(panel.make_button), "Make 20 planks", "the total it gives")
-	panel.pick("hoe")
+	panel.pick("flashlight")
 	panel.many = 1
 	panel.refresh()
-	t.eq(_words(panel.make_button), "Make 1 hoe", "")
+	t.eq(_words(panel.make_button), "Make 1 flashlight", "")
 	await _end(tree, started[1], started[2])
 
 
@@ -310,7 +313,7 @@ func test_nothing_moves(t):
 	land.set_person(SAM, {"bar": [{"item": "wood", "count": 99}, {"item": "planks", "count": 99}, {"item": "stone", "count": 99}] + Bag.empty(Things.BAR - 3)})
 	_tell(land)
 	panel.refresh()
-	for item in ["hoe", "gravel", "planks"]:
+	for item in ["bricks", "gravel", "planks"]:
 		panel.pick(item)
 		panel.most_button.pressed.emit()
 		await _frames(tree, 2)
@@ -320,7 +323,7 @@ func test_nothing_moves(t):
 
 func test_fits_the_smallest_window(t):
 	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}])
+	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}, {"item": "planks", "count": 2}])
 	var land: Homestead = started[0]
 	var main: Main = started[1]
 	main.get_window().size = SMALLEST
@@ -343,7 +346,7 @@ func test_fits_the_smallest_window(t):
 	t.eq(panel.my_queue.get_global_rect().position, queue_at, "but the line's as high")
 	# Everything there can be: both queues full, and both plans' lines.
 	panel.many = 2
-	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "hoe", "planks"]:
+	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
 		panel.pick(item)
 		panel.make_button.pressed.emit()
 	t.eq([land.state.work[SAM].jobs.size(), land.state.work[started[3]].jobs.size()], [Making.HAND_JOBS, Making.BENCH_JOBS], "both queues full")
@@ -363,8 +366,8 @@ func test_a_new_pick_cuts_the_amount_to_what_there_is(t):
 	panel.pick("sticks")
 	panel.most_button.pressed.emit()
 	t.eq(panel.many, Making.HANDS_HOLD, "")
-	panel.pick("hoe")
-	t.eq([panel.many, _words(panel.make_button)], [11, "Make 11 hoes"], "only enough stone for 11")
+	panel.pick("bricks")
+	t.eq([panel.many, _words(panel.make_button)], [11, "Make 33 bricks"], "only enough stone for 11")
 	panel.pick("planks")
 	t.eq(panel.many, 11, "and enough wood for 11 planks, so it stays")
 	t.eq(panel.many_label.color, Brush.LIGHT, "")
@@ -478,7 +481,7 @@ func test_more_recipes_still_fit(t):
 	var panel := await _open(tree, main)
 	t.eq(panel.squares.size(), 14, "")
 	panel.many = 2
-	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "hoe", "wood"]:
+	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
 		panel.pick(item)
 		panel.make_button.pressed.emit()
 	_tell(land)

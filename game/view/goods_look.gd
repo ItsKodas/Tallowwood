@@ -124,6 +124,16 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 				mould(blocks, item, foot, by)
 			else:
 				rough_tool(blocks, item, foot, by)
+		Things.AXE, Things.PICKAXE, Things.SCYTHE:
+			# Handle up, with its head at the top along z.
+			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
+			var long := minf(across.y, 0.9)
+			var head := minf(across.z * 0.8, 0.4)
+			blocks.box(foot + Vector3.UP * long / 2.0, Vector3(0.06, long, 0.06), Paint.SLATS)
+			if item == Things.AXE:
+				blocks.box(foot + Vector3(0.0, long - 0.1, -head * 0.3), Vector3(0.07, 0.18, head * 0.6), COPPER)
+			else:
+				blocks.box(foot + Vector3(0.0, long - 0.04, 0.0 if item == Things.PICKAXE else -head * 0.4), Vector3(0.07, 0.07, head), COPPER)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
