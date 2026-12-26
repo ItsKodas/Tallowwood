@@ -289,6 +289,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	Skills.drop_bad(state)
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
@@ -801,6 +802,14 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {}).erase(change.name)
 			else:
 				to.get_or_add("staff", {})[change.name] = change.staff
+		# What they've learnt (Skills). ups is the areas they've got to a new step in, for the news.
+		"staff_skill":
+			if to.get("staff", {}).has(change.name):
+				to.staff[change.name].skill = change.skill
+		# A player's made a Good one of a dish. to is the Old hands who can now.
+		"showed":
+			var showed: Dictionary = to.get_or_add("showed", {})
+			showed[change.dish] = showed.get(change.dish, []) + [change.player]
 		"applicant":
 			to.applicant = change.applicant
 		# The farmer who drops by once: see Farmer.

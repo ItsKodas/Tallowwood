@@ -6,7 +6,8 @@ extends RefCounted
 #
 # state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "needed"
 # (Whatever's needed), "counter", "prep", "stocker" or "farmhand", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
-# paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). made and days are what they make us (see StaffWorth). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
+# paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). made and days are what they make us (see StaffWorth), and
+# skill is what they've learnt (see Skills). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 # The most there can be. Each chapter up to this has room for one more: see most.
 const MOST := 4
@@ -24,13 +25,12 @@ const ASKS_EVERY := 25.0
 const WAITS := 120.0
 const APPLIES_EVERY := Vector2(60.0, 150.0)
 const APPLIES_FROM := Vector2(7.0, 18.0)
-# A little slower than any of us at the counter.
-const SERVES_AFTER := 2.5
 # They make more when the fridge has less than a whole lot of something on the menu, and not after the last meal. A lot takes
-# them 45 seconds, so they start early enough to have it ready before the last plates go.
+# them up to 45 seconds, so they start early enough to have it ready before the last plates go.
 const LOW := 1.0
 const MAKES_UNTIL := 19.0
 const LOOKS_WITHIN := 14.0
+# With nothing they'd be any quicker for (Skills.walks).
 const WALK := 2.1
 # How often a walker looks for something to carry, and how long with nothing to do before a Stocker steps over to the sign.
 const PLANS_EVERY := 2.0
@@ -63,6 +63,7 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 # until their next fetch, so a plate still finds the counter's fridges after a job change. loads is the goods in their arms,
 # and plan_in the seconds until they next look for work to do.
 # On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
+# learning is how long they've worked since what they got done was last counted, in hours, and did the areas it was in: {area: true}.
 # helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
 # helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
 var walkers: Array[Dictionary] = []
@@ -120,16 +121,45 @@ static func hours_of(one: Dictionary) -> int:
 # What today's staff have cost so far, from their shifts since the day began. What's paid at the end of the day goes by
 # the hours they were really there, which only the host knows, so this is near it: shifts are what every PC has.
 static func cost_so_far(state: Dictionary) -> int:
+	return state.get("staff", {}).values().reduce(func(sum, one): return sum + _owed_so_far(state, one), 0)
+
+
+static func _owed_so_far(state: Dictionary, one: Dictionary) -> int:
 	var now := fposmod(float(state.hour) - Day.STARTS, 24.0)
-	var out := 0
-	for one: Dictionary in state.get("staff", {}).values():
-		var from := fposmod(float(one.start) - Day.STARTS, 24.0)
-		var hours := float(hours_of(one))
-		var on := 0.0
-		# A shift from before midnight that runs past dawn counts from dawn.
-		for began: float in [from, from - 24.0]:
-			on += maxf(0.0, minf(now, began + hours) - maxf(0.0, began))
-		out += roundi(on * WAGE)
+	var from := fposmod(float(one.start) - Day.STARTS, 24.0)
+	var hours := float(hours_of(one))
+	var on := 0.0
+	# A shift from before midnight that runs past dawn counts from dawn.
+	for began: float in [from, from - 24.0]:
+		on += maxf(0.0, minf(now, began + hours) - maxf(0.0, began))
+	return roundi(on * WAGE)
+
+
+# Everyone on staff, in the order they're paid: whoever's learnt the most first, as they'd be missed the most.
+static func paid_first(state: Dictionary) -> Array:
+	var staff: Dictionary = state.get("staff", {})
+	var order := staff.keys()
+	order.sort_custom(func(a, b):
+		var more := Skills.in_all(staff[a]) - Skills.in_all(staff[b])
+		return more > 0.0 if more != 0.0 else staff.keys().find(a) < staff.keys().find(b))
+	return order
+
+
+# Who'd leave if the day ended now, with the shared money and what's in the boxes, which is counted before they're paid. As near as cost_so_far is.
+static func would_leave(state: Dictionary) -> Array:
+	var money: int = state.get("money", 0)
+	if cost_so_far(state) <= money:
+		return []
+	for build: Dictionary in state.get("builds", {}).values():
+		if Tills.has_money(build):
+			money += build.get("coins", 0)
+	var out := []
+	for name: String in paid_first(state):
+		var owed := _owed_so_far(state, state.staff[name])
+		if owed <= money:
+			money -= owed
+		else:
+			out.append(name)
 	return out
 
 
@@ -242,6 +272,9 @@ func step(seconds: float) -> void:
 		if on and not walker.is_empty():
 			one.worked = one.get("worked", 0.0) + seconds / Day.SECONDS_AN_HOUR
 			home.today.staff_minutes = home.today.get("staff_minutes", 0.0) + seconds / Day.SECONDS_AN_HOUR * 60.0
+			walker.learning = walker.get("learning", 0.0) + seconds / Day.SECONDS_AN_HOUR
+			if walker.learning >= 1.0:
+				_learn(walker)
 		if on and walker.is_empty() and not _is_coming(name):
 			_send_for(name, one)
 		elif not on and not walker.is_empty() and walker.doing != "home":
@@ -254,6 +287,31 @@ func step(seconds: float) -> void:
 		_work(walker, seconds)
 	seed_orders.step(seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
+
+
+# They've just got something done in one of Skills.AREAS. name can be anyone's: only staff learn.
+func did(name: String, area: String) -> void:
+	var walker := walker_of(name)
+	if not walker.is_empty():
+		walker.get_or_add("did", {})[area] = true
+
+
+# What they've worked since the last time goes to the areas they got something done in. With nothing done yet it waits for when there is, up to
+# Skills.WAITS, so a cook who's only wanted now and then learns too. A day with nothing done teaches nothing.
+func _learn(walker: Dictionary) -> void:
+	var did: Array = walker.get("did", {}).keys()
+	if did.is_empty():
+		return
+	var one: Dictionary = _home().state.get("staff", {}).get(walker.name, {})
+	var areas := Skills.learns(one, did)
+	var long := minf(walker.get("learning", 0.0), Skills.WAITS if Skills.is_own(one, areas) else 1.0)
+	walker.learning = 0.0 if Skills.is_own(one, areas) else walker.learning - long
+	walker.erase("did")
+	if not one.is_empty():
+		var now := Skills.worked(one.get("skill", {}), areas, long)
+		var ups := areas.filter(func(area): return Skills.step_at(now[area]) > Skills.step(one, area))
+		if now != one.get("skill", {}):
+			_home().change({"do": "staff_skill", "name": walker.name, "skill": now, "ups": ups})
 
 
 # Their car, on its way.
@@ -309,6 +367,7 @@ func _new_walker(name: String, id: int, at: Vector2, facing: float, wait: float)
 
 func _go_home(walker: Dictionary) -> void:
 	var home := _home()
+	_learn(walker)
 	if walker.get("till", 0) != 0:
 		_release(walker)
 	walker.erase("table")
@@ -727,7 +786,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	# They take a moment to see it.
 	if walker.seen != ticket.id:
 		walker.seen = ticket.id
-		walker.wait = SERVES_AFTER
+		walker.wait = _serves_after(walker)
 		return
 	# Goods come off the shelf, so there's nothing to fetch.
 	if ticket.has("item"):
@@ -743,7 +802,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 		_planned = true
 		var was_out: bool = ticket.get("out", false)
 		home.service.at_till(walker.name, id)
-		walker.wait = SERVES_AFTER if was_out else 0.5
+		walker.wait = _serves_after(walker) if was_out else 0.5
 		return
 	var fridge := _plates_with(counter, ticket.dish, walker.at)
 	# None to give them: if it can be made, someone's called to make it (_call_cooks).
@@ -756,6 +815,26 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	walker.fridge = fridge.id
 	walker.dish = ticket.dish
 	walker.way = fridge.way
+
+
+# A player's made a Good one of this. Any Old hand can from now on.
+func showed(player: String, dish: String) -> void:
+	var home := _home()
+	var state := home.state
+	if player in state.get("showed", {}).get(dish, []).map(func(by): return Whose.now(state, by)):
+		return
+	var able: Array = [] if state.get("showed", {}).has(dish) else state.get("staff", {}).keys().filter(func(name): return Skills.step(state.staff[name], Skills.KITCHEN) == Skills.OLD_HAND)
+	home.change({"do": "showed", "dish": dish, "player": player, "to": able})
+
+
+func _serves_after(walker: Dictionary) -> float:
+	return Skills.serves_after(_home().state.get("staff", {}).get(walker.name, {}))
+
+
+# How fast they walk: quicker with stock or in the garden, the more they've done of it.
+func _walks(walker: Dictionary) -> float:
+	var area := Skills.STOCK if walker.has("trip") else Skills.GARDEN if walker.has("farm") else ""
+	return WALK if area == "" else Skills.walks(_home().state.get("staff", {}).get(walker.name, {}), area)
 
 
 # The plate in their hands can be handed over: it's not a hot dish, or it's still hot.
@@ -939,9 +1018,10 @@ func put_plates_in(copy: Dictionary) -> Array:
 	return out
 
 
-# At bedtime, the goods they're carrying are put away too.
+# At bedtime, the goods they're carrying are put away too, and what they've done since the last whole hour is counted.
 func put_goods_away() -> void:
 	for walker in walkers:
+		_learn(walker)
 		farm.stop(walker)
 		trips.put_away_now(walker)
 
@@ -1060,7 +1140,7 @@ func _walk(walker: Dictionary, seconds: float) -> void:
 	var to: Vector2 = Vector2(walker.way[0]) + Vector2.ONE * 0.5
 	if on_way.distance_to(to) > 0.02:
 		walker.facing = (to - on_way).angle()
-	walker.at = home.crowd.next_spot(walker, to, WALK, seconds, home.traffic.crowd_others(), home.in_the_way(), home.traffic.vehicles)
+	walker.at = home.crowd.next_spot(walker, to, _walks(walker), seconds, home.traffic.crowd_others(), home.in_the_way(), home.traffic.vehicles)
 	if (walker.at - walker.aside).distance_to(to) <= 0.02:
 		walker.way.pop_front()
 		Crowd.arrived(walker)
@@ -1210,7 +1290,7 @@ func hire(by: String, id: int) -> String:
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
 	Known.call_them(home, id, name)
 	home.comers.hired(id)
-	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
+	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0, "skill": {}}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.
 	if Phone.book_of(state, by).size() < Phone.MOST_CONTACTS:
@@ -1281,6 +1361,11 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 	if posmod(one.end - one.start, 24) > LONGEST or one.end == one.start:
 		return TOO_LONG
 	var was: String = state.staff[name].job
+	# What they've done so far was at the old one.
+	if one.job != was and not walker_of(name).is_empty():
+		_learn(walker_of(name))
+		walker_of(name).learning = 0.0
+		one.skill = state.staff[name].get("skill", {})
 	home.change({"do": "staff", "name": name, "by": by, "staff": one})
 	# A new job: an order they were on is let go, and its plate put back, at once.
 	var walker := walker_of(name)
@@ -1300,7 +1385,7 @@ func pay() -> Dictionary:
 	var paid := 0
 	var left := []
 	var money: int = state.money
-	for name in state.get("staff", {}).keys():
+	for name in paid_first(state):
 		var owed := roundi(state.staff[name].get("worked", 0.0) * WAGE)
 		if owed <= money:
 			money -= owed

@@ -309,6 +309,7 @@ func take_order(name: String, till: int) -> String:
 	var first: Vector2 = Dishes.queue_spots(state, build)[0]
 	var order := MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n, first)
 	home.set_build(till, {"ticket": null, "served_by": name})
+	home.staff.did(name, Skills.COUNTER)
 	_taker[ticket.id] = name
 	work_out_now({ticket.id: order.merged(home.traffic.wait_for_food(ticket.id, till), true)})
 	return ""
@@ -488,6 +489,7 @@ func bring(name: String, id: int) -> String:
 	home.change(sale)
 	# Whoever took the order served them too.
 	home.thanks.sold(id, dish, [plate], [name, took])
+	home.staff.did(name, Skills.COUNTER)
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:

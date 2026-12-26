@@ -2265,6 +2265,12 @@ func _on_changed(change: Dictionary) -> void:
 				if change.has("went"):
 					var went: Array = change.went.keys().map(func(item: String) -> String: return Things.some(item, change.went[item]))
 					around.news.say(Miners.SENT % ["You" if change.by == Session.me else change.by, Things.names(went)], 6.0)
+			"staff_skill":
+				for area: String in change.ups:
+					around.news.say(Skills.up_words(Session.state, change.name, area, Skills.step_at(change.skill[area])), 7.0, News.INFO)
+			"showed":
+				if not change.to.is_empty() and change.player == Whose.id_of(Session.state, Session.me):
+					around.news.say(Skills.SAW % [Things.names(change.to), Promotion.said_words(change.dish)], 7.0, News.INFO)
 			"trade", "further":
 				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
 					around.news.say((Trades.up_words(change.trade, change.up) + " " + _nudges.went_up(change.up)).strip_edges(), 8.0, News.INFO)
@@ -2306,7 +2312,7 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "staff_skill", "showed", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
 
 
