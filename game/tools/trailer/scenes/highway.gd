@@ -1,16 +1,11 @@
 extends "res://tools/trailer/scene.gd"
 
-# The opening: the highway at dusk comes up out of black, with the road, the crickets and the band far off, then the game's name as the band gets nearer. It's
-# the title screen's own picture, without its buttons.
+# The opening: the highway at dusk comes up out of black, with the road, the crickets and the band far off. It's the
+# title screen's own picture, without its name or its buttons.
 
 const Cut := preload("res://tools/trailer/cut.gd")
 # How long the picture takes to come up out of the black, in seconds.
 const COMES_UP := 1.5
-# The name comes up over this long, on a beat.
-const NAME_BARS := 1.25
-const NAME_TAKES := 0.8
-# How far the name's lifted from where the title has it, in the picture's small pixels, so it's clear of the mountain.
-const NAME_UP := 16
 # The road and the crickets, louder than the game has them: there's hardly anything else to hear yet, and the title's own hum is too low for a
 # phone or a laptop to play.
 const TYRES := 1.6
@@ -19,8 +14,6 @@ const CRICKETS := 6.0
 const UNDER_SONG := 0.45
 # Who's on the road, the same in every take.
 const LUCK := 3
-
-var _name: Control
 
 
 func setup(stage) -> void:
@@ -41,15 +34,13 @@ func setup(stage) -> void:
 	road.trains._until = INF
 	# The road's drawn into its own picture only once it's been seen on screen, so on the first frame it would be empty.
 	road.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_name = stage.main.title._sign
-	_name.position.y -= NAME_UP * stage.main.title.unit()
+	stage.main.title._sign.visible = false
 	step(stage, 0.0, 1.0)
 
 
 func step(stage, into: float, _length: float) -> void:
 	if stage.words != null:
 		stage.words.black(1.0 - smoothstep(0.0, COMES_UP, into))
-	_name.modulate.a = clampf((into - Cut.seconds(NAME_BARS)) / NAME_TAKES, 0.0, 1.0)
 	var sounds: Sounds = stage.main._sounds
 	var loud := lerpf(1.0, UNDER_SONG, Cut.nearness(into))
 	sounds.keep("trailer tyres", "tyres", TYRES * loud)

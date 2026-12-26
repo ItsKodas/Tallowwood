@@ -467,7 +467,7 @@ func test_opening_scene(t):
 	var stage = made[0]
 	var title: TitleView = stage.main.title
 	t.ok(title.visible and not stage.main.around.screen.visible, "the title's picture, without its buttons")
-	t.eq(title._sign.modulate.a, 0.0, "no name yet")
+	t.ok(not title._sign.visible, "or its name")
 	stage.words = Words.new()
 	_tree().root.add_child(stage.words)
 	made[1].step(stage, 0.0, 1.0)
@@ -475,7 +475,7 @@ func test_opening_scene(t):
 	_play(stage, made[1], "highway")
 	t.ok(not stage.words._black.visible, "and clear of it")
 	stage.words.free()
-	t.ok(title._sign.modulate.a >= 0.999, "the name's up by the end")
+	t.ok(not title._sign.visible, "still with no name at the end")
 	_close(stage)
 
 
