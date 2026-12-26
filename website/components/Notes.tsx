@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const SHOWN = 8;
+const SHOWN = 10;
 
 // A release's notes, from the little Markdown they're written in: paragraphs, lists, `code`, **bold** and links.
 export function Notes({ text }: { text: string }) {

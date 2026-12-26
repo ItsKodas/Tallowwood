@@ -27,7 +27,7 @@ export const PLAYED = [
   {
     shot: "year",
     title: "Watch the year go round",
-    words: "What you can plant changes with the seasons. Winter's dry, with the wattles out in gold. Summer ends in the wet, with Christmas in the middle of it. Some days are dead still, and others the wind rolls right across the long grass.",
+    words: "What you can plant changes with the seasons. Winter's dry, with the wattles out in gold. Summer ends in the wet, with Christmas along the way. Some days are dead still, and others the wind rolls right across the long grass.",
     alt: "Four players walking through long, straw-coloured grass on a windy winter afternoon, with wattles in yellow blossom all around and a trail left behind them.",
     side: "left",
   },

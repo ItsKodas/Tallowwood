@@ -10,8 +10,8 @@ better at your own trade, and hard work wears you out.
 
 **The year**
 
-- There are four seasons of 30 days each, starting with Autumn. The date's at the top left, and the land changes colour a little every
-  morning.
+- There are four seasons of 30 days each, starting with Autumn. The date's at the top left, and the land changes colour as each
+  season comes on.
 - Each crop has seasons it can be planted in. Anything already in the ground always finishes, whatever the date.
 - Winter's dry and summer's wet from about day 11, so a big garden needs more in the tank before winter. The morning card warns you when beds
   are close to dying, and you can ring for water from there.
@@ -19,13 +19,13 @@ better at your own trade, and hard work wears you out.
 - Four new crops: beetroot, sweet corn, sweet potatoes and watermelons.
 - Five new dishes: beetroot salad, corn salad, beetroot sandwiches, melon cups and sweet potato chips. Drivers lean towards cold food in
   summer and hot food in winter.
-- Dishes come off the menu by themselves when you can't make them, and go back on when you can. Kerr's sells flour and the new crops too, so
-  you can keep cooking anything out of season.
+- When something's out of season and you've run out, dishes that need it come off the menu by themselves, and go back on when you've got
+  more. Kerr's sells flour and the new crops too, so you can keep cooking anything out of season.
 - Fields wait for their crop's season, or fill in with the other crops you've picked for them.
 - Christmas comes every summer. The town gets dressed up, you can wrap presents for each other, and there are mince pies to bake and
-  fireworks on New Year's Eve. Presents wait for friends who are away, and if somebody missed it you can call a late Christmas from the calendar.
-- A fire danger sign stands across the highway from spring until the rain breaks, and bad days are hazy. Nothing burns, and the host can
-  turn it off.
+  fireworks on New Year's Eve. Presents wait for friends who are away. If somebody missed it, you can call a late Christmas from the calendar.
+- A fire danger sign stands across the highway. From spring until the rain breaks it changes each morning, and bad days are hazy. Nothing
+  burns, and the host can turn it off.
 
 **Wind and plants**
 
@@ -33,7 +33,7 @@ better at your own trade, and hard work wears you out.
 - Walking through long grass pushes it aside and leaves a trail behind you.
 - Leaves blow off the trees, and smoke leans with the wind.
 - New grass starts short and grows longer over six mornings. Cutting it gives the same at any length.
-- Gums and wattles have been redrawn. Wattles have yellow blossom that doesn't look like fruit any more.
+- Gums and wattles have been redrawn. In winter, wattles are covered in yellow blossom that doesn't look like fruit any more.
 - Grass and wind in Settings can be Full, Less or Still. Less and Still are easier on slower PCs.
 
 **Your trade**
@@ -43,7 +43,7 @@ better at your own trade, and hard work wears you out.
 - You learn when people buy what you made or grew, and Miners learn when ore they dug is poured. Whoever grew what's in a meal or baked its
   bread learns from it too, and can be thanked by name.
 - The new Trades app shows your levels. At some of them you pick a perk, like hearing when your tray's ready, picking a whole patch at once or
-  seeing longer in the dark of the mine.
+  lasting longer in the dark of the mine.
 - Everyone can reach level 5 in all four. After that you choose which to take further, and each one after your first takes longer.
 - Hungry drivers buy pastries for lunch, so a bakery can feed people without a kitchen.
 - Staff learn as well. They get quicker at the work they do, and in time a cook can make Good food of any dish one of you has made Good.
@@ -53,15 +53,16 @@ better at your own trade, and hard work wears you out.
 - Chopping, digging, building and fast work at a bench wear you out. When you're worn out you're slower, but you never have to stop.
 - Sitting down gets it back, and faster after food or a drink. Eating with a friend lasts longer. Only a good night's sleep fixes everything.
 - You can eat and drink now. Pick some food on your hotbar and press T.
-- Everyone has a water bottle. Fill it at the tank, a garden tap or the new sink, and T takes a sip wherever you are. Nobody drinks from the
-  tank any more.
-- The host can turn tiredness off for the save, under Players in the Esc menu.
+- Everyone has a water bottle. Fill it at the tank, a garden tap or the new sink, and T takes a sip wherever you are.
+- Your energy's the bar at the bottom left. The host can turn tiredness off for the save, under Players in the Esc menu. It's on in older
+  saves too.
 
 **Working at the benches**
 
 - Benches only get on with it while somebody's there. Drag the saw, swing the hammer or pump the bellows, and the faster you go the sooner
   it's done. Holding the button works too, and so does just standing there, only slower.
-- Two of you can work at one bench, and staff can do it too. Nothing gets made overnight.
+- Two of you can work at one bench, though an anvil only has room for one. Staff on Whatever's needed do it too, and so do Stockers with
+  nothing to carry. Benches stop overnight.
 - Gravel's made at the workbench now.
 
 **Running the place**
@@ -109,7 +110,7 @@ better at your own trade, and hard work wears you out.
 
 - Everyone playing together needs this version. Older saves open fine, but once you've played one here, older versions can't open it.
 - In an older save the date's worked out from the day you're on, what's already planted finishes growing, and research keeps everything
-  you've opened.
+  you've opened. Everyone's research points become one lot, as many as whoever had the most left.
 
 ## 0.17.0 (25 December 2026)
 
