@@ -171,6 +171,8 @@ func morning(ended: float, been_here: Array) -> void:
 
 	# The crops: watered, rained on, or left to wait.
 	var soils := {}
+	# {what: how many tiles} that had none, for the morning card.
+	var went_dry := {}
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
 		var is_wet: bool = soil.get("watered", -1) == day or rained and not Water.is_covered(state, [cell])
@@ -178,6 +180,10 @@ func morning(ended: float, been_here: Array) -> void:
 		var after := Garden.overnight(soil, day, is_wet, by == "" or by in been_here)
 		if after != soil:
 			soils[cell] = after
+		if not is_wet and Garden.is_growing(soil, day) and not Garden.is_dead(after):
+			went_dry[soil.what] = went_dry.get(soil.what, 0) + 1
+	if not went_dry.is_empty():
+		land.today.went_dry = went_dry
 
 	# The sprinklers joined to the tank water tomorrow's crops, for as long as there's water in it.
 	var tank := Water.tank_in(state)
@@ -351,9 +357,7 @@ func water_row(name: String, slot: int, cells: Array) -> String:
 			continue
 		if not reaches(spot, cell, land.in_the_way()):
 			continue
-		var wet: Dictionary = state.soil[cell].duplicate()
-		wet.watered = state.day
-		soils[cell] = wet
+		soils[cell] = Garden.watered(state.soil[cell], state.day)
 		has -= 1
 	if soils.is_empty():
 		return CAN_EMPTY if has <= 0 else NOTHING_TO_WATER

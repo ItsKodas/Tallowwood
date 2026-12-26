@@ -9,6 +9,7 @@ const NOT_YET := "Nothing to learn here yet. Trades turn up as the stop grows."
 const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
 	Trades.BAKER: "You learn when people buy what you've baked, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
+	Trades.GROWER: "You learn when people buy crops you've planted, and more the better they are. Keep them watered and pick them the day they're ripe. Anyone can water or pick yours, and they're still yours. If staff pick one that nobody's watered by hand, the best it can be is Good. Wheat doesn't count. Friends who grow too learn from each other's.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
@@ -29,16 +30,18 @@ const NEXT_AT := "You get a perk to pick at level %d."
 const ALL_YOURS := "Every perk's yours."
 const YOURS := "Yours"
 const PICK := "Pick this"
-const NOBODY := {Trades.COOK: "Nobody yet. Some who like your food will be back.", Trades.BAKER: "Nobody yet. Some who like your baking will be back."}
+const NOBODY := {Trades.COOK: "Nobody yet. Some who like your food will be back.", Trades.BAKER: "Nobody yet. Some who like your baking will be back.",
+	Trades.GROWER: "Nobody yet. Some who like what you grow will be back."}
 const MORE := "And %d more."
 const MOST_SHOWN := 8
-const ON_BOARD := {Trades.COOK: "Which dish is yours?", Trades.BAKER: "Which bake is yours?"}
-const NONE_KNOWN := "Bake something first."
+const ON_BOARD := {Trades.COOK: "Which dish is yours?", Trades.BAKER: "Which bake is yours?", Trades.GROWER: "Which crop is yours?"}
+const NONE_KNOWN := {Trades.COOK: "Make something first.", Trades.BAKER: "Bake something first.", Trades.GROWER: "Plant something first."}
 const NOTHING := "None"
 const NO_BOARD := "No menu board's showing it right now."
+const NO_SIGN := "It isn't up on the road sign right now."
 const SHARED := "%s signs it too, so you take a day each."
 const SHARED_BY := "%s sign it too, so you take a day each."
-const HEARS := ["trade", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit"]
+const HEARS := ["trade", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit", "promote"]
 const WORDS := Brush.WORDS - 1
 const INNER := ParkingApp.INNER
 # How often it looks at who's due again.
@@ -274,7 +277,7 @@ static func _dish_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var mine := Perks.signs(state, me, trade)
 	var dishes := Perks.to_sign(state, trade, mine)
 	if dishes.is_empty():
-		return [["words", NONE_KNOWN, Chunky.FAINT]]
+		return [["words", NONE_KNOWN[trade], Chunky.FAINT]]
 	var out := [["words", ON_BOARD[trade], Chunky.FAINT], ["dishes", dishes, mine]]
 	if mine != "":
 		var others: Array = state.get("perks", {}).keys().filter(func(id): return id != me and Perks.signs(state, id, trade) == mine and Whose.name_of(state, id) != "") \
@@ -282,7 +285,10 @@ static func _dish_parts(state: Dictionary, me: String, trade: String) -> Array:
 		others.sort()
 		if not others.is_empty():
 			out.append(["words", (SHARED if others.size() == 1 else SHARED_BY) % Things.names(others), Brush.LIGHT])
-		if not state.get("promo_lit", Promotion.NOTHING_LIT).boards.values().any(func(board): return board.meal == mine):
+		if trade == Trades.GROWER:
+			if not mine in state.get("promotes", []):
+				out.append(["words", NO_SIGN, Chunky.FAINT])
+		elif not state.get("promo_lit", Promotion.NOTHING_LIT).boards.values().any(func(board): return board.meal == mine):
 			out.append(["words", NO_BOARD, Chunky.FAINT])
 	return out
 
@@ -326,7 +332,7 @@ func _made(part: Array) -> Control:
 			for dish: String in part[1] + [""]:
 				var button := ChunkyButton.new([{"icon": dish}] if dish != "" else [{"words": NOTHING, "size": WORDS}],
 					func(): Session.ask("signature", {"trade": trade, "dish": dish}), dish == part[2])
-				button.tooltip_text = MealOrders.dish_words(dish) if dish != "" else ""
+				button.tooltip_text = "" if dish == "" else Promotion.short_name(dish) if trade == Trades.GROWER else MealOrders.dish_words(dish)
 				dish_buttons[dish] = button
 				flow.add_child(button)
 			return flow

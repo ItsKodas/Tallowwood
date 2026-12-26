@@ -2,7 +2,8 @@ class_name Trades
 extends RefCounted
 
 # Friends' trades. Whoever makes something is better at it the more people have bought theirs (Learning), and how good it is goes by that
-# and by how careful they were. The Cook's work is every dish, and the Baker's is whatever comes out of our own oven.
+# and by how careful they were. The Cook's work is every dish, the Baker's is whatever comes out of our own oven, and the Grower's is every
+# crop that's food: wheat can't carry a name.
 # state.trades is {player's id (Whose): {trade: how much they've learnt}}.
 # Anybody can get to FREE_TO in every trade. Past it they've to say they're taking it further, and each one after their first costs more to
 # (TIMES): state.further is {player's id: [the trades they are, their first in front]}. Till they've said, they stay at FREE_TO and what they
@@ -12,10 +13,11 @@ extends RefCounted
 
 const COOK := "cook"
 const BAKER := "baker"
-const NAMES := {COOK: "Cook", BAKER: "Baker"}
+const GROWER := "grower"
+const NAMES := {COOK: "Cook", BAKER: "Baker", GROWER: "Grower"}
 const MOST := 10
 # Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster.
-const EACH := {COOK: 100.0, BAKER: 130.0}
+const EACH := {COOK: 100.0, BAKER: 130.0, GROWER: 250.0}
 const FREE_TO := 5
 # How many times as much levels past FREE_TO take, in the first trade taken further, the second and so on.
 const TIMES := [1.0, 1.5, 2.0, 2.5, 3.0]
@@ -26,22 +28,25 @@ const PLAIN := 1
 const GOOD := 2
 const RIPPER := 3
 const WORDS := {PLAIN: "Plain", GOOD: "Good", RIPPER: "Ripper"}
-# How careful it has to be, from 0 to 1, by level from the first. Nobody makes a Ripper before RIPPER_FROM.
-const GOOD_NEEDS := [0.8, 0.8, 0.75, 0.7, 0.7, 0.65, 0.65, 0.65, 0.65, 0.65]
-const RIPPER_NEEDS := [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.8, 0.8, 0.75]
+# How careful it has to be, from 0 to 1, by level from the first. Nobody makes a Ripper before RIPPER_FROM. A crop's marks are few and far
+# apart (Garden.care), so the Grower has its own.
+const _GOOD_NEEDS := [0.8, 0.8, 0.75, 0.7, 0.7, 0.65, 0.65, 0.65, 0.65, 0.65]
+const _RIPPER_NEEDS := [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.8, 0.8, 0.75]
+const GOOD_NEEDS := {COOK: _GOOD_NEEDS, BAKER: _GOOD_NEEDS, GROWER: [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]}
+const RIPPER_NEEDS := {COOK: _RIPPER_NEEDS, BAKER: _RIPPER_NEEDS, GROWER: [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.9, 0.9, 0.85]}
 const RIPPER_FROM := 4
 # When a friend finishes yours in time it's at least this careful, and Good even for somebody new, so helping can't hurt.
 const HELPED_WELL := 0.7
-# What a tip is of the price, and the most one customer leaves, and leaves for bakes. Bakes go off the shelf, dearer than meals and a few at a
-# time, so without that they'd bring in twice what meals do.
+# What a tip is of the price, and the most one customer leaves, and leaves for bakes or for crops. Those go off the shelf, a few at a time, so
+# without that they'd bring in more than meals do, crops most of all.
 const SHARES := {GOOD: 0.1, RIPPER: 0.25}
 const MOST_TIP := 10
-const MOST_BAKED_TIP := 3.0
+const MOST_SHELF_TIPS := {"worth_baked": 3.0, "worth_grown": 2.0}
 
 
 # The trade something's the work of, or "".
 static func of_item(item: String) -> String:
-	return COOK if Dishes.is_dish(item) else BAKER if Baking.is_home(item) else ""
+	return COOK if Dishes.is_dish(item) else BAKER if Baking.is_home(item) else GROWER if Things.CROPS.has(item) and Ages.is_food(item) else ""
 
 
 # How good some food is, or 0 with nothing to say so.
@@ -122,12 +127,12 @@ static func rescaled(learnt_so_far: float, trade: String, was: float, now: float
 
 
 # What comes of being this careful, at this level.
-static func grade(at_level: int, care: float) -> int:
+static func grade(at_level: int, care: float, trade := COOK) -> int:
 	var i := clampi(at_level, 1, MOST) - 1
 	# Four out of five is a hair under 0.8.
-	if care + 0.0001 >= RIPPER_NEEDS[i]:
+	if care + 0.0001 >= RIPPER_NEEDS[trade][i]:
 		return RIPPER
-	return GOOD if care + 0.0001 >= GOOD_NEEDS[i] else PLAIN
+	return GOOD if care + 0.0001 >= GOOD_NEEDS[trade][i] else PLAIN
 
 
 # The stamp for what whoever goes by this name made: whose it is, and how good. No care (under 0) is when nobody judged it, and staff
@@ -135,7 +140,7 @@ static func grade(at_level: int, care: float) -> int:
 static func mark(state: Dictionary, name: String, trade: String, care: float, is_helped := false) -> Dictionary:
 	var out := Whose.mark(state, name)
 	if care >= 0.0 and out.has("by") and not Whose.is_staff(out.by):
-		out.grade = maxi(grade(level(state, out.by, trade), care), GOOD if is_helped and care >= HELPED_WELL else PLAIN)
+		out.grade = maxi(grade(level(state, out.by, trade), care, trade), GOOD if is_helped and care >= HELPED_WELL else PLAIN)
 	return out
 
 
@@ -167,8 +172,8 @@ static func how_many(lots: Array) -> String:
 # What to tell somebody who's just got to a level.
 static func up_words(trade: String, at_level: int) -> String:
 	var i := at_level - 1
-	var is_good_easier: bool = GOOD_NEEDS[i] < GOOD_NEEDS[i - 1]
-	var is_ripper_easier: bool = RIPPER_NEEDS[i] < RIPPER_NEEDS[i - 1]
+	var is_good_easier: bool = GOOD_NEEDS[trade][i] < GOOD_NEEDS[trade][i - 1]
+	var is_ripper_easier: bool = RIPPER_NEEDS[trade][i] < RIPPER_NEEDS[trade][i - 1]
 	var then := ""
 	if at_level == 2:
 		then = " From level %d your best can be Ripper." % RIPPER_FROM

@@ -256,8 +256,15 @@ var _swing := 0.0
 var _has_hit := false
 # This press has been chopping, so it doesn't go on to build something.
 var _is_gathering := false
+# Whether Shift was down as this swing started, to pick a whole patch (Perks.ARMFUL).
+var _is_armful := false
 # Where a row to water starts, while it's being dragged out, or null.
 var _row_from: Variant = null
+# How long till my hoe's ready again, by the host's own rule (Homestead.is_too_soon), and the rows let go of before then: [slot, cells].
+var _until_dig := 0.0
+var _rows_waiting := []
+# What the row would do, worked out again only when the row or the land changes: [what it was worked out for, tiles, friend's name].
+var _row_work := []
 # From Drafting.
 var _draws_by := Drafting.PAINT
 var _cell := Vector2i.ZERO
@@ -908,6 +915,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_quiet_for[text] -= seconds
 		if _quiet_for[text] <= 0.0:
 			_quiet_for.erase(text)
+	_until_dig -= seconds
+	if _until_dig <= 0.0 and not _rows_waiting.is_empty():
+		var row: Array = _rows_waiting.pop_front()
+		_send_hoe_row(row[0], row[1])
 	for cell in _just_hit.keys():
 		_just_hit[cell] -= seconds
 		if _just_hit[cell] <= 0.0:
@@ -937,6 +948,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	# Away from the stop my hands stand down: no tool swings, nothing's placed, drawn or hung.
 	if _folks.is_away() and mode != "":
 		stop()
+	if _folks.is_asleep() or _folks.is_away():
+		_rows_waiting = []
 	if not is_free or _folks.is_asleep() or _folks.is_away() or Larks.is_busy(Session.state, Session.me):
 		_is_pressed = false
 		_was_pressed = false
@@ -1756,6 +1769,8 @@ func _step_working(seconds: float) -> void:
 	if _swing <= 0.0 and wants:
 		_swing = 1.0
 		_has_hit = false
+		# As it starts, since a quick click lets go of Shift before the pick lands.
+		_is_armful = Input.is_key_pressed(KEY_SHIFT)
 		_is_gathering = target.has("cell") or target.has("soil")
 		_folks.work = "hammer" if not _is_gathering else "" if _is_by_hand(tool) else Things.kind_of(tool)
 	is_at_it = _swing > 0.0
@@ -1770,21 +1785,35 @@ func _step_working(seconds: float) -> void:
 		_folks.land_mine()
 		if target.has("soil"):
 			_just_hit[target.soil] = LEAVE_BE_SECONDS
-			Session.ask("tend", {"cell": target.soil, "slot": slot, "does": Farming.job(Session.state, target.soil, _folks.held)})
+			var does := Farming.job(Session.state, target.soil, _folks.held)
+			if does in Farming.DIGS:
+				_until_dig = Homestead.swing_seconds(Session.state, Session.me)
+			if does == "pick" and _is_armful and _has_grown(Perks.ARMFUL):
+				Session.ask("armful", {"cell": target.soil})
+			else:
+				Session.ask("tend", {"cell": target.soil, "slot": slot, "does": does})
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
 				if Session.state.wild.has(cell) and Session.state.dents.get(cell, 0) + 1 >= Things.swings(Session.state.wild[cell], tool):
 					_just_hit[cell] = LEAVE_BE_SECONDS
+			_until_dig = Homestead.swing_seconds(Session.state, Session.me)
 			Session.ask("swing", {"slot": slot, "cells": cells})
 	if _swing <= 0.0 and not wants:
 		_folks.work = ""
 		is_at_it = false
 
 
-# A row to water: Shift as the button goes down, with the can in my hand.
+# A row to water, or with the perk to hoe or plant: Shift as the button goes down, with the can, the hoe or seeds in my hand. On something
+# ripe, Shift with anything but the can picks the patch instead.
 func _starts_row() -> bool:
-	return _folks.held in Things.CANS and Input.is_key_pressed(KEY_SHIFT)
+	if not _folks.held in Things.CANS and Farming.job(Session.state, Vector2i(_ground(_pointer).floor()), _folks.held) == "pick":
+		return false
+	return Input.is_key_pressed(KEY_SHIFT) and (_folks.held in Things.CANS or (_folks.held == Things.HOE or Garden.crop_of(_folks.held) != "") and _has_grown(Perks.LONG_ROWS))
+
+
+func _has_grown(perk: String) -> bool:
+	return Perks.has(Session.state, Whose.id_of(Session.state, Session.me), Trades.GROWER, perk)
 
 
 # Marks the row from where the button went down to the pointer, and sends it once the button's let go.
@@ -1793,25 +1822,60 @@ func _step_row() -> void:
 	if _row_from == null:
 		_stop_working()
 		_row_from = cell
-	var most := Water.can_holds(Session.state.people[Session.me])
+		_row_work = []
+	var is_can := _folks.held in Things.CANS
+	var most := Water.can_holds(Session.state.people[Session.me]) if is_can else Farming.ROW
 	var row := row_of(_row_from, cell, most)
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
-	var dry := near.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one))
+	var job := "till" if _folks.held == Things.HOE else "plant"
+	var is_for := [near, _folks.held, roadside_changes, Water.has_rained(Session.state.number, Session.state.day, Session.state.hour, Weather.forced_in(Session.state))]
+	if _row_work.is_empty() or _row_work[0] != is_for:
+		_row_work = [is_for] + _work_of(near, job, is_can)
+	var many: int = _row_work[1] if job != "plant" or is_can else mini(_row_work[1], _folks.held_count)
+	var friend: String = _row_work[2]
 	if near.size() < row.size():
 		_far_mark.visible = true
 		_far_mark.transform = _mark_over(row)
 	if not near.is_empty():
-		_put_mark(_rect_of(near), MARK if not dry.is_empty() else MARK_OFF)
+		_put_mark(_rect_of(near), MARK if many > 0 else MARK_OFF)
 	var water: int = Session.state.people[Session.me].get("water", 0)
-	note = CLOSER if near.is_empty() else Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, most]
+	var tiles := "%d %s" % [many, "tile" if many == 1 else "tiles"]
+	note = CLOSER if near.is_empty() else (Watering.NOTHING_TO_WATER if is_can else Farming.FRIENDS % friend if friend != "" else Farming.NOTHING_TO_DO) if many == 0 \
+		else "Water %s\nCan: %d of %d" % [tiles, water, most] if is_can else ("Hoe %s" if job == "till" else "Plant %s") % tiles
 	cursor = "hand"
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	if not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 		if not near.is_empty():
-			Session.ask("water_row", {"slot": slot, "cells": near})
+			if is_can or job == "plant":
+				Session.ask("water_row" if is_can else "tend_row", {"slot": slot, "cells": near})
+			elif _until_dig > 0.0:
+				_rows_waiting.append([slot, near])
+			else:
+				_send_hoe_row(slot, near)
 		_row_from = null
 		_is_pressed = false
+
+
+func _send_hoe_row(from_slot: int, cells: Array) -> void:
+	Session.ask("tend_row", {"slot": from_slot, "cells": cells})
+	_until_dig = Homestead.swing_seconds(Session.state, Session.me)
+
+
+# What a row would do to these: [how many tiles, a friend who dug some of them today or ""].
+func _work_of(near: Array, job: String, is_can: bool) -> Array:
+	var state := Session.state
+	if is_can:
+		return [near.filter(func(one: Vector2i) -> bool: return Water.needs_water(state, one)).size(), ""]
+	var many := 0
+	var friend := ""
+	for one: Vector2i in near:
+		var by := Farming.dug_by_friend(state, one, Session.me) if job == "plant" else ""
+		if by != "":
+			friend = by
+		elif Farming.job(state, one, _folks.held) == job:
+			many += 1
+	return [many, friend]
 
 
 # The tiles of a row I could water from where I stand, by the host's own rule.
@@ -2313,6 +2377,13 @@ func _tell_of_crop() -> String:
 	if Garden.is_growing(soil, state.day):
 		when += "\n" + ("Watered today" if Water.looks_watered(state, cell) else "Wilting. Needs water" if Garden.is_wilted(soil) else "Needs water")
 	var by: String = soil.get("by", "")
+	if days == 0 and state.day - soil.ready > 1:
+		when = "Ready for %d days" % (state.day - soil.ready)
+	var grade := Trades.grade_of(Garden.mark(state, soil)) if days == 0 else 0
+	if grade > Trades.PLAIN:
+		when += "\n%s if it's picked today" % Trades.WORDS[grade]
+	if by != "" and soil.get("parched", 0) > 0:
+		when += "\nWent dry %s" % ("one night" if soil.parched == 1 else "%d nights" % soil.parched)
 	return "%s\n%s%s" % [crop, when, "" if by in ["", Session.me] else "\nPlanted by %s" % by]
 
 

@@ -775,7 +775,7 @@ static func words_on(state: Dictionary, id: int) -> Array:
 			"promo", "promo_dim":
 				var item: String = promotes[promo]
 				promo += 1
-				out.append(_read_line(item, row.kind == "promo", "" if is_closed else Promotion.dim_words(state, item)))
+				out.append(_read_line(item, row.kind == "promo", "" if is_closed else Promotion.dim_words(state, item), Promotion.sign_by(state, item)))
 			"closed":
 				out.append([{"words": row.text, "tint": PlainLook.RATINGS.poor}])
 			"name", "open":

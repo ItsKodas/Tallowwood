@@ -152,8 +152,15 @@ static func board_words(item: String, by := "") -> String:
 	return "%s's %s" % [by, said_words(item)] if by != "" else short_name(item)
 
 
-# Whether a lit menu board has this name to a dish.
+# The name a crop has on the road sign, or "". No menu board shows a crop, so that's where a grower's name goes (Perks.signer).
+static func sign_by(state: Dictionary, item: String) -> String:
+	return Whose.name_of(state, Perks.signer(state, item)) if Trades.of_item(item) == Trades.GROWER else ""
+
+
+# Whether a lit menu board has this name to a dish, or the road sign to a crop.
 static func is_signed(state: Dictionary, item: String, name: String) -> bool:
+	if Trades.of_item(item) == Trades.GROWER:
+		return name != "" and item in state.get("promo_lit", NOTHING_LIT).things and sign_by(state, item) == name
 	return state.get("promo_lit", NOTHING_LIT).boards.values().any(func(board): return board.lit and board.meal == item and board.get("by", "") == name)
 
 

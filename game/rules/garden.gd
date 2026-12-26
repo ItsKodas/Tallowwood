@@ -6,6 +6,8 @@ extends RefCounted
 # from is when this lot of it started, ready is when it can be picked, and left is how many more times. watered is the last day
 # it was watered and dry is how many dry days it has had in a row. A crop that dry for too long has dead set on it. Bare soil can
 # have worn, how worn it is, and claimed, the day one of us dug it.
+# For how good it comes out (care), parched is how many nights this lot of it stood dry that count against it, and tended is set once a
+# player's watered it. Neither is there till it's needed.
 
 const BARE := {"what": ""}
 # The day a crop was last watered, for one that hasn't been yet.
@@ -17,6 +19,12 @@ const STAGES := 4
 const FRESH := 0
 const SETTLING := 1
 const ROUGH := 2
+# What comes off a crop's care for a night it stood dry, for a day it stood ripe, and the most that waiting ripe can. One no player had
+# a hand in is never worth more than UNTENDED.
+const PARCHED := 0.2
+const LATE := 0.05
+const MOST_LATE := 0.2
+const UNTENDED := 0.8
 
 
 static func is_planted(soil: Dictionary) -> bool:
@@ -66,6 +74,7 @@ static func overnight(soil: Dictionary, day: int, is_watered: bool, counts: bool
 	out.ready = soil.ready + 1
 	if counts:
 		out.dry = soil.get("dry", 0) + 1
+		out.parched = soil.get("parched", 0) + 1
 		if out.dry >= Water.DIES_AT:
 			out.dead = true
 	return out
@@ -91,6 +100,10 @@ static func fill_in(soil: Dictionary, day: int) -> void:
 		soil.dry = 0
 	if soil.has("dead") and not soil.dead is bool:
 		soil.erase("dead")
+	if soil.has("parched") and (not soil.parched is int or soil.parched < 0):
+		soil.erase("parched")
+	if soil.has("tended") and not soil.tended is bool:
+		soil.erase("tended")
 
 
 static func days_left(soil: Dictionary, day: int) -> int:
@@ -121,7 +134,29 @@ static func plant(what: String, day: int, by := "") -> Dictionary:
 static func picked(soil: Dictionary, day: int) -> Dictionary:
 	if soil.left <= 1:
 		return BARE.duplicate()
-	return soil.merged({"from": day, "ready": day + Things.CROPS[soil.what].again, "left": soil.left - 1, "watered": day, "dry": 0}, true)
+	var out := soil.merged({"from": day, "ready": day + Things.CROPS[soil.what].again, "left": soil.left - 1, "watered": day, "dry": 0}, true)
+	# The next lot starts with full marks.
+	out.erase("parched")
+	out.erase("tended")
+	return out
+
+
+# This soil once a player's watered it.
+static func watered(soil: Dictionary, day: int) -> Dictionary:
+	return soil.merged({"watered": day, "tended": true}, true)
+
+
+# How well a ripe crop was looked after, from 0 to 1, if it's picked today. A player picking it is a hand in it too.
+static func care(soil: Dictionary, day: int, is_by_staff := false) -> float:
+	var out := maxf(1.0 - PARCHED * soil.get("parched", 0) - minf(LATE * maxi(day - soil.ready, 0), MOST_LATE), 0.0)
+	return minf(out, UNTENDED) if is_by_staff and not soil.get("tended", false) else out
+
+
+# The stamp for it as it's picked: it's whoever planted it's, whoever picks it. Wheat carries none.
+static func mark(state: Dictionary, soil: Dictionary, is_by_staff := false) -> Dictionary:
+	if Trades.of_item(soil.what) != Trades.GROWER:
+		return {}
+	return Trades.mark(state, soil.get("by", ""), Trades.GROWER, care(soil, state.day, is_by_staff))
 
 
 # Which crop this grows into, or "".
@@ -136,6 +171,41 @@ static func is_soil(one: Variant) -> bool:
 	if not one is Dictionary or not one.get("what") is String:
 		return false
 	return one.what == "" or Things.CROPS.has(one.what) and ["planted", "from", "ready", "left"].all(func(field): return one.get(field) is int)
+
+
+# What a crop's tiles are called in a line: {what: how many tiles}, most first, as "tomatoes on 3 tiles, lettuces on 1 tile". Past so many
+# kinds the rest are only counted, if most isn't 0.
+static func on_tiles(many: Dictionary, most := 0) -> String:
+	var kinds := many.keys()
+	kinds.sort_custom(func(a, b): return many[a] > many[b] or many[a] == many[b] and a < b)
+	var said := kinds.slice(0, most) if most > 0 else kinds
+	var out := ", ".join(said.map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), many[what], "tile" if many[what] == 1 else "tiles"]))
+	return out if said.size() == kinds.size() else "%s and %d more %s" % [out, kinds.size() - said.size(), "crop" if kinds.size() - said.size() == 1 else "crops"]
+
+
+# {what: how many tiles} of every one that is_so (a Callable given the tile and its soil).
+static func count(state: Dictionary, is_so: Callable) -> Dictionary:
+	var out := {}
+	for cell: Vector2i in state.soil:
+		var soil: Dictionary = state.soil[cell]
+		if is_planted(soil) and is_so.call(cell, soil):
+			out[soil.what] = out.get(soil.what, 0) + 1
+	return out
+
+
+# Every ripe tile of the same crop joined side to side to this one, that can_reach (a Callable given a tile), the nearest first, up to most.
+static func patch(state: Dictionary, cell: Vector2i, can_reach: Callable, most: int) -> Array:
+	var what: String = state.soil.get(cell, {}).get("what", "")
+	var out := [cell]
+	var at := 0
+	while at < out.size() and out.size() < most:
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+			var next: Vector2i = out[at] + way
+			var soil: Dictionary = state.soil.get(next, {})
+			if out.size() < most and not next in out and soil.get("what", "") == what and is_ripe(soil, state.day) and can_reach.call(next):
+				out.append(next)
+		at += 1
+	return out
 
 
 # How many tiles of each can be picked on this day.

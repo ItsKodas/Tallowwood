@@ -37,6 +37,10 @@ static func new_in(state: Dictionary, change: Dictionary) -> Array:
 		"soil":
 			if change.soil is Dictionary:
 				_add(seen, change.soil.get("what"))
+		"garden":
+			for soil: Variant in change.soil.values():
+				if soil is Dictionary:
+					_add(seen, soil.get("what"))
 		"work":
 			if change.work is Dictionary:
 				_add_ready(seen, change.work)

@@ -14,6 +14,11 @@ const BAKERS_CLOCK := "bakers_clock"
 const AGAIN := "again"
 const LOW_FLAME := "low_flame"
 
+const ROUNDS := "rounds"
+const HANDS_OFF := "hands_off"
+const ARMFUL := "armful"
+const LONG_ROWS := "long_rows"
+
 const WANTED := "wanted"
 const LOW := "low"
 const EAR := "ear"
@@ -52,9 +57,23 @@ const OF := {
 		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED, "needs": "menu_board",
 			"words": "Pick a bake to put your name to. A menu board showing it says it's yours."},
 	},
+	Trades.GROWER: {
+		ROUNDS: {"name": "Paddock rounds", "icon": "sun", "branch": 0,
+			"words": "Your morning card also says what went dry last night, what'll be ripe tomorrow and what the weather's going to do."},
+		HANDS_OFF: {"name": "Hands off", "icon": "water", "branch": 0, "after": ROUNDS,
+			"words": "At 5 pm you're told if anything you planted hasn't had water today."},
+		ARMFUL: {"name": "Armful", "icon": "lettuces", "branch": 1,
+			"words": "Hold Shift and click a ripe crop to pick the whole patch, as far as you can reach and carry."},
+		LONG_ROWS: {"name": "Long rows", "icon": "hoe", "branch": 1, "after": ARMFUL,
+			"words": "Hold Shift and drag to hoe or plant a whole row, like you can with the watering can."},
+		REMEMBERED: {"name": "Remembered", "icon": "contacts", "branch": 2,
+			"words": "See who comes back for what you grow, what they've had of yours and when they're due."},
+		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED,
+			"words": "Pick a crop to put your name to. The road sign says it's yours whenever it's up there."},
+	},
 }
 # What the stop has to have opened for a trade's work.
-const WORKS_AT := {Trades.COOK: "prep_table", Trades.BAKER: "oven"}
+const WORKS_AT := {Trades.COOK: "prep_table", Trades.BAKER: "oven", Trades.GROWER: "hoe"}
 const BRANCHES := 3
 const PICK := "You've got a perk to pick, in Trades on your phone."
 const PICK_MANY := "You've got %d perks to pick, in Trades on your phone."
@@ -154,7 +173,7 @@ static func signs(state: Dictionary, player: String, trade: String) -> String:
 
 # Whether anybody can put their name to it: only what the stop's come across and could make, or it'd give away what's still to come.
 static func can_sign(state: Dictionary, trade: String, dish: String) -> bool:
-	var at: String = Dishes.made_at(dish) if Dishes.is_dish(dish) else "oven"
+	var at: String = Dishes.made_at(dish) if Dishes.is_dish(dish) else WORKS_AT.get(Trades.of_item(dish), "")
 	return Trades.of_item(dish) == trade and Things.ITEMS.has(dish) and Unlocks.is_open(state, at) and Discovered.knows(state, dish)
 
 

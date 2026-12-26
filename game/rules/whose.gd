@@ -22,12 +22,17 @@ const LINES := {
 	"warm": ["Tell {by} it smells unreal."],
 	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
 	"warm_self": ["That smells unreal, {by}."],
-	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one plate, and "these are" for more or for chips.
+	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one, and "these are" for more or for chips.
 	"signature": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
 	"signature_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
 	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
 	"lots": ["{by} grew this lot? Looks a treat."],
 	"fresh": ["Straight out of {by}'s garden, eh?"],
+	# And to a crop on the road sign.
+	"signature_grew": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the sign. Good call."],
+	"signature_grew_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the sign, {by}. Good call."],
+	"ripper_grew": ["{by} grew this? That's a ripper.", "Haven't seen any this good in years. Tell {by} from me."],
+	"ripper_grew_self": ["You grew this, {by}? That's a ripper.", "Haven't seen any this good in years, {by}."],
 	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],
 	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}."],
 	"took": ["{by} took my order. Tell {by} thanks.", "Say thanks to {by} for taking my order."],
@@ -156,10 +161,14 @@ static func lines_for(one: Dictionary, is_to_them: bool, is_signed := false) -> 
 				kinds.append("warm_self" if is_to_them else "warm")
 			if one.many == 1 and not Dishes.is_hot(one.item) and not is_to_them:
 				kinds.append("one")
-		"grew" when not is_to_them:
-			if one.many > 1:
+		"grew":
+			if Trades.grade_of(one) == Trades.RIPPER:
+				kinds.append("ripper_grew_self" if is_to_them else "ripper_grew")
+			if is_signed:
+				kinds.append("signature_grew_self" if is_to_them else "signature_grew")
+			if one.many > 1 and not is_to_them:
 				kinds.append("lots")
-			if one.is_fresh:
+			if one.is_fresh and not is_to_them:
 				kinds.append("fresh")
 	return kinds.reduce(func(all, kind): return all + LINES[kind], [])
 

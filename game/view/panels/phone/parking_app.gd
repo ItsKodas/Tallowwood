@@ -18,7 +18,7 @@ const CAR_SPACE := "Car space"
 # Who the count can't tell you about, when they've nowhere at all.
 const ALSO := {"truck": "Delivery truck", "semi": "Big rigs"}
 # What can change how many park, or the room for a pallet.
-const COUNTS_AFTER := ["build", "no_parking", "parking", "wild", "piece", "soil", "plans", "wanted", "roof", "unroof"]
+const COUNTS_AFTER := ["build", "no_parking", "parking", "wild", "piece", "soil", "garden", "plans", "wanted", "roof", "unroof"]
 # The side panel, and the room round what's in it, as Storage has it.
 const WIDE := 300.0
 const PAD := 8.0

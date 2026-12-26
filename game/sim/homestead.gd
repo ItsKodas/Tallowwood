@@ -1345,6 +1345,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"tend":
 			return farming.tend(name, args.cell, args.slot, str(args.get("does", ""))) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT}) else NONSENSE
+		"armful":
+			return farming.armful(name, args.cell) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
+		"tend_row":
+			return farming.row(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"clear_soil":
 			return farming.clear(name, args.cell, str(args.get("what", Farming.ANYTHING))) if _are(args, {"cell": TYPE_VECTOR2I}) else NONSENSE
 		"fill":

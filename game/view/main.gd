@@ -129,6 +129,8 @@ var talk: Talk
 var _picking_post := ""
 var _wheel: MoodWheel
 var _signs_are_old := false
+# How many tiles were dug when I last looked at the foot of the walls.
+var _soil_tiles := -1
 # A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
 var _walls_are_old := false
 var _sounds := Sounds.new()
@@ -1338,6 +1340,7 @@ func is_at_stop() -> bool:
 # Everything at the stop drawn afresh from Session.state, as on joining and on coming home.
 func _draw_stop() -> void:
 	var state := Session.state
+	_soil_tiles = -1
 	shown = state
 	for part in _stop_parts():
 		part.visible = true
@@ -1842,10 +1845,15 @@ func _on_changed(change: Dictionary) -> void:
 			"soil":
 				_fields.change(change.cell)
 				_houses.ground_changed()
+				_soil_tiles = Session.state.soil.size()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
 					_fields.change(cell)
+				# Watering and picking leave the same tiles dug.
+				if _soil_tiles != Session.state.soil.size():
+					_houses.ground_changed()
+				_soil_tiles = Session.state.soil.size()
 				# Rain or a sprinkler changed how full they are.
 				var tanks: Dictionary = change.tanks
 				for id: int in tanks:
@@ -1856,7 +1864,7 @@ func _on_changed(change: Dictionary) -> void:
 				if change.by != Session.me or not change.does in Farming.DIGS:
 					folks.reach_for(change.by)
 				if change.by == Session.me:
-					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5, true, change.get("grades", {}))
 			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
 			"watered", "poured":
 				folks.reach_for(change.by)
@@ -1925,6 +1933,7 @@ func _on_changed(change: Dictionary) -> void:
 			"in_space":
 				_highway.show_parked(Session.state.in_spaces, Session.state.builds)
 			"build":
+				_soil_tiles = -1
 				# It goes on top of any soil there.
 				if change.build != null:
 					for cell in Plot.cells_of(change.build):
@@ -1939,6 +1948,7 @@ func _on_changed(change: Dictionary) -> void:
 				_strings.change(change.id)
 				hands.string_changed(change.id)
 			"piece":
+				_soil_tiles = -1
 				if change.get("moved", false):
 					_walls_are_old = true
 				else:
@@ -2146,6 +2156,9 @@ func _on_changed(change: Dictionary) -> void:
 				_trip_from.clear()
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
+	# Whose crop the road sign says it is can change with these.
+	if change.do in ["perks", "renamed", "player", "morning"]:
+		_signs_are_old = true
 	if panel is StoragePanel and panel.is_other_pile():
 		open_build(panel.id)
 	elif panel is StockpilePanel and change.do in ["build", "wanted", "person"]:
@@ -2296,9 +2309,11 @@ func _show_made(made: Dictionary) -> void:
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
-func _float_goods(gives: Dictionary, at: Vector2, is_stop := true) -> void:
+# grades is {how good: how many} when it's all one item and there's more to say than how many.
+func _float_goods(gives: Dictionary, at: Vector2, is_stop := true, grades := {}) -> void:
 	for item in gives:
-		_overlay.float_up(item, "+%d" % gives[item], at, -1, is_stop)
+		for grade: int in grades if not grades.is_empty() else {0: gives[item]}:
+			_overlay.float_up(item, "+%d%s" % [grades.get(grade, gives[item]), Trades.after(grade)], at, -1, is_stop)
 
 
 func _spot_of(player: String) -> Vector2:
