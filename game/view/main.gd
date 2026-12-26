@@ -798,8 +798,9 @@ func _hold_still(delta: float) -> void:
 		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
 
 
-# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
+# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
 func _place_people(delta: float) -> void:
+	hud.place_energy()
 	var bar := hud.bar_room()
 	var is_shown := hud.visible and not build_mode.is_on and not map.visible
 	var highest := maxf(hud.corner().end.y, _guide.bottom())
@@ -808,8 +809,13 @@ func _place_people(delta: float) -> void:
 	if deeds_card.visible:
 		highest = maxf(highest, deeds_card.get_global_rect().end.y)
 	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
-	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
-	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
+	people_list.step(delta, folks, is_shown, bar, hud.lowest_left(), highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
+	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else hud.lowest_left())
+	var corners: Array[Rect2] = []
+	for one: Control in [people_list, orders_list, hud.energy]:
+		if one.is_visible_in_tree():
+			corners.append(one.get_global_rect())
+	hud.keep_line_clear(corners)
 
 
 # Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
@@ -2492,6 +2498,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_business(BusinessPanel.SIGN)
 	elif build.what == Mailbox.WHAT:
 		_open(PaperPanel.new(id))
+	elif build.what == Sharpening.ANVIL and Sharpening.next_for(Session.state.people[Session.me], _held_item()) != "":
+		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting(id)
 	elif Hands.is_seat(build):
@@ -2525,8 +2533,6 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 			around.news.say(why, 4.0)
 	elif build.what == Smelting.FURNACE:
 		_use_furnace(id)
-	elif build.what == Sharpening.ANVIL:
-		_use_anvil(id)
 	elif build.what == "menu_board":
 		# Its meal's chosen on its till's card in Y. A till in no shop has none.
 		var till := Promotion.till_of(Session.state, id)
@@ -3734,7 +3740,9 @@ func _what_now() -> Array:
 			var is_empty: bool = Bag.count(build.slots, Things.piled_in(build.what)) == 0
 			return [{"words": Things.BUILDS[build.what].name + (", empty" if is_empty else "")}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
-			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put in what matches"}]
+			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything" if StoragePanel.is_for_taking(build) else "Put in what matches"}]
+		if build.what == Sharpening.ANVIL and Sharpening.next_for(state.people[Session.me], _held_item()) != "":
+			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		if build.what == "prep_table":
@@ -3748,8 +3756,6 @@ func _what_now() -> Array:
 			var by := Homestead.hands_on_by(state, hands.usable())
 			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0 and not (Smelting.is_cast_cool(build, Ages.cook_now) and Smelting.casting(build).by == Session.me)
 			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
-		if build.what == Sharpening.ANVIL:
-			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])

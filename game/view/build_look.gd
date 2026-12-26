@@ -230,7 +230,7 @@ static func standing_at(build: Dictionary, high := 0.0) -> Transform3D:
 
 
 # The room each slot's goods have.
-static func spaces(what: String) -> Array[AABB]:
+static func spaces(what: String, many := 0) -> Array[AABB]:
 	var out: Array[AABB] = []
 	match what:
 		"pile":
@@ -239,6 +239,11 @@ static func spaces(what: String) -> Array[AABB]:
 			for y in 2:
 				for x in 4:
 					out.append(AABB(Vector3(-0.9 + x * 0.455, 0.2 + y * 0.46, -0.4), Vector3(0.43, 0.44, 0.8)))
+		"crate" when many > 4:
+			# The one by the old shack, which came with more in it.
+			for z in 2:
+				for x in 4:
+					out.append(AABB(Vector3(-0.38 + x * 0.19, 0.1, -0.38 + z * 0.39), Vector3(0.18, 0.62, 0.36)))
 		"crate":
 			for z in 2:
 				for x in 2:
@@ -278,7 +283,7 @@ static func contents(what: String, slots: Array) -> Mesh:
 		var many := Bag.count(slots, item)
 		return heap(item, 0 if many == 0 else maxi(ceili(float(many) * GoodsLook.HEAP / most), GoodsLook.LEAST_HEAP))
 	var blocks := Blocks.new()
-	var room := spaces(what)
+	var room := spaces(what, slots.size())
 	for i in slots.size():
 		if slots[i] != null:
 			GoodsLook.pile(blocks, slots[i].item, slots[i].count, room[i])
