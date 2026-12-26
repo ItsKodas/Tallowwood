@@ -265,7 +265,8 @@ func _redo_tip() -> void:
 	var is_food := not left_under().is_empty()
 	if tooltip_text == "" or is_food != _tip is FoodTip:
 		# Never straight away: this is often the mouse leaving me, and if it's going onto the tip, hiding that part way through crashes
-		# the engine (Godot 4.8 keeps hold of the window under the mouse).
+		# the engine (Godot 4.8 keeps hold of the window under the mouse). So does taking anything with a tip out of the tree from
+		# mouse_exited or mouse_entered.
 		_tip.get_window().hide.call_deferred()
 	elif not is_food and _tip.text != tooltip_text:
 		_tip.text = tooltip_text
