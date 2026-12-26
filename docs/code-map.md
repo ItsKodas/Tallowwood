@@ -44,7 +44,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   backpacks and storage slots.
 - `Places` is everywhere a person can be, a row each: the stop, Wal's cab, town and the mine. A person's `where` says
   which. Each has its own spot on the host's map, far from the rest, and its own list of what can be done there.
-- Some rules work things out instead of saving or sending them. `Weather` comes from the land's number and the day.
+- `Seasons` says what season a day's in, how the date's written, and what can be planted then. The day itself is still
+  one number that counts up from 1. `state.seasons_from` is the first day with seasons: 1 on new land, and the morning
+  after it's opened for a save from before them, so rain that's already fallen stays as it was.
+- Some rules work things out instead of saving or sending them. `Weather` comes from the land's number, the day and the
+  season.
   `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` and `Names` come from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - **Who comes back.** `FamiliarFaces` has the rules and `state.faces`: what each one drives, who they know and for what, what

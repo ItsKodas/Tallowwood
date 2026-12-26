@@ -201,7 +201,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 
 ### Later, and not promised
 
-- **The four seasons:** Storms, The Wet, The Mild and The Dry, each with its own crops and crowd. The game has weather, but no seasons yet.
+- **A year with four seasons:** autumn, winter, spring and summer, thirty days each, matched to Queensland: a dry winter, and a summer that ends in the wet with Christmas in it. It has its own [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
 - Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.
@@ -289,7 +289,7 @@ The two complaints it found most often about games like these: it turns into cho
 **For the owner**
 
 - How much of each branch should finishing a chapter need?
-- **Does the game need a calendar?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. Either the game gets a year, or the crew chooses when those happen. Choosing fits better with friends who can't all be on.
+- **When do a chapter's big days happen?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. The game's getting a year, and Christmas comes in it, with a late one the crew can call. The rest can go on the calendar or be the crew's to call. Calling them fits better with friends who can't all be on.
 - How the staff limits of one to four spread over the nine chapters.
 - How someone who joins a late save catches up on trades and tools. (They already get a fair share of research points.)
 - **The free download.** Steam's rules don't allow a higher price there than anywhere else, so it can't stay free on GitHub and cost $5 on Steam. This needs settling before 1 February 2027. ([The Steam page](steam-page.md#before-1-february-2027) has the detail.)
