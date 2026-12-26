@@ -276,6 +276,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   buying), `mine/`, `title/`, `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on
   new land) and `radio/` (the internet radio, including the AAC decoder under the MPL 2.0).
 - `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
+  "The Journey" (Outback Journey) is kept for the land at its wildest: it opens about two storms in three and one ordinary day in six,
+  and plays right through once. The owner wants it for very windy days, fires and floods too, as they're built.
 
 ### The rest
 
