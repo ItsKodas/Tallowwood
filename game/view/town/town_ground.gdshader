@@ -26,7 +26,6 @@ uniform vec2 jacarandas[2];
 
 const float GRAIN = 224.0;
 const float TILE = 32.0;
-const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.40, 0.38, 0.43), vec3(0.37, 0.35, 0.40), vec3(0.44, 0.42, 0.47));
 const vec3 LINES = vec3(0.91, 0.86, 0.75);
@@ -114,9 +113,10 @@ void fragment() {
 	} else if (is_gravel(at + vec2(edge * 0.4, edge * 0.3))) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
-		color = with_flowers(season_grass[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb, at, dots, patch);
-		if (wet > 0.73 + speck * 0.12) {
-			color = mix(season_dry.rgb, SOIL, step(0.86, wet + speck * 0.1));
+		color = grass_today(speck, patch, wet);
+		// None grow in this ground's dry patches.
+		if (wet <= 0.73 + speck * 0.12) {
+			color = with_flowers(color, at, dots, patch);
 		}
 	}
 	color = under_jacarandas(color, at, speck);
