@@ -2407,7 +2407,7 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine" or panel is PresentsPanel and change.do == "present":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "staff_skill", "showed", "unpaid", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
+	elif panel != null and panel.has_method("refresh") and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "staff_skill", "showed", "unpaid", "zone", "zone_name", "zone_cells", "kept_out", "trade"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
 
 
