@@ -216,10 +216,10 @@ func _has_news() -> bool:
 # Why she can't be talked to yet, or "".
 func why_not(shopper: Dictionary) -> String:
 	var it := Nadine.of(_home().state)
-	if not it.here:
-		return BUSY_EATING
 	if shopper.has("stood") and shopper.doing != "applying":
 		return IS_OFF
+	if not it.here:
+		return BUSY_EATING
 	if not shopper.doing in ["sitting", "applying"] or it.ready == Nadine.LAST and _held < 0.0:
 		return ON_HER_WAY
 	if it.ready == Nadine.LAST and _held < HOLDS:
