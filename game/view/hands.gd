@@ -260,9 +260,9 @@ var _is_gathering := false
 var _is_armful := false
 # Where a row to water starts, while it's being dragged out, or null.
 var _row_from: Variant = null
-# Where the pointer was as the button came up, while the row waits for my hoe to be ready again, and how long that still is.
-var _row_to: Variant = null
+# How long till my hoe's ready again, by the host's own rule (Homestead.is_too_soon), and the rows let go of before then: [slot, cells].
 var _until_dig := 0.0
+var _rows_waiting := []
 # What the row would do, worked out again only when the row or the land changes: [what it was worked out for, tiles, friend's name].
 var _row_work := []
 # From Drafting.
@@ -916,6 +916,9 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		if _quiet_for[text] <= 0.0:
 			_quiet_for.erase(text)
 	_until_dig -= seconds
+	if _until_dig <= 0.0 and not _rows_waiting.is_empty():
+		var row: Array = _rows_waiting.pop_front()
+		_send_hoe_row(row[0], row[1])
 	for cell in _just_hit.keys():
 		_just_hit[cell] -= seconds
 		if _just_hit[cell] <= 0.0:
@@ -945,6 +948,8 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	# Away from the stop my hands stand down: no tool swings, nothing's placed, drawn or hung.
 	if _folks.is_away() and mode != "":
 		stop()
+	if _folks.is_asleep() or _folks.is_away():
+		_rows_waiting = []
 	if not is_free or _folks.is_asleep() or _folks.is_away() or Larks.is_busy(Session.state, Session.me):
 		_is_pressed = false
 		_was_pressed = false
@@ -1792,6 +1797,7 @@ func _step_working(seconds: float) -> void:
 			for cell in cells:
 				if Session.state.wild.has(cell) and Session.state.dents.get(cell, 0) + 1 >= Things.swings(Session.state.wild[cell], tool):
 					_just_hit[cell] = LEAVE_BE_SECONDS
+			_until_dig = Homestead.swing_seconds(Session.state, Session.me)
 			Session.ask("swing", {"slot": slot, "cells": cells})
 	if _swing <= 0.0 and not wants:
 		_folks.work = ""
@@ -1801,7 +1807,7 @@ func _step_working(seconds: float) -> void:
 # A row to water, or with the perk to hoe or plant: Shift as the button goes down, with the can, the hoe or seeds in my hand. On something
 # ripe, Shift with anything but the can picks the patch instead.
 func _starts_row() -> bool:
-	if not _folks.held in Things.CANS and target.has("soil") and Farming.job(Session.state, target.soil, _folks.held) == "pick":
+	if not _folks.held in Things.CANS and Farming.job(Session.state, Vector2i(_ground(_pointer).floor()), _folks.held) == "pick":
 		return false
 	return Input.is_key_pressed(KEY_SHIFT) and (_folks.held in Things.CANS or (_folks.held == Things.HOE or Garden.crop_of(_folks.held) != "") and _has_grown(Perks.LONG_ROWS))
 
@@ -1816,16 +1822,14 @@ func _step_row() -> void:
 	if _row_from == null:
 		_stop_working()
 		_row_from = cell
-		_row_to = null
-	elif _row_to != null:
-		cell = _row_to
+		_row_work = []
 	var is_can := _folks.held in Things.CANS
 	var most := Water.can_holds(Session.state.people[Session.me]) if is_can else Farming.ROW
 	var row := row_of(_row_from, cell, most)
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
 	var job := "till" if _folks.held == Things.HOE else "plant"
-	var is_for := [near, _folks.held, roadside_changes]
+	var is_for := [near, _folks.held, roadside_changes, Water.has_rained(Session.state.number, Session.state.day, Session.state.hour, Weather.forced_in(Session.state))]
 	if _row_work.is_empty() or _row_work[0] != is_for:
 		_row_work = [is_for] + _work_of(near, job, is_can)
 	var many: int = _row_work[1] if job != "plant" or is_can else mini(_row_work[1], _folks.held_count)
@@ -1842,16 +1846,20 @@ func _step_row() -> void:
 	cursor = "hand"
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	if not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
-		# The host takes no digging before a swing's worth of time is up.
-		if job == "till" and not is_can and _until_dig > 0.0:
-			_row_to = cell
-			return
 		if not near.is_empty():
-			Session.ask("water_row" if is_can else "tend_row", {"slot": slot, "cells": near})
-			if job == "till" and not is_can:
-				_until_dig = Homestead.swing_seconds(Session.state, Session.me)
+			if is_can or job == "plant":
+				Session.ask("water_row" if is_can else "tend_row", {"slot": slot, "cells": near})
+			elif _until_dig > 0.0:
+				_rows_waiting.append([slot, near])
+			else:
+				_send_hoe_row(slot, near)
 		_row_from = null
 		_is_pressed = false
+
+
+func _send_hoe_row(from_slot: int, cells: Array) -> void:
+	Session.ask("tend_row", {"slot": from_slot, "cells": cells})
+	_until_dig = Homestead.swing_seconds(Session.state, Session.me)
 
 
 # What a row would do to these: [how many tiles, a friend who dug some of them today or ""].

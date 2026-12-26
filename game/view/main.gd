@@ -1340,6 +1340,7 @@ func is_at_stop() -> bool:
 # Everything at the stop drawn afresh from Session.state, as on joining and on coming home.
 func _draw_stop() -> void:
 	var state := Session.state
+	_soil_tiles = -1
 	shown = state
 	for part in _stop_parts():
 		part.visible = true
@@ -1932,6 +1933,7 @@ func _on_changed(change: Dictionary) -> void:
 			"in_space":
 				_highway.show_parked(Session.state.in_spaces, Session.state.builds)
 			"build":
+				_soil_tiles = -1
 				# It goes on top of any soil there.
 				if change.build != null:
 					for cell in Plot.cells_of(change.build):
@@ -1946,6 +1948,7 @@ func _on_changed(change: Dictionary) -> void:
 				_strings.change(change.id)
 				hands.string_changed(change.id)
 			"piece":
+				_soil_tiles = -1
 				if change.get("moved", false):
 					_walls_are_old = true
 				else:
@@ -2154,7 +2157,7 @@ func _on_changed(change: Dictionary) -> void:
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
 	# Whose crop the road sign says it is can change with these.
-	if change.do in ["perks", "renamed", "morning"]:
+	if change.do in ["perks", "renamed", "player", "morning"]:
 		_signs_are_old = true
 	if panel is StoragePanel and panel.is_other_pile():
 		open_build(panel.id)

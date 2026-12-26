@@ -90,7 +90,7 @@
 ### Task 6: See it, review it, merge it
 
 - [x] Two windows, host and a friend who joins midway. An old save opened.
-- [ ] Fresh reviewers, then a checker for the fixes. Update `docs/README.md`, `docs/code-map.md`, Parts 2 and 3 of the game plan, `docs/trades.md` and this file. Merge into local main.
+- [x] Fresh reviewers, then a checker for the fixes. Update `docs/README.md`, `docs/code-map.md`, Parts 2 and 3 of the game plan, `docs/trades.md` and this file. Merge into local main.
 
 ## As built
 
@@ -130,7 +130,7 @@ A big garden is quicker for somebody alone. If that feels wrong in play, the thi
 
 **Reviews.** The plan had one reviewer, and the build had two: one for the code and one as a player. Nothing critical in the build. Fixed: the morning card
 said crops missed water after rain, wheat floated a grade, nobody was told why a crop was only Plain, Armful couldn't pick just one, tips were
-over what was approved, the sign wasn't painted again when a signature changed, a row's hint counted tiles it'd skip, and a quick hoe drag could be lost.
+over what was approved, the sign wasn't painted again when a signature changed, a row's hint counted tiles it'd skip, and a quick hoe drag could be lost. A fresh checker went over the fixes and found small gaps in the rows and the sign, which are closed too.
 
 **Left as it is:** a grower whose crops all go into meals learns nothing till step 2, so the two should come out together. The sign can say "Jo's tomatoes"
 when it's Sam's in the crate, as a menu board can with a dish. Whoever waters a friend's crop isn't thanked for it.

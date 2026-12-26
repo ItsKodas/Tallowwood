@@ -70,7 +70,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - **How good it is.** `Trades` has the levels, and what a player makes in a trade carries `grade` beside `by`: Plain, Good or
   Ripper, settled as it's made and never after. `state.trades` is what each player's learnt, and `state.further` the trades they're taking
   past level 5, first in front, as each after the first costs more. Till they say, they stay at 5 and what they learn waits
-  (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`)
+  (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`),
   how soon a tray came out (`Baking.how_well`), or how a crop was looked after (`Garden.care`, from `parched` and `tended` on its soil).
   A crop is whoever planted it's, whoever picks it. Staff's food and crops have none.
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
