@@ -107,7 +107,7 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 		Things.HOE:
 			return ["Turns clear ground into soil for seeds."]
 		Things.BOTTLE:
-			return ["Holds %d drinks. One's all you need." % Water.BOTTLE_HOLDS, FILLS, "Drink from it anywhere, even in your backpack."]
+			return ["Holds %d drinks. One's all you need." % Water.BOTTLE_HOLDS, FILLS, "Have a drink anywhere, even with it in your backpack."]
 		"flashlight":
 			return ["Goes in your Off hand and lights up the dark.", "Finds the crack in a lump of ore, too."]
 		"wheat":

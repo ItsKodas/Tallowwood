@@ -506,7 +506,7 @@ const BUILDS := {
 	"tank": {"name": "Water tank", "in": "Garden", "cost": {}, "hits": 0, "size": Vector2i(2, 2), "stays": true,
 		"about": "Holds water for the whole stop. Join roofs to it with pipes, and the rain fills it. It can be moved, but not taken down."},
 	"garden_tap": {"name": "Garden tap", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.4),
-		"about": "Fills a watering can or a water bottle, or have a drink, once pipes join it to the tank."},
+		"about": "Have a drink, or fill a water bottle or a watering can, once pipes join it to the tank."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, once pipes join it to the tank."},
 	"wide_sprinkler": {"name": "Wide sprinkler", "in": "Garden", "tab": "Garden", "cost": {"copper_bars": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,

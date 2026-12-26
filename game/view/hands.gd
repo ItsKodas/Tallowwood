@@ -120,6 +120,7 @@ const WALLS_WITHIN := 3
 # Shift and drag with the watering can waters a row of tiles, no more than my can holds.
 const SPRINKLES := "Waters %d tiles each morning"
 const TAP_FILLS := "For a drink, or to fill a water bottle or a can"
+const TAP_FILLS_CANS := "Fills a watering can"
 # What rain brings the tank, one day with another, and what the garden wants of it.
 const TANK_BRINGS := "Your roofs bring about %d a day."
 const NO_ROOF := "No roof's joined to it, so rain brings about %d a day."
@@ -785,10 +786,18 @@ func usable() -> int:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		var rank := [Things.is_pile(build.what), Plot.far_from(ahead, Plot.area(build))]
-		if can_use(build, _folks.held) and not is_seat(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
+		if can_use(build, _folks.held) and not is_seat(build) and not _is_only_a_drink(build) and rank[1] < Homestead.REACH and rank < least and _houses.can_point_at(build.cell) and _why_not_reach(build) == "":
 			best = id
 			least = rank
 	return best
+
+
+# Whether this is a working tap or sink with nothing in my hand to fill at it. T has a drink there and so does a click, so F and
+# what the hint line says are left for whatever else is by me, like a pile of tomatoes.
+func _is_only_a_drink(build: Dictionary) -> bool:
+	if not build.what in Pipes.TAPS or not Pipes.has_water(Session.state, build):
+		return false
+	return not _folks.held in Things.CANS and not (_folks.held == Things.BOTTLE and Water.has_room(Session.state.people[Session.me]))
 
 
 # The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one. On the server's own tile it's
@@ -2343,7 +2352,7 @@ static func tell_of_water(state: Dictionary, id: int) -> String:
 	var why := Water.why_idle(state, id)
 	if why == Pipes.NOT_JOINED:
 		return "\n".join([called, why, CLICK_TO_JOIN])
-	return "%s\n%s" % [called, why if why != "" else TAP_FILLS if build.what in Pipes.TAPS else SPRINKLES % Water.sprinkles(build.what).size()]
+	return "%s\n%s" % [called, why if why != "" else (TAP_FILLS if Energy.is_on(state) else TAP_FILLS_CANS) if build.what in Pipes.TAPS else SPRINKLES % Water.sprinkles(build.what).size()]
 
 
 # What the rain brings, taking one day with another, and what the garden wants.

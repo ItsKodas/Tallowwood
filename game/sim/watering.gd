@@ -9,7 +9,7 @@ extends RefCounted
 # the water, and two cans hold no more than one. A copper can anywhere on someone lets them carry more (Water.can_holds), and once
 # it leaves them the extra goes with it: see spilt.
 
-const CAN_EMPTY := "The can's empty. Fill it at the tank, a tap or a pond."
+const CAN_EMPTY := "The can's empty. Fill it at the tank, a tap, a sink or a pond."
 const CAN_FULL := "The can's full."
 const NO_BOTTLE := "You haven't got a water bottle. Make one at a workbench."
 const BOTTLE_EMPTY := "Your water bottle's empty. Fill it at the tank, or at a tap or a sink."
@@ -361,9 +361,14 @@ func draw_drink(name: String, id: int) -> String:
 		land.set_person(name, {"sips": Water.sips(person) - 1})
 		return ""
 	var why := why_not_drink(name, id)
-	if why == "":
-		_take(1)
-	return why
+	if why != "":
+		return why
+	_take(1)
+	# While they're there, their bottle's filled too.
+	if Water.has_room(person):
+		_take(Water.BOTTLE_HOLDS - Water.sips(person))
+		land.set_person(name, {"sips": Water.BOTTLE_HOLDS})
+	return ""
 
 
 # Why someone can't have a drink here, or "": a tap or a sink that's joined to the tank.

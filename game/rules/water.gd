@@ -129,6 +129,11 @@ static func sips(person: Dictionary) -> int:
 	return person.get("sips", 0) if has_bottle(person) else 0
 
 
+# Whether they've a bottle on them that isn't full.
+static func has_room(person: Dictionary) -> bool:
+	return has_bottle(person) and sips(person) < BOTTLE_HOLDS
+
+
 static func has_bottle(person: Dictionary) -> bool:
 	return Bag.count(person.get("bar", []) + person.get("pack", []), Things.BOTTLE) > 0
 

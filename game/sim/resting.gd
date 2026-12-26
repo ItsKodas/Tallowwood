@@ -209,7 +209,7 @@ func set_on(on: bool) -> void:
 		var person: Dictionary = home.state.people[name].duplicate(true)
 		if on and person.get("here", false) and not person.get("has_bottle", false):
 			Homestead.give_bottle(person)
-			home.set_person(name, person)
+			home.set_person(name, {"bar": person.bar, "pack": person.pack, "has_bottle": person.has_bottle, "sips": person.get("sips", 0)})
 
 
 # Before a save, so it has everyone's to the last bit.
