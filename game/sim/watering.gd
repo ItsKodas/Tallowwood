@@ -19,6 +19,8 @@ const TOO_DEAR := "That's more than you have."
 const ALL_JOINED := "That's joined already."
 # One bare tile in this many wears a stage further each night.
 const WEARS := 3
+# How many days before a crop dies the morning card says so.
+const WARNS_BY := 2
 
 var _land: WeakRef
 
@@ -201,6 +203,13 @@ func morning(ended: float, been_here: Array) -> void:
 	var tanks := {tank: level} if level != Water.level(state) else {}
 	if not soils.is_empty() or not tanks.is_empty():
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
+
+
+# What's growing that'll be dead within this many mornings if nothing waters it: {what: how many tiles}. day is the day that's starting, with
+# last night already counted.
+static func dying(state: Dictionary, day: int, within := WARNS_BY) -> Dictionary:
+	return Garden.count(state, func(_cell: Vector2i, soil: Dictionary) -> bool:
+		return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day)
 
 
 # The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out. What they water

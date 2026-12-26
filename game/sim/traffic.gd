@@ -5,6 +5,12 @@ extends RefCounted
 # gets packed(), a few times a second.
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
+# How many of each in 28 at some times of year, instead: more caravans heading north for the winter, and more families in cars in summer.
+# The same number of vehicles, and as many semis.
+const IN_SEASON := {
+	Seasons.WINTER: {"car": 12, "ute": 6, "caravan": 6, "semi": 4},
+	Seasons.SUMMER: {"car": 14, "ute": 6, "caravan": 4, "semi": 4},
+}
 # In cells, as Highway draws them. A truck only comes with something that's been ordered.
 const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0, "tanker": 4.8}
 # Vehicles come and go well past the edge of what anyone can see.
@@ -1293,7 +1299,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
 	_skip_known()
 	var vehicle := {
-		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
+		"rests": rests, "id": _next_id, "kind": kind if kind != "" else _passing_kind(), "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
 		"doing": DRIVING, "spot": NO_SPOT, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
@@ -3497,6 +3503,20 @@ func _seat_again(shopper: Dictionary) -> void:
 			_eat_by_car(shopper)
 	elif not _find_seat(shopper):
 		_head_back(shopper)
+
+
+# What the next one along is.
+func _passing_kind() -> String:
+	var state := _home().state
+	var mix: Dictionary = IN_SEASON.get(Seasons.of(int(state.day)), {}) if int(state.day) >= Seasons.began(state) else {}
+	if mix.is_empty():
+		return KINDS[_luck.randi() % KINDS.size()]
+	var roll := _luck.randi() % 28
+	for kind: String in mix:
+		roll -= mix[kind]
+		if roll < 0:
+			return kind
+	return KINDS[0]
 
 
 func _rest_chance(hour: float) -> float:

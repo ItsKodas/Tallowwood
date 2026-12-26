@@ -72,7 +72,8 @@ const NONSENSE := "That didn't work."
 const NOT_STARTED := "The day hasn't started yet."
 const NOT_NAMED := "The place needs a name first."
 # What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
-const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
+# order_water is from the morning card, for beds that are about to die.
+const BEFORE_THE_DAY := ["order_water", "start_day", "get_up", "heading", "said", "chat_over"]
 const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
@@ -4034,6 +4035,11 @@ func end_day() -> void:
 		report.not_joined = unjoined
 	if not was_told:
 		report.town_news = true
+	var dying := Watering.dying(state, int(state.day) + 1)
+	if not dying.is_empty():
+		report.dying = dying
+		if not Watering.dying(state, int(state.day) + 1, 1).is_empty():
+			report.dies_next = true
 	progress.fold()
 	# After the day's deeds, which can bring a new chapter.
 	moments.morning(earned)

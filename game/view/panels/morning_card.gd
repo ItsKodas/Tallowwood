@@ -4,18 +4,20 @@ extends ChunkyPanel
 # The first thing in the morning: what yesterday came to.
 
 signal closed
+# Ring Merv for a load of water, for what's dying.
+signal rang
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
 const NAMING := "Waiting for the place to be named."
 # No taller than this: a 16:9 window's height, in the units panels are laid out in, less a little room round the edge. A
 # smaller window, or a bigger UI size, has fewer units, and then it's no taller than the window less EDGE above and below.
-const MOST_HIGH := 680.0
+const MOST_HIGH := 960.0
 const EDGE := 20.0
 const GAP := 10
 const TIGHT_GAP := 4
-# Notes that always stay, however full the card is: what gets no water, who's left, what wages came to, and the town's news.
-const KEEPS := ["not_joined", "staff_left", "wages", "town_news", "at_berts"]
+# Notes that always stay, however full the card is: what's dying, what gets no water, who's left, what wages came to, and the town's news.
+const KEEPS := ["dying", "not_joined", "staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
 const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
 	"closed", "passed_out", "news", "stored_for", "ran_dry", "rounds"]
@@ -24,6 +26,21 @@ const FOLDS_TO := 3
 const RAN_DRY := "The tank ran dry, so the sprinklers missed %d %s. Join more roof to it, or ring for water."
 const TOMORROW := {"clear": "Tomorrow looks clear.", "showers": "Showers tomorrow.", "wet": "A wet day tomorrow.", "storm": "A storm tomorrow afternoon."}
 const MORE_SOLD := "%d more things"
+# What a season's first morning says of it.
+const SEASON := {
+	Seasons.AUTUMN: "Autumn's here. Warm days, cool nights, and a decent drop of rain now and then.",
+	Seasons.WINTER: "Winter's here, and so is the dry. There won't be much rain till spring, so keep an eye on the tank.",
+	Seasons.SPRING: "Spring's here. It's dry and warming up, with a storm some afternoons.",
+	Seasons.SUMMER: "Summer's here. Hot and dry to start with, then in about ten days the rain breaks and it's the wet.",
+}
+const SEASONS_BEGIN := "The district has seasons now. It's %s."
+const DYING := "%s will die by the morning after next with no water."
+# Once some of them have only today left.
+const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
+const RING := "Ring Merv for %d water, $%d"
+const RUNG := "Merv's on his way"
+const DYING_SHORT := "Some beds are close to dying."
+const RING_SHORT := "Ring Merv, $%d"
 const ALL_SOLD := "%d things sold"
 const SIGN_BROUGHT := "The sign brought in %d %s."
 const BOARDS_SOLD := "The menu boards sold %s."
@@ -32,6 +49,9 @@ const LET_DOWN := "%d %s found the sign's %s gone."
 var _report := {}
 var _sore_until := 0.0
 var _is_named := true
+var _has_rung := false
+# Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
+var _is_short := false
 # Start day, or null till the place has a name.
 var go_button: ChunkyButton = null
 
@@ -42,7 +62,7 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	# A report with only news (from an old save) is still a first day: it has no "day" to be done.
 	if not report.has("day"):
 		var words := Chunky.paragraph(FIRST_DAY if is_named else NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
-		var first := [Chunky.label(Seasons.words(day), Chunky.TITLE), words]
+		var first := [_title(Seasons.words(day), Seasons.of(day)), words]
 		for line in report.get("news", []):
 			first.append(Chunky.paragraph(line, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 		super(first + ([_go(day)] if is_named else []), 18.0)
@@ -76,6 +96,10 @@ func _ready() -> void:
 		else:
 			high = middle
 	_show_way(drops, ways[low])
+	# Even that can be too tall on the fullest mornings. The button to start the day has to be on the screen.
+	if get_combined_minimum_size().y > most:
+		_is_short = true
+		_show_way(drops, ways[low])
 
 
 # Every way the card can be shown, fullest first, as [how many notes are gone, how many of what sold have a row, the gap].
@@ -127,6 +151,12 @@ static func droppable(report: Dictionary) -> Array:
 func _rows(gone: Array, sold: int) -> Array:
 	var report := _report
 	var rows := [Chunky.label("%s is done" % Seasons.words(report.day), Chunky.TITLE)]
+	if report.has("season"):
+		rows = [_title(report.season.title, report.season.icon)]
+		if not _is_short:
+			for words: String in report.season.lines:
+				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
+			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]
@@ -156,17 +186,44 @@ func _rows(gone: Array, sold: int) -> Array:
 	var shown := []
 	var all := noted(report)
 	for i in all.size():
-		if not i in gone:
-			shown.append(all[i][1])
+		if not i in gone and not (_is_short and all[i][0] == "not_joined"):
+			shown.append(DYING_SHORT if _is_short and all[i][0] == "dying" else all[i][1])
 	for note in shown + ([sore_words(_sore_until, Energy.is_on(Session.state))] if _sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	rows.append(_go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	var ring: ChunkyButton = _ring(report.ring) if report.get("ring", 0) > 0 else null
+	var go: Control = _go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
+	if ring != null and _is_short and _is_named:
+		var both := HBoxContainer.new()
+		both.add_child(ring)
+		ring.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_BEGIN
+		both.add_child(go)
+		return rows + [both]
+	if ring != null:
+		rows.append(ring)
+	rows.append(go)
 	return rows
+
+
+static func _title(words: String, icon: String) -> Control:
+	return ChunkyLine.new([{"icon": icon, "size": Chunky.TITLE}, {"words": words, "size": Chunky.TITLE}])
+
+
+# The card stays up, so it says it's done.
+func _ring(many: int) -> ChunkyButton:
+	var out := ChunkyButton.new([{"icon": "water_truck"}, {"words": RUNG if _has_rung else RING_SHORT % Pages.water_price(many) if _is_short else RING % [many, Pages.water_price(many)]}])
+	out.disabled = _has_rung
+	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	out.pressed.connect(func():
+		_has_rung = true
+		out.parts = [{"icon": "water_truck"}, {"words": RUNG}]
+		out.disabled = true
+		rang.emit())
+	return out
 
 
 # Nothing goes on until someone presses this, and then it starts for everyone.
 func _go(day: int) -> ChunkyButton:
-	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day, %s" % Seasons.words(day)}], func(): closed.emit(), true)
+	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day" if _is_short else "Start day, %s" % Seasons.words(day)}], func(): closed.emit(), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	go_button = go
 	return go
@@ -187,6 +244,23 @@ static func sold_words(item: String, many: int) -> String:
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
 	return noted(report).map(func(note): return note[1])
+
+
+# For a season's first morning, and the first there are any on an old save: {icon, title, lines}. {} for any other.
+static func season_note(state: Dictionary) -> Dictionary:
+	var day := int(state.day)
+	var is_start := day == Seasons.began(state) and day > 1
+	if day <= 1 or not is_start and not Seasons.is_first(day):
+		return {}
+	var season := Seasons.of(day)
+	return {"icon": season, "title": Seasons.in_full(day), "lines": [SEASONS_BEGIN % Seasons.words(day) if is_start and not Seasons.is_first(day) else SEASON[season]]}
+
+
+# How much water to offer to ring for: a load, if the sprinklers ran dry, something's about to die, and it can be ordered now. 0 for none.
+static func water_to_ring(state: Dictionary, report: Dictionary) -> int:
+	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
+		return 0
+	return Pages.BY if Pages.most_water(state) >= Pages.BY and state.money >= Pages.water_price(Pages.BY) else 0
 
 
 # What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.
@@ -211,6 +285,10 @@ static func noted(report: Dictionary) -> Array:
 		out.append(["ripe", "Ready to pick: %s." % Garden.on_tiles(ripe)])
 	for line: String in report.get("rounds", []):
 		out.append(["rounds", line])
+	var dying: Dictionary = report.get("dying", {})
+	if not dying.is_empty():
+		var tiles := Garden.on_tiles(dying, 1)
+		out.append(["dying", (DYING_NEXT if report.get("dies_next", false) else DYING) % (tiles.left(1).to_upper() + tiles.substr(1))])
 	var not_joined: Array = report.get("not_joined", [])
 	if not not_joined.is_empty():
 		out.append(["not_joined", not_joined_words(not_joined)])

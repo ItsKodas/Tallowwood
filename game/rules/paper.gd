@@ -79,6 +79,10 @@ const COUNTED := ["raved", "dusk", "baked", "served", "cooked", "ore", "scrap", 
 # the state, whether it's happened, head and words are the front page, and line is for whoever missed it. {stop} is the stop's name.
 # It's told once, the first morning it's so, or the next if something better has the front page. Don't reuse an id, or name anything Research still keeps to itself.
 static var BIG: Array[Dictionary] = _chapters() + ([
+	# Only for a save from before there were any. moments.morning asks as the night before ends.
+	{"id": "seasons", "pic": "autumn", "for_old": true, "is_so": func(state: Dictionary) -> bool: return Seasons.began(state) > 1 and int(state.day) + 1 >= Seasons.began(state), "head": "THE SEASONS ARE HERE",
+		"words": "The district has four of them now, thirty days each, and what grows depends on which one it is. Whatever's in the ground out at {stop} will finish growing. There's a calendar on your phone.",
+		"line": "The district got its seasons."},
 	{"id": "mine_open", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return MineState.is_open(state), "head": "OLD MINE OPEN AGAIN",
 		"words": "The rocks are gone from the mouth of the mine at Hollow Hill, and the crew from {stop} did it by hand. Nobody's been down there in years. Take a light.",
 		"line": "The old mine opened up."},
@@ -137,7 +141,7 @@ static func fill_in(state: Dictionary) -> void:
 # What's happened already isn't news. Session does this too once it's worked out how far a save from before Research had got.
 static func catch_up(state: Dictionary) -> void:
 	for one in BIG:
-		if not state.paper.told.has(one.id) and one.is_so.call(state):
+		if not one.get("for_old", false) and not state.paper.told.has(one.id) and one.is_so.call(state):
 			state.paper.told[one.id] = {"n": 0, "day": 0}
 	state.paper.best = maxi(state.paper.best, round_under(int(state.get("deeds", {}).get("best_day", 0))))
 

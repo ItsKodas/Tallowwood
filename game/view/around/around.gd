@@ -380,10 +380,17 @@ func _make(wanted: String) -> Control:
 				more.append_array(Miners.short_lines(Session.state))
 			if not more.is_empty():
 				report = report.merged({"rounds": more})
+			var season := MorningCard.season_note(Session.state)
+			if not season.is_empty():
+				report = report.merged({"season": season})
+			var ring := MorningCard.water_to_ring(Session.state, report)
+			if ring > 0:
+				report = report.merged({"ring": ring})
 			# A bed only leaves me a bit slow for half an hour, which isn't worth a line.
 			var person: Dictionary = Session.state.people[Session.me]
 			var card := MorningCard.new(report, person.sore_until if person.get("groggy", 1.0) >= 1.0 else 0.0, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
+			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
 			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)))
