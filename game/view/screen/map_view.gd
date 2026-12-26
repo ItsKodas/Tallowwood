@@ -1,9 +1,9 @@
 class_name MapView
 extends Control
 
-# A flat plan of the place from above, which the phone's maps, StorageMap and ParkingMap, are made from. It's drawn from the state in
-# whole window pixels and never turns: the highway runs along the bottom, x grows to the left and y grows upwards, the same way round
-# as the default view.
+# The stop from above, which the phone's maps, StorageMap and ParkingMap, are made from. The ground is a picture of the world itself, as on
+# the M map (see StopPicture), or a flat plan drawn from the state when there's no picture to be had. It's in whole window pixels and never
+# turns: the highway runs along the bottom, x grows to the left and y grows upwards, the same way round as the default view.
 
 # The plot, the highway and the strip across it that players can walk to, in tiles.
 const AREA := Rect2(0, -Plot.WANDERS - 1, Plot.SIZE.x, Plot.SIZE.y + Plot.WANDERS + 1)
@@ -64,6 +64,15 @@ const HUNG_SIZE := 0.3
 const GHOST := Color("fff3c4")
 const GHOST_OFF := Color("ff8a75")
 
+# The stop from above, as the M map shows it, to draw on. Main keeps it. While there isn't one, in town or the mine, the ground and
+# everything on it is drawn flat.
+static var picture: StopPicture = null
+
+# The grid over the picture. A tile has to be more than this many dots for any of it, and this many more again for it in full.
+const GRID := Color(PlainLook.DUSK, 0.3)
+const GRID_FROM := 2.0
+const GRID_OVER := 2.0
+
 # Window pixels a tile, now.
 var tile := 4
 # The window it's laid out for, in pixels.
@@ -105,6 +114,57 @@ static func hint_height(scale: float) -> float:
 # Window pixels to a chunky pixel, as Pixels has it.
 static func _chunky(scale: float) -> float:
 	return maxf(roundf(Pixels.UNITS * scale + 0.01), PixelScreen.SHRINK)
+
+
+# The nearest size for a tile that's whole dots of the world's own, so the picture's as chunky as the world and never blurred.
+static func whole_dots(about: float) -> int:
+	return maxi(roundi(about / PixelScreen.SHRINK), 1) * PixelScreen.SHRINK
+
+
+# How many of the world's dots a tile is.
+func picture_dots() -> int:
+	return maxi(tile / PixelScreen.SHRINK, 1)
+
+
+# The stop's own picture, all of it, or false if there isn't one that's right for now.
+func _draw_picture() -> bool:
+	if not is_instance_valid(picture) or picture.dots * PixelScreen.SHRINK != tile:
+		return false
+	draw_texture_rect(picture.get_texture(), Rect2(to_window(AREA.end), AREA.size * tile), false)
+	return true
+
+
+# A faint line on every tile's edge over the picture, to count tiles by as the flat plan's chequers are. Fainter once tiles are small, and
+# none when they're so small it would be all lines.
+func _draw_grid() -> void:
+	var much := clampf(picture_dots() - GRID_FROM, 0.0, GRID_OVER) / GRID_OVER
+	if much == 0.0:
+		return
+	var wide := maxf(roundf(_scale), 1.0)
+	var plot := Rect2(to_window(Vector2(Plot.SIZE)), Vector2(Plot.SIZE) * tile)
+	var seen := plot.intersection(Rect2(Vector2.ZERO, Vector2(window)))
+	if not seen.has_area():
+		return
+	# Down the map then across, each its own whole pixels, and only those that can be seen.
+	var points := PackedVector2Array()
+	for axis in 2:
+		for i in range(ceili((seen.position[axis] - plot.position[axis]) / tile), floori((seen.end[axis] - plot.position[axis]) / tile) + 1):
+			var from := seen.position
+			from[axis] = plot.position[axis] + i * tile
+			var to := from
+			to[1 - axis] = seen.end[1 - axis]
+			# In the middle of a line an odd number of pixels wide.
+			var off := Vector2.ZERO
+			off[axis] = fmod(wide, 2.0) / 2.0
+			points.append(from + off)
+			points.append(to + off)
+	draw_multiline(points, Color(GRID, GRID.a * much), wide)
+
+
+# Only what's in this much of the picture, in window pixels, over whatever's been drawn on it.
+func _draw_again(rect: Rect2) -> void:
+	var from := (rect.position - to_window(AREA.end)) / PixelScreen.SHRINK
+	draw_texture_rect_region(picture.get_texture(), rect, Rect2(from, rect.size / PixelScreen.SHRINK))
 
 
 func to_window(at: Vector2) -> Vector2:
@@ -225,6 +285,12 @@ func _draw_road() -> void:
 	var width := float(Plot.SIZE.x)
 	_fill(Rect2(0, GRAVEL_FROM, width, GRAVEL_TO - GRAVEL_FROM), GRAVEL)
 	_fill(Rect2(0, ROAD_FROM, width, ROAD_TO - ROAD_FROM), TAR)
+	_draw_road_lines()
+
+
+# From far out the picture's own are about a dot thick, so they'd come and go. These go over them.
+func _draw_road_lines() -> void:
+	var width := float(Plot.SIZE.x)
 	var line := maxf(roundf(tile * 0.14), 1.0) / tile
 	_fill(Rect2(0, ROAD_MIDDLE - ROAD_LINES - line / 2.0, width, line), LINES)
 	for part in LaneMap.of(Session.state).edge_line(0.0, width):
@@ -264,14 +330,14 @@ func _draw_build(build: Dictionary) -> void:
 		draw_line(to_window(edge), to_window(edge + ahead * 0.3), FRONT, maxf(roundf(tile / 6.0), 2.0))
 
 
-# Its painted lines, where cars stop, with an arrow the way they face.
-func _draw_bay(build: Dictionary) -> void:
+# Its painted lines, where cars stop, with an arrow the way they face. On the stop's own picture it needn't be filled in.
+func _draw_bay(build: Dictionary, is_filled := true) -> void:
 	var rect := Parking.drawn_rect(build)
 	var corners := PackedVector2Array()
 	for corner in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
 		corners.append(to_window(corner).round())
-	var color: Color = KINDS["Parking"]
-	draw_colored_polygon(corners, color)
+	if is_filled:
+		draw_colored_polygon(corners, KINDS["Parking"])
 	if build.get("left", 0) > 0 or Parking.setting(build) == "closed":
 		_hatch(corners)
 	draw_polyline(corners + PackedVector2Array([corners[0]]), INK, 1.0)

@@ -125,6 +125,8 @@ var rain := Vector2.ZERO:
 			_show_run_off()
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
+# What Blocks.cut_away was last told.
+var _cut := [inside_picture, 0.0]
 # The serving windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
 var seen_through := Node3D.new()
 var gone := 0.0
@@ -366,7 +368,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 			door_moved.emit(middle, wants == 1.0)
 		door.hinge.rotation.y = door.turn + door.opens * door.open
 	var share := smoothstep(0.0, 1.0, shut)
-	Blocks.cut_away(inside_picture, share, _bounce(daylight) if share > 0.0 else Color.BLACK, _beams(daylight, seconds, me) if share > 0.0 else {})
+	_cut = [inside_picture, share, _bounce(daylight) if share > 0.0 else Color.BLACK, _beams(daylight, seconds, me) if share > 0.0 else {}]
+	Blocks.cut_away.callv(_cut)
 	_sunbeams.visible = share > 0.0
 	gone = maxf(share, smoothstep(0.0, 1.0, _yard_gone))
 	for paint in [Blocks.falling(true), Blocks.rising(true), Blocks.glass(true, true)]:
@@ -377,6 +380,22 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 			Blocks.seen_through().set_shader_parameter(part[0], part[1])
 	if not daylight.is_empty():
 		_sunbeams.show_sun(share * _dimmed, daylight.towards, daylight.is_moon)
+
+
+# For a picture from above: every roof off, and no room lit as the one I'm in. They're all the way off, not still keeping the sun out as
+# on the M map, so what's in a room is plain to see. close_after_picture() has it just as step() left it.
+func open_for_picture() -> void:
+	for roof in _roofs:
+		roof.node.visible = false
+	_sunbeams.visible = false
+	Blocks.cut_away(inside_picture, 0.0)
+
+
+func close_after_picture() -> void:
+	for roof in _roofs:
+		roof.node.visible = true
+	_sunbeams.visible = _cut[1] > 0.0
+	Blocks.cut_away.callv(_cut)
 
 
 # In first person nothing's cut away, so shut says nothing about whether I'm indoors. This does, and has inside_picture be the room I'm in, for

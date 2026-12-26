@@ -59,6 +59,10 @@ func _draw_back_store(_state: Dictionary) -> void:
 	pass
 
 
+func _draw_storage(_state: Dictionary) -> void:
+	pass
+
+
 func _draw_fill(_state: Dictionary) -> void:
 	pass
 

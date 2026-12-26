@@ -1,7 +1,7 @@
 class_name StorageMap
 extends MapView
 
-# The land from above on the sideways phone, drawn the way the M map draws it, for picking storage. A click picks one, a
+# The land from above on the sideways phone, as the M map shows it with the roofs off, for picking storage. A click picks one, a
 # box picks all in it, and Shift-click adds or takes one away. Each storage shows how full it is, a mark if it holds
 # something it doesn't take, and everyone about is a dot. On the Zones tab a click picks a zone instead, and with a zone
 # picked, a drag paints a rectangle into it and a right drag rubs one out. It sends nothing: the app does. FieldMap is this
@@ -33,6 +33,8 @@ const ZONE_COLORS: Array[Color] = [Color("4ec9c0"), Color("ff00dd"), Color("e6e6
 const TINT := 0.32
 # Kept-out tiles, faintly, on the Zones tab.
 const KEPT_OUT := Color(PlainLook.DUSK, 0.45)
+# Over the stop's picture, so storage and zones are easy to pick out of it.
+const DIMMED := Color(PlainLook.DUSK, 0.2)
 # How big zones' names are.
 const NAMES := Brush.WORDS - 1
 # A piece of a zone this many tiles or more has its name, as does every zone's biggest piece. Its plate's edge, round a
@@ -68,6 +70,8 @@ var _box_from := Vector2.INF
 var _adds := false
 var _rubs := false
 var _is_fitted := false
+# Whether the last drawing was on the stop's own picture, not the flat plan.
+var _is_real := false
 # What the last drawing showed: dots on the ground, and storage marked as holding what it doesn't take.
 var _dots := []
 var _marked := []
@@ -116,7 +120,7 @@ func fit_to(window_size: Vector2i, me: Vector2, scale := -1.0) -> void:
 
 
 func _tile_at(step: int) -> int:
-	return maxi(roundi(TILES[step] * _scale), TILES[step])
+	return whole_dots(maxf(TILES[step] * _scale, TILES[step]))
 
 
 # Where I am, or where everyone starts.
@@ -416,15 +420,24 @@ func _draw() -> void:
 	var other := to_ground(Vector2(window))
 	var low := one.min(other).floor()
 	var shown := Rect2i(Vector2i(low), Vector2i(one.max(other).ceil() - low)).grow(1)
-	_draw_ground(state, shown)
-	_draw_zones(state, shown)
-	_draw_wild(state.wild, shown)
-	_draw_road()
-	_draw_strip_driveway(state)
-	_draw_no_parking(state.get("no_parking", {}))
-	for id in state.builds:
-		_draw_build(state.builds[id])
-	_draw_pieces(state.walls, state.floors)
+	_is_real = _draw_picture()
+	if _is_real:
+		_draw_road_lines()
+		_draw_no_parking(state.get("no_parking", {}))
+		_fill(AREA, DIMMED)
+		_draw_grid()
+		_draw_zones(state, shown)
+		_draw_storage(state)
+	else:
+		_draw_ground(state, shown)
+		_draw_zones(state, shown)
+		_draw_wild(state.wild, shown)
+		_draw_road()
+		_draw_strip_driveway(state)
+		_draw_no_parking(state.get("no_parking", {}))
+		for id in state.builds:
+			_draw_build(state.builds[id])
+		_draw_pieces(state.walls, state.floors)
 	_draw_edge()
 	_draw_back_store(state)
 	_draw_fill(state)
@@ -436,6 +449,19 @@ func _draw() -> void:
 	_draw_box()
 	_draw_paint(state)
 	draw_set_transform(Vector2.ZERO)
+
+
+# On the stop's picture, each storage as bright as it is there, framed in the colour the flat plan has it, but paler.
+func _draw_storage(state: Dictionary) -> void:
+	for build: Dictionary in state.builds.values():
+		if not is_storage(build):
+			continue
+		if not build.has("at"):
+			_draw_again(_around(build))
+		var corners := _corners(build)
+		var around := corners + PackedVector2Array([corners[0]])
+		draw_polyline(around, INK, 4.0)
+		draw_polyline(around, KINDS.get(Things.BUILDS[build.what].get("tab", ""), KINDS[""]).lightened(0.2), 2.0)
 
 
 # Each zone's tiles, the ends of the sides along its edge, where its name goes, and how many tiles wide its name can be,
@@ -584,11 +610,14 @@ func _draw_picked(state: Dictionary) -> void:
 		return
 	for id in picked_ids:
 		if state.builds.has(id):
-			_outline(state.builds[id], GHOST, 2.0)
+			# Thicker over the frames storage has on the stop's picture.
+			if _is_real:
+				_outline(state.builds[id], INK, 8.0)
+			_outline(state.builds[id], GHOST, 5.0 if _is_real else 2.0)
 	if _pointer.is_finite() and not is_boxing():
 		var under := storage_at(state, to_ground(_pointer))
 		if under != 0 and not under in picked_ids:
-			_outline(state.builds[under], Color(HOVER, 0.5), 1.0)
+			_outline(state.builds[under], Color(HOVER, 0.5), 3.0 if _is_real else 1.0)
 
 
 # A mark over the corner of any storage holding what it doesn't take, on top of its outline so it's never hidden.

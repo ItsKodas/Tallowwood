@@ -208,7 +208,13 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   everyone's place and name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the
   map. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). `Main._draw_whole_place()`
   draws all of a place once while nobody can see it, so the map opens without a hitch.
-- `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
+- `MapView` is what `StorageMap`, `FieldMap` and `ParkingMap` on the phone are made from. Their ground is `StopPicture`
+  (`screen/`), a still of the stop as the M map shows it with the roofs off, and a faint grid of the tiles goes over it. In
+  town and the mine, where the stop isn't drawn, they show the older flat plan instead, so both have to stay right.
+  `Main._take_stop_picture()` dresses the world for a clear midday with nobody about, has `PixelScreen.take_from_above()`
+  draw it, and puts the world back, all inside one frame. Whatever it changes, it must put back itself. A tile is always
+  whole dots (`MapView.whole_dots`), so the still's as chunky as the world. It's taken as a map opens or zooms, and a second
+  after a change in `STOP_DRAWN`. A kind of change that shows on the ground has to be in there.
 - The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
   `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
   fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
