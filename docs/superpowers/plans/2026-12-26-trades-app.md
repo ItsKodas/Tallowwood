@@ -158,7 +158,7 @@ Found before planning, and it changes two of the perks.
 
 What the reviews of the finished work changed. Where this differs from the tasks above, this is right.
 
-- **Running low** goes by each shop's zone, not the till with the fewest: `Nudges.plates(state) -> {dish: {zone: how many}}`. A shop only speaks up about a dish once it's had more than two of it, so one that never keeps it says nothing and hides nothing. The shop's named when others have a different number. What's counted is kept while you're away, so a dish that ran low meanwhile is told as you come home.
+- **Running low** goes by each shop's zone, not the till with the fewest: `Nudges.plates(state) -> {dish: {zone: how many}}`. A shop only speaks up about a dish once it's had more than two of it, so one that never keeps it says nothing and hides nothing. The shop's named when there's more than one, unless they all drop to the same number at once, as with a fridge they share. What's counted is kept while you're away, so a dish that ran low meanwhile is told as you come home.
 - **Picks:** `to_pick` is how many can be used now, and `next_at` goes by how many you have.
 - **Signature:** `can_sign` allows only dishes the stop's come across and could make.
 - **Cook's clock** has its seconds: "Shake in 12s", "Shake now, 25s to go", "Lift now, best for 6s".

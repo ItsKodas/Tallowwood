@@ -88,20 +88,21 @@ func low_words(state: Dictionary, now: Dictionary) -> String:
 	var only := {}
 	var none := {}
 	for dish: String in now:
-		# With the same everywhere, as from a fridge they share, it's told once and nowhere's named.
-		var is_same: bool = now[dish].values().all(func(many): return many == now[dish].values()[0])
+		var low := []
 		for zone: int in now[dish]:
-			var many: int = now[dish][zone]
 			var was: Dictionary = _plates.get_or_add([dish, zone], {"told": -INF, "can_tell": false})
-			if many > LOW_AT:
+			if now[dish][zone] > LOW_AT:
 				was.can_tell = was.can_tell or _time - was.told >= AGAIN
 			elif was.can_tell:
 				was.can_tell = false
 				was.told = _time
-				var said: Array = (only if many > 0 else none).get_or_add("" if is_same else AT % state.zones[zone].name, [])
-				var words := Things.some(dish, many) if many > 0 else String(Things.ITEMS[dish].name).to_lower()
-				if not words in said:
-					said.append(words)
+				low.append(zone)
+		# When every shop's down to the same at once, as with a fridge they share, it's told once and none is named.
+		var is_everywhere: bool = low.size() == now[dish].size() and low.all(func(zone): return now[dish][zone] == now[dish][low[0]])
+		for zone: int in low.slice(0, 1) if is_everywhere else low:
+			var many: int = now[dish][zone]
+			(only if many > 0 else none).get_or_add("" if is_everywhere else AT % state.zones[zone].name, []) \
+				.append(Things.some(dish, many) if many > 0 else String(Things.ITEMS[dish].name).to_lower())
 	var out := []
 	for at: String in only:
 		out.append(ONLY % [Things.names(only[at]), at])
