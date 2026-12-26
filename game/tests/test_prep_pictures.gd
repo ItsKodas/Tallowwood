@@ -8,6 +8,8 @@ const NAMES := [
 	"wrap_bag", "cup", "cup_lid", "fridge", "plate", "wrap_plain", "piece_lettuce", "piece_tomato", "piece_radish",
 	"piece_pumpkin", "piece_strawberry", "piece_pineapple",
 	"pieces_potato", "piece_potato", "tray", "tray_chips",
+	"pieces_beetroot", "piece_beetroot", "pieces_corn", "piece_corn", "pieces_sweet_potato", "piece_sweet_potato",
+	"pieces_watermelon", "piece_watermelon",
 ]
 
 

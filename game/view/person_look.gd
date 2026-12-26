@@ -340,7 +340,7 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = EggLook.size_of(item) * HELD_EGG
 			most = 1
 			many = 1
-		"pumpkins", "pineapples", "lettuces":
+		"pumpkins", "pineapples", "lettuces", "watermelons":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
 			many = mini(many, 4)

@@ -91,9 +91,10 @@ const SHOWS := {
 	"rays": ["wireless", "valve_radio", "wireless", "valve_radio"],
 	# Two shelves on the north wall, then three floor spots.
 	"cols": ["day_pack", "hiking_pack", "camp_chair", "bunting", "canvas_awning"],
-	# Five shelves on the north wall and one on each side wall, a table, a floor spot, then a second shelf on the east wall.
+	# Five shelves on the north wall and one on each side wall, a table, a floor spot, then a second shelf on the east wall. The
+	# last four came with the seasons: a third shelf there, two tables, and a second shelf on the west wall.
 	"dots": ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes",
-		"pot_fern", "pot_frangipani", "wheat_seeds"],
+		"pot_fern", "pot_frangipani", "wheat_seeds", "beetroot_seeds", "corn_seeds", "watermelon_seeds", "sweet_potato_slips"],
 }
 # A display is two tiles long and one deep, like the radio's table.
 const DISPLAY := Vector2i(2, 1)
@@ -311,6 +312,11 @@ static func _make() -> Dictionary:
 	_add(out, next, "town_shelf", Vector2i(59, 12), 3, {"shop": "dots", "shows": "wheat_seeds"})
 	# Bert's mould for an iron pickaxe, across from his others, on his west wall. After Dot's, for the same reason.
 	_add(out, next, "town_shelf", Vector2i(28, 12), 1, {"shop": "berts", "shows": "iron_pickaxe_mould"})
+	# Dot's seeds that came with the seasons, last for the same reason. The packets are where their fronts face the camera: under
+	# the wheat, in line with the fern and behind the counter. The slips look the same all round, so they're on the west wall.
+	for one: Array in [["town_shelf", Vector2i(59, 14), 3, "beetroot_seeds"], ["town_table", Vector2i(52, 13), 2, "corn_seeds"],
+			["town_table", Vector2i(56, 10), 2, "watermelon_seeds"], ["town_shelf", Vector2i(50, 12), 1, "sweet_potato_slips"]]:
+		_add(out, next, one[0], one[1], one[2], {"shop": "dots", "shows": one[3]})
 	return out
 
 
