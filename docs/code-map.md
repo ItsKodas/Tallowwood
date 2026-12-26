@@ -211,7 +211,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Gutters` are roofs and where the rain runs off them. `PipesLook` shows pipes through the ground while they're being
   drawn. `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso`
   are the camera and the pixel look.
-- `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist, haze and
+- `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist and
   cicadas. It's worked out from the day and `Seasons.began`, so nothing's sent or saved, and land with no seasons gets `TODAY`, the look from
   before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
   `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass calls its `grass_today()`, not colours of its own, and one
