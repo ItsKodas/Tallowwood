@@ -338,6 +338,22 @@ static func points_parts(state: Dictionary, my_name: String, stand: Dictionary) 
 	return out
 
 
+# The next deed for each kind of business that's still to do, nearest paying first: [{"deed": [key, how many], "tier", "pays",
+# "words"}]. For DeedsCard.
+static func nearest(state: Dictionary, stand: Dictionary) -> Array:
+	var out := []
+	for branch: String in Unlocks.BRANCHES + [DAYS]:
+		if branch == "metal" and Unlocks.is_secret(state, "metal_1", stand):
+			continue
+		var next := Unlocks.next_deed(state, branch.capitalize(), stand)
+		if next.is_empty() or next.is_due:
+			continue
+		out.append({"deed": next.deed, "tier": int(state.get("tiers", {}).get(next.deed[0], 0)), "pays": next.pays, "words": Unlocks.asks(state, next.deed),
+			"share": Unlocks.value(state, next.deed[0], stand) / float(next.deed[1])})
+	out.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return one.share > other.share)
+	return out
+
+
 # Each player once, me first, then who's here, then the rest: {name, points, is_here, shares}. One with several characters
 # goes by the one who's here, or their first.
 static func crew_of(state: Dictionary, my_name: String) -> Array:

@@ -254,6 +254,7 @@ var _standing: Array = []
 var _until_deliveries := 0.0
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
+var deeds_card := DeedsCard.new()
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
 # What takes the food I'm holding.
@@ -409,6 +410,8 @@ func _ready() -> void:
 	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
 	Session.invite_only = ViewSettings.load_invite_only(settings_path)
 	Session.guides = ViewSettings.load_guide(settings_path)
+	deeds_card.is_put_away = not ViewSettings.load_deeds(settings_path)
+	deeds_card.changed = func() -> void: ViewSettings.save_deeds(not deeds_card.is_put_away, settings_path)
 	Console.is_on = ViewSettings.load_console(settings_path)
 	Session.locks = true
 	if uses_steam:
@@ -428,7 +431,7 @@ func _ready() -> void:
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, deeds_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -522,7 +525,7 @@ func _process(delta: float) -> void:
 	# For what goes on easing along whether or not the day does.
 	var moves := 0.0 if is_held() else delta
 	screen.rests = not is_in
-	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
+	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card, deeds_card]:
 		layer.visible = is_in
 	_hide_under_map()
 	job_sheet.visible = job_sheet.visible and is_in
@@ -733,6 +736,11 @@ func _process(delta: float) -> void:
 	guide_marks.step(delta, guide_card.wants(state) and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
 	hud.visible = talk == null and arrival == null and not _is_down()
 	hud.is_building = build_mode.is_on
+	# Under whichever of those is up, wherever I am. Never while I'm building or looking at something else.
+	deeds_card.visible = hud.visible and panel == null and around.showing == "" and not around.has_menu() and not build_mode.is_on and not map.visible \
+		and not guide_card.is_guiding(state) and deeds_card.wants(state)
+	if deeds_card.visible:
+		deeds_card.show_state(state, Session.me, _over_deeds())
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
 	# orders are.
 	var orders_shown := is_here and hud.visible and not build_mode.is_on and not map.visible
@@ -757,7 +765,7 @@ func _process(delta: float) -> void:
 		guide_card.visible = false
 	_place_people(delta)
 	if _my_eyes.is_shown():
-		_my_eyes.clear_screen([_overlay, _guide, guide_card, guide_marks, guide_marks.pulses, guide_marks.patch(), hud, orders_list, people_list, tray, job_sheet, hold_ring])
+		_my_eyes.clear_screen([_overlay, _guide, guide_card, deeds_card, guide_marks, guide_marks.pulses, guide_marks.patch(), hud, orders_list, people_list, tray, job_sheet, hold_ring])
 	_keep_warm()
 
 
@@ -784,6 +792,8 @@ func _place_people(delta: float) -> void:
 	var highest := maxf(hud.corner().end.y, _guide.bottom())
 	if guide_card.visible:
 		highest = maxf(highest, guide_card.get_global_rect().end.y)
+	if deeds_card.visible:
+		highest = maxf(highest, deeds_card.get_global_rect().end.y)
 	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
 	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
 	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
@@ -804,7 +814,17 @@ func overlay_covers() -> Array[Rect2]:
 	var out := _overlay.arrow_covers()
 	if _guide.box().has_area():
 		out.append(_guide.box())
+	if deeds_card.visible:
+		out.append(deeds_card.get_global_rect())
 	return out
+
+
+# What the next deeds go under: the clock, the deliveries and the one-line hint.
+func _over_deeds() -> Rect2:
+	var out := hud.corner()
+	if guide_card.visible:
+		out = out.merge(guide_card.get_global_rect())
+	return out.merge(_guide.box()) if _guide.box().has_area() else out
 
 
 # How I am right now, for the guide's list of controls. It only looks.
@@ -1326,6 +1346,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	# Dots are for what opened while playing this game.
 	BuildTray.dots.clear()
 	guide_card.forget()
+	deeds_card.forget()
 	_nudges.start_again()
 	empty()
 	# Everyone joins at the stop, with the camera where I keep it.
