@@ -104,9 +104,7 @@ static func _mesh(variant: int) -> Mesh:
 		var blades := Blades.new()
 		for i in 11:
 			blades.blade(WildLook._foot(luck, 0.47), luck.randf_range(0.12, 0.32), WildLook._lean(luck, 0.12), luck.randf_range(0.045, 0.07), Color.WHITE, Color.WHITE, 2)
-		var out := blades.mesh()
-		out.surface_set_material(0, paint())
-		return out)
+		return blades.mesh(paint()))
 
 
 static func paint() -> ShaderMaterial:

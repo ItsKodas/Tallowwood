@@ -7,8 +7,6 @@
 #include "season.gdshaderinc"
 #include "wind.gdshaderinc"
 #include "to_camera.gdshaderinc"
-// Whether every second blade is left out.
-global uniform float blades_spared;
 uniform float lamps = 0.0;
 // Nothing people use is ever quite black, however dark it gets.
 uniform float lift = 0.13;
@@ -36,7 +34,7 @@ void vertex() {
 	float grown = length(MODEL_MATRIX[1].xyz) / size;
 	float luck = luck_of(foot.xz);
 	// They don't all come up together, so a short plant is ragged.
-	float tall = clamp(grown * 1.35 - luck * 0.35, SHOOT, 1.0) * (1.0 - blades_spared * COLOR.a);
+	float tall = clamp(grown * 1.35 - luck * 0.35, SHOOT, 1.0);
 	vec3 from_foot = VERTEX - foot;
 	float high = from_foot.y / max(grown, 0.01) * tall;
 	from_foot.xz *= tall;
@@ -56,7 +54,7 @@ void vertex() {
 	from_foot.xz += (far > 0.001 ? over / far : vec2(0.0)) * sin(bend) * high;
 	from_foot.y = high * cos(bend);
 	vec3 side = abs(to_camera.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), to_camera));
-	VERTEX = foot + from_foot + side * UV2.y * size * step(0.001, tall);
+	VERTEX = foot + from_foot + side * UV2.y * size;
 
 #ifdef TURF
 	float speck = textureLod(grain, foot.xz * 11.0 / GRAIN, 0.0).r;

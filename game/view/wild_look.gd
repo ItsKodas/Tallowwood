@@ -43,6 +43,25 @@ static func material(what: String) -> Material:
 	return Blocks.blades() if what in FINE else Blocks.bush() if what == "bush" else Blocks.sapling() if what == "sapling" else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
 
 
+# On the slower PCs trees and bushes do without their loose leaves. See Breeze.
+static var is_plain := false
+
+
+# Takes the loose leaves off everything that has them, or puts them back. They're the same meshes with something else in them, so whatever
+# draws them needn't know.
+static func spare(now_plain: bool) -> void:
+	if is_plain == now_plain:
+		return
+	is_plain = now_plain
+	for what: String in TALL:
+		for variant in WildBody.VARIANTS:
+			var kept := mesh(what, variant) as ArrayMesh
+			var arrays := _make(what, variant).surface_get_arrays(0)
+			kept.clear_surfaces()
+			kept.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			kept.surface_set_material(0, material(what))
+
+
 static func mesh(what: String, variant: int) -> Mesh:
 	return Blocks.keep("wild %s %d" % [what, variant], _make.bind(what, variant))
 
@@ -97,7 +116,7 @@ static func _make(what: String, variant: int) -> Mesh:
 				var spot := Vector3(luck.randf_range(-0.2, 0.2), 0.24 + i * 0.09, luck.randf_range(-0.2, 0.2))
 				var size := Vector3(0.66, 0.48, 0.62) * luck.randf_range(0.8, 1.05)
 				blocks.lump(spot, size, BUSH_LEAVES[i % 3])
-				_hang(blocks, loose, luck, spot, size, BUSH_LEAVES[i % 3], 9, 0.08, 0.12)
+				_hang(blocks, loose, luck, spot, size, BUSH_LEAVES[i % 3], 5, 0.1, 0.12)
 		"grass", "weeds", "flowers":
 			return _blades(what, variant, luck)
 		"rock":
@@ -132,7 +151,7 @@ static func _gum(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumberGe
 		for clump: Array in clumps:
 			blocks.lump(clump[0], clump[1], clump[2])
 			# They hang straight down off the ends.
-			_hang(blocks, loose, luck, clump[0], clump[1], clump[2], 12, 0.11, 0.26)
+			_hang(blocks, loose, luck, clump[0], clump[1], clump[2], 8, 0.13, 0.26)
 
 
 # What hasn't peeled off yet: a few streaks up the trunk, each as long as it likes, thin at the top. Some trees hardly have any.
@@ -160,14 +179,16 @@ static func _wattle(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumbe
 		var middle := out + Vector3.UP * (1.12 + (i % 2) * 0.2 if i < 6 else 1.66 + (i % 3) * 0.08)
 		var size := Vector3(0.74, 0.5, 0.72) * luck.randf_range(0.88, 1.1)
 		blocks.lump(middle, size, WATTLE_LEAVES[i % 3])
-		_hang(blocks, loose, luck, middle, size, WATTLE_LEAVES[i % 3], 9, 0.08, 0.2)
-		for j in 5:
-			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf() * 0.6) * TAU / 5.0)
-			blocks.lump(middle + round_it * size * 0.3 + Vector3.UP * size.y * luck.randf_range(0.16, 0.4), Vector3(0.4, 0.27, 0.4) * luck.randf_range(0.8, 1.15), GOLD[0 if j % 3 else 1], 6)
+		_hang(blocks, loose, luck, middle, size, WATTLE_LEAVES[i % 3], 5, 0.1, 0.2)
+		for j in 3 if is_plain else 4:
+			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf() * 0.6) * TAU / (3.0 if is_plain else 4.0))
+			blocks.lump(middle + round_it * size * 0.3 + Vector3.UP * size.y * luck.randf_range(0.16, 0.4), Vector3(0.42, 0.28, 0.42) * luck.randf_range(0.8, 1.15), GOLD[0 if j % 3 else 1], 4)
 		_hold(blocks, loose, 0.0)
-		for j in 12:
-			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf()) * TAU / 12.0)
-			_puff(blocks, middle + round_it * size * luck.randf_range(0.42, 0.62) + Vector3.UP * size.y * luck.randf_range(-0.25, 0.45), 0.1, GOLD[0 if j % 3 else 1])
+		if is_plain:
+			continue
+		for j in 7:
+			var round_it := Vector3.FORWARD.rotated(Vector3.UP, (j + luck.randf()) * TAU / 7.0)
+			_puff(blocks, middle + round_it * size * luck.randf_range(0.42, 0.62) + Vector3.UP * size.y * luck.randf_range(-0.25, 0.45), 0.12, GOLD[0 if j % 3 else 1])
 		_hold(blocks, loose, 0.6)
 
 
@@ -181,7 +202,7 @@ static func _jacaranda(blocks: Blocks, loose: PackedVector2Array, luck: RandomNu
 		blocks.tube(Vector3.UP * (high - 0.1), 1.35, 0.09, 0.04, JACARANDA_BARK.darkened(0.1 * (i % 2)), 5, turn)
 		var tip := Vector3.UP * (high - 0.1) + turn * Vector3.UP * 1.3
 		blocks.lump(tip, Vector3(1.5, 0.85, 1.4), JACARANDA_LEAVES[i % 3])
-		_hang(blocks, loose, luck, tip, Vector3(1.5, 0.85, 1.4), JACARANDA_LEAVES[i % 3], 12, 0.1, 0.16)
+		_hang(blocks, loose, luck, tip, Vector3(1.5, 0.85, 1.4), JACARANDA_LEAVES[i % 3], 8, 0.12, 0.16)
 		blocks.lump(tip * Vector3(0.55, 1.0, 0.55) + Vector3.UP * 0.55, Vector3(1.2, 0.8, 1.2), JACARANDA_LEAVES[(i + 1) % 3])
 	blocks.lump(Vector3.UP * (high + 1.55), Vector3(1.3, 0.7, 1.3), JACARANDA_LEAVES[1])
 
@@ -189,6 +210,8 @@ static func _jacaranda(blocks: Blocks, loose: PackedVector2Array, luck: RandomNu
 # Loose leaves round the edge of a clump, which flutter. They're this many, this wide, and hang down up to far.
 static func _hang(blocks: Blocks, loose: PackedVector2Array, luck: RandomNumberGenerator, middle: Vector3, size: Vector3, color: Color, many: int, wide: float, far: float) -> void:
 	_hold(blocks, loose, 0.0)
+	if is_plain:
+		return
 	for i in many:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, (i + luck.randf()) * TAU / many)
 		var root := middle + out * size * luck.randf_range(0.4, 0.5) + Vector3.UP * size.y * luck.randf_range(-0.35, 0.15)
