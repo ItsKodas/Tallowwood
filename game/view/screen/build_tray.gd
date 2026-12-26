@@ -70,9 +70,12 @@ var _top_downs: Array = []
 # Clear plans, just above the tray on the right, only while something's planned. It says how many.
 var _clear := ChunkyButton.new([])
 var _to_clear := 0
-# Beside it, only while a sprinkler or a tap, planned or built, isn't joined to the tank. While Pipes is picked, its own card says so.
+# Beside it, only while a sprinkler or a tap, planned or built, isn't joined to the tank. While Pipes is picked, its own card says so,
+# and while a roof's being chosen, that card needs the room.
 var _join := ChunkyButton.new([])
 var _pipe_card := PipeCard.new()
+# In the same place, while a building's roof is being chosen, or null.
+var roof_card: RoofCard
 # What isn't joined, and how many roofs, and what they were counted from.
 var _unjoined := []
 var _dry_roofs := 0
@@ -182,13 +185,30 @@ func _process(_delta: float) -> void:
 		_card_is_old = false
 		_card.show_holding(holding, hint, _has, is_counted)
 	if _card.visible:
-		_card.size = _card.get_combined_minimum_size()
-		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
+		_stand(_card)
+	if roof_card != null:
+		_stand(roof_card)
 	if selection_card.visible:
 		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
 	if is_visible_in_tree():
 		_show_clear()
 		_show_joins()
+
+
+# A card goes just above the tray, at its left.
+func _stand(card: Control) -> void:
+	card.size = card.get_combined_minimum_size()
+	card.position = Vector2(_box.position.x, _box.position.y - card.size.y - GAP).round()
+
+
+# Puts this up instead of the one that's there, or nothing with null.
+func show_roof_card(card: RoofCard) -> void:
+	if roof_card != null:
+		roof_card.visible = false
+		roof_card.queue_free()
+	roof_card = card
+	if card != null:
+		add_child(card)
 
 
 # What isn't joined to the tank: counted again when a pipe, a roof or something built that matters changes, or the plans do.
@@ -203,9 +223,8 @@ func _show_joins() -> void:
 	_pipe_card.visible = is_piping
 	if is_piping:
 		_pipe_card.show_for(pipes_does, _unjoined.size() + _dry_roofs, Unlocks.is_open(state, "sprinkler"))
-		_pipe_card.size = _pipe_card.get_combined_minimum_size()
-		_pipe_card.position = Vector2(_box.position.x, _box.position.y - _pipe_card.size.y - GAP).round()
-	_join.visible = not is_piping and not _unjoined.is_empty()
+		_stand(_pipe_card)
+	_join.visible = not is_piping and roof_card == null and not _unjoined.is_empty()
 	if not _join.visible:
 		return
 	if _joins_shown != _unjoined.size():
@@ -356,7 +375,7 @@ func top() -> float:
 func covers(pointer: Vector2) -> bool:
 	if not visible:
 		return false
-	return [_box, selection_card, _clear, _join, _pipe_card].any(func(part): return part.visible and part.get_global_rect().has_point(pointer))
+	return [_box, selection_card, _clear, _join, _pipe_card, roof_card].any(func(part): return part != null and part.visible and part.get_global_rect().has_point(pointer))
 
 
 func set_tool(tool: String) -> void:
@@ -455,6 +474,8 @@ func show_counts(has: Callable) -> void:
 		_show_deeds()
 	_card_is_old = false
 	_card.show_holding(holding, hint, _has, is_counted)
+	if roof_card != null:
+		roof_card.refresh()
 
 
 # One thing to build: its picture, with how many I could make in its corner, its name under it, and under that each thing

@@ -447,8 +447,8 @@ func _mark_mend(state: Dictionary, what: String, was: Dictionary) -> void:
 func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 	if Shack.where(state) == null:
 		return
-	if _main.panel is RoofPanel:
-		_press_on(_main.panel.put_on_button())
+	if _main.tray.roof_card != null:
+		_press_on(_main.tray.roof_card.put_on_button())
 		return
 	if _main.panel != null and _main.crafting() == null:
 		return

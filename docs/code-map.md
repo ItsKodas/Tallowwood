@@ -267,6 +267,8 @@ That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, 
 `PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
+With Roof picked, a click on a building puts its `RoofCard` just above the tray, where Pipes has its `PipeCard`. Neither is
+`Main.panel`, so the land still takes clicks beside them.
 
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.
