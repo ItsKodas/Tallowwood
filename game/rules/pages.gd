@@ -15,9 +15,9 @@ const SHUTS := 21.0
 # Businesses left off the phone, whose pages work all the same for whoever reaches them. None since the fryer can fry; tests
 # still hide some.
 static var HIDDEN: Array = []
-# Some things only come in packs: the price is for a pack, and an order is a whole number of them.
 # What's only sold in one season.
 const ONLY_IN := {"fruit_mince": Seasons.SUMMER}
+# Some things only come in packs: the price is for a pack, and an order is a whole number of them.
 const PACKS := {"wings": 4, "asphalt": 20}
 
 # The water carter. What they bring goes straight in the tank, by the BY, so it's asked for on its own (Orders.order_water).

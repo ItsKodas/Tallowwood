@@ -25,10 +25,10 @@ const FIRST_THING := "first thing"
 const ABOUT := "about %s"
 const OTHERS := "%d more"
 # For a Christmas on another day, when somebody missed it.
-const CALL := "Late Christmas here"
-const MOVE := "Move it here"
+const CALL := "Late Christmas this day"
+const MOVE := "Move it to this day"
 const CALL_OFF := "Call it off"
-const CALL_TIP := "For anyone who was away: the tree, the lights and the fireworks again, for a night"
+const CALL_TIP := "For anyone who was away: the tree, the lights and the fireworks again, for a night. Bert has trees in till then, and they come the morning after."
 # How many kinds of goods a delivery's line names.
 const MOST_KINDS := 3
 # How far ahead the arrows go: the same season next year.

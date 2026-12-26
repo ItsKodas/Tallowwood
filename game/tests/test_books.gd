@@ -97,7 +97,7 @@ func test_a_day_adds_up_everywhere(t):
 	agrees(t, "after selling")
 	t.eq(page().sold.lettuces, [3, 17, 1000], "with what the lettuces cost")
 	var box := put("donation_box", Vector2i(30, 8), {"coins": 0, "notes": []})
-	land.traffic._donate(Vector2(30.5, 7.5))
+	land.traffic._donate({"id": 9001, "at": Vector2(30.5, 7.5), "doing": "sitting"}, Vector2(30.5, 7.5))
 	t.ok(page().got.get(Books.DONATIONS, 0) > 0, "someone gave something")
 	agrees(t, "after a donation")
 	land.pay_town(6)

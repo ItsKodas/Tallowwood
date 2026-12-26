@@ -41,10 +41,10 @@ const WINDOW_Y := 16.7
 # Where someone browses in each shop: clear of its door and of the row in front of every display, facing one.
 const BROWSE := {
 	"lornas": {"at": Vector2(20.5, 13.5), "facing": -PI / 2.0},
-	"berts": {"at": Vector2(30.5, 12.5), "facing": -PI / 2.0},
+	"berts": {"at": Vector2(32.5, 13.2), "facing": -PI / 2.0},
 	"rays": {"at": Vector2(42.5, 13.5), "facing": -PI / 2.0},
 	"cols": {"at": Vector2(6.5, 13.5), "facing": -PI / 2.0},
-	"dots": {"at": Vector2(52.5, 13.5), "facing": -PI / 2.0},
+	"dots": {"at": Vector2(54.7, 13.6), "facing": -PI / 2.0},
 }
 # Where the second of a pair walks, off the first: always the same way, so a corner never makes them jump. It's to the left of
 # them from where the town's first seen (Main.TOWN_TURN), so neither hides the other, and near enough to the kerb that the

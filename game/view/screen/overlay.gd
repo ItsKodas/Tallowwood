@@ -61,6 +61,8 @@ const COUNTER_NEAR := 7.0
 # The sign's shows before F does anything there. A board's is only as near as its hint, as boards stand where we serve.
 const SIGN_NEAR := 5.5
 const BOARD_NEAR := 3.2
+# The fire danger sign's is read from this side of the highway.
+const FIRE_NEAR := 9.5
 # How high over the ground the tag's foot is, just clear of the top of each.
 const BOARD_HIGH := 1.05
 # How often a tag that's moved aside looks for a nearer place.
@@ -775,8 +777,9 @@ func _look_for_words() -> void:
 	else:
 		var lit: Dictionary = Session.state.get("promo_lit", Promotion.NOTHING_LIT)
 		var boards := Promotion.boards(Session.state)
-		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit) or _read_from[3] != FireDanger.is_on(Session.state):
-			_read_from = [_main.folks.spot, boards, lit, FireDanger.is_on(Session.state)]
+		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit) or _read_from[3] != FireDanger.is_on(Session.state) \
+				or _read_from[4] != Session.state.day:
+			_read_from = [_main.folks.spot, boards, lit, FireDanger.is_on(Session.state), Session.state.day]
 			_reads = to_read(Session.state, _main.folks.spot, _main.can_see)
 	if _reads != was:
 		_read_moved = Vector2.ZERO
@@ -804,7 +807,7 @@ static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
 			best = id
 			least = far
 	var from_fire := spot.distance_to(FireDanger.AT)
-	if from_fire < minf(SIGN_NEAR, least) and FireDanger.is_on(state) and state.day >= Seasons.began(state):
+	if from_fire < minf(FIRE_NEAR, least) and FireDanger.is_on(state) and state.day >= Seasons.began(state):
 		return FIRE_SIGN
 	return best
 

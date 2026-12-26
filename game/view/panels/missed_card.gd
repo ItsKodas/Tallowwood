@@ -16,17 +16,20 @@ const SAID := "\"%s\""
 
 
 # missed is {many, said: [{who, words}], up: {trade: level}, book: what Nadine has to say}, from state.missed, and to_pick says there's a perk to pick (Perks.pick_words). season is from season_words.
-func _init(missed: Dictionary, to_pick := "", season := "") -> void:
+# has_present is whether there's a present waiting for me to open.
+func _init(missed: Dictionary, to_pick := "", season := "", has_present := false) -> void:
 	var rows: Array = [Chunky.label(TITLE, Chunky.TITLE)]
 	if season != "":
 		rows.append(Chunky.paragraph(season, WIDTH, Brush.WORDS))
-	if missed.many > 0:
+	if has_present:
+		rows.append(Chunky.paragraph(Christmas.WAITING, WIDTH, Brush.WORDS))
+	if missed.get("many", 0) > 0:
 		rows.append(Chunky.paragraph(MANY % [missed.many, "person" if missed.many == 1 else "people"], WIDTH, Brush.WORDS))
 	for trade: String in missed.get("up", {}):
 		rows.append(Chunky.paragraph(Trades.up_words(trade, missed.up[trade]), WIDTH, Brush.WORDS))
 	if to_pick != "":
 		rows.append(Chunky.paragraph(to_pick, WIDTH, Brush.WORDS))
-	var said: Array = missed.said.duplicate()
+	var said: Array = missed.get("said", []).duplicate()
 	if missed.has("book"):
 		said.push_front({"who": Nadine.NAME, "words": missed.book})
 	for one: Dictionary in said:

@@ -88,7 +88,7 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 			home.costs.wasted({Baking.BAKES[tray.food].makes: many}, true)
 		tray = tray.merged({"count": tray.count - many, "well": well, "helped": is_helped}, true) if tray.count > many else {}
 	home.set_build(id, {"tray": tray, "acts": oven.get("acts", 0) + 1, "last_by": name})
-	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)}.merged({"grade": grade, "in_by": put_in_by} if grade > 0 else {}))
+	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven), "baker": put_in_by}.merged({"grade": grade, "in_by": put_in_by} if grade > 0 else {}))
 	return ""
 
 

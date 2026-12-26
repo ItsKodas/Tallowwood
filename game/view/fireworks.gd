@@ -8,21 +8,23 @@ signal went_up
 signal burst(big: float)
 
 # Seconds between rockets, and near the end, when there's more in the air at once.
-const EVERY := 1.25
-const EVERY_AT_LAST := 0.42
+const EVERY := 0.8
+const EVERY_AT_LAST := 0.34
 const LAST_FROM := 0.82
 const FLIES := 0.9
 const LASTS := 2.1
-const SPARKS := 58
+const SPARKS := 76
 # Each spark is drawn this many times, the later ones where it's just been.
-const TAIL := 4
+const TAIL := 3
 const MOST := 9
 # How much of the way up the screen, and across it from the middle, they burst.
 const HIGH := Vector2(0.42, 0.82)
-const ACROSS := 0.8
+const ACROSS := 0.85
+# Left of this at the top of the screen is where the clock and the guide are.
+const CLEAR_OF := -0.4
 # From the camera's side of anything on the land.
 const TOWARDS_ME := 25.0
-const SPARK := 0.17
+const SPARK := 0.2
 const COLORS := [[Color("ffd36b"), Color("fff3c4")], [Color("ff6a5a"), Color("ffc0a0")], [Color("6fc3ff"), Color("e0f4ff")],
 	[Color("7ee08a"), Color("f4ffd0")], [Color("d79aff"), Color("ffe0ff")], [Color("ffa347"), Color("fff0b0")]]
 # How the light of one falls on the land: how strong at first, and how far it reaches.
@@ -96,7 +98,7 @@ func _send_up() -> void:
 			var up := 1.0 - 2.0 * (i + 0.5) / SPARKS
 			var round_it := i * 2.39996 + _luck.randf() * 0.3
 			ways.append(Vector3(cos(round_it) * sqrt(1.0 - up * up), up, sin(round_it) * sqrt(1.0 - up * up)) * _luck.randf_range(0.82, 1.0))
-	_shells.append({"at": Vector2(_luck.randf_range(-ACROSS, ACROSS), _luck.randf_range(HIGH.x, HIGH.y)), "age": 0.0,
+	_shells.append({"at": Vector2(_luck.randf_range(CLEAR_OF, ACROSS), _luck.randf_range(HIGH.x, HIGH.y)), "age": 0.0,
 		"size": _luck.randf_range(0.75, 1.2), "colors": COLORS[_luck.randi() % COLORS.size()], "ways": ways, "is_gold": _luck.randf() < 0.25})
 	went_up.emit()
 
@@ -126,7 +128,7 @@ func _draw_sparks() -> void:
 			for back in TAIL:
 				var t := maxf(age - back * 0.055, 0.0)
 				# Out fast and then hanging, falling a little more all the time.
-				var at: Vector3 = way * (2.1 * one.size * (1.0 - exp(-3.2 * t))) + Vector3.DOWN * (0.5 * t * t * (0.75 if one.is_gold else 0.4))
+				var at: Vector3 = way * (3.2 * one.size * (1.0 - exp(-3.2 * t))) + Vector3.DOWN * (0.5 * t * t * (0.75 if one.is_gold else 0.4))
 				var left := clampf(1.0 - t / LASTS, 0.0, 1.0)
 				var color: Color = (one.colors[1] as Color).lerp(one.colors[0], clampf(t * 2.5, 0.0, 1.0)).lerp(Color("7a3a2a"), smoothstep(0.55, 1.0, t / LASTS))
 				# They wink out one after another, rather than all fading.

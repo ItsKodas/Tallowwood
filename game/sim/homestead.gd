@@ -722,6 +722,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.work[change.who] = change.work
 		"person":
 			to.people[change.name] = Watering.spilt(change.person)
+			Christmas.town_leaves(to)
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
@@ -1046,11 +1047,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.forced_weather = change.forced
 		"morning":
 			Books.close(to, change.report)
-			Christmas.close(to)
+			Christmas.close(to, change.report)
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
-			Christmas.morning(to)
+			Christmas.town_leaves(to)
 			to.report = change.report
 			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
@@ -3951,6 +3952,9 @@ static func still_out(in_state: Dictionary) -> Array:
 # they come home when they like.
 static func is_hurrying(in_state: Dictionary) -> bool:
 	if not still_out(in_state).is_empty():
+		return false
+	# Nobody misses the fireworks for a friend who's turned in.
+	if Christmas.fireworks(in_state) >= 0.0 and in_state.people.values().any(func(person): return person.here and not person.asleep):
 		return false
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()

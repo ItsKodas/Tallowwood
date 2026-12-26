@@ -11,7 +11,7 @@ const MODERATE := 1
 const HIGH := 2
 const EXTREME := 3
 const NAMES := {MODERATE: "Moderate", HIGH: "High", EXTREME: "Extreme"}
-# As the sign's painted, and its words over it.
+# Its words over the sign. The paint's its own, in FireSign.
 const COLORS := {MODERATE: Color("6fae4e"), HIGH: Color("f6dc4a"), EXTREME: Color("f0802a")}
 # Which day of the year it starts, and the one it's as bad as it gets from.
 const FROM := Seasons.LONG * 2 + 1
@@ -34,7 +34,7 @@ const CLEAR := Rect2(34.0, -17.0, 10.0, 7.0)
 const TODAY := "Fire danger today"
 const NO_RATING := "No fire danger rating today"
 const STARTS := "The fire danger sign across the highway starts moving. It changes each morning till the rain breaks."
-const SPRING_LINE := "The fire danger sign across the highway's moving again."
+const SPRING_LINE := "The fire danger sign across the highway changes each morning now, till the rain breaks."
 
 
 static func is_on(state: Dictionary) -> bool:

@@ -4,11 +4,11 @@ extends RefCounted
 # Christmas, every summer: from FROM to New Year's Eve there are lights and a tree in town, Bert has a few things in for it, and people
 # wrap presents for each other. A crew can also call a late one, for a night, for anyone who was away.
 #
-# state.christmas is {presents: {id: present}, next, late, called, town, tally, last}. A present is {to, by, slot, on, day, at}: whose name's
+# state.christmas is {presents: {id: present}, next, late, called, had, tally, last}. A present is {to, by, slot, on, day, at}: whose name's
 # on it, who wrapped it ("" is the town), the slot as it was in their hands, the first day it can be opened, and the day it was
 # wrapped, and when (Pages.now). Presents are the land's, not any one tree's, so they never go with a tree, and they wait for good.
-# late is the day of the late Christmas that's coming, or on, or 0, and called the last year one was held for. town is the last year the
-# town's presents came. tally is what's been done this year so far, and last what last year came to: see note and close.
+# late is the day of the late Christmas that's coming, or on, or 0, and called the last year one was held for. had is {player: the last year
+# they were left one by the town}, by name for someone with no id. tally is what's been done this year so far, and last what last year came to: see note and close.
 
 const FROM := 12
 const DAY := 25
@@ -42,18 +42,19 @@ const SENT := "%s put a present under the tree for %s."
 const NO_LATE_YET := "There's been no Christmas here yet."
 const HAD_LATE := "We've had this year's late Christmas."
 const NOT_THEN := "It can be any day from now to %d days off, once Christmas is over." % AHEAD
-const LATE_WORDS := "Our late Christmas. Presents, the lights in town, and fireworks at 9pm."
+const LATE_WORDS := "Our late Christmas. Presents, the lights in town, and fireworks at 9 pm."
 # What the morning card says. The town's present is only spoken of while it's there.
 const STARTS := "The Christmas lights are up in town, and Bert's got trees in."
 const STARTS_MORE := "Presents get wrapped at a tree, and open from Summer %d." % DAY
 const IS_DAY := "It's Christmas Day."
 const WAITING := "There's a present for you, at the tree or the mailbox."
+const PICK_A_DAY := "If somebody missed Christmas, pick a day in the Calendar for a late one."
 const IS_EVE := "It's New Year's Eve. There'll be fireworks over the town at midnight."
-const IS_LATE := "It's our late Christmas. There'll be fireworks over the town at 9 tonight."
+const IS_LATE := "It's our late Christmas. There'll be fireworks over the town at 9 pm."
 
 
 static func fresh() -> Dictionary:
-	return {"presents": {}, "next": 1, "late": 0, "called": 0, "town": 0, "tally": {"built": {}, "sold": {}, "made": {}}, "last": {}}
+	return {"presents": {}, "next": 1, "late": 0, "called": 0, "had": {}, "tally": {"built": {}, "parts": 0, "sold": {}, "made": {}}, "last": {}}
 
 
 # A save from before it gets one, and a broken one's mended. A present that makes no sense is the only thing that's lost.
@@ -63,7 +64,7 @@ static func drop_bad(state: Dictionary) -> void:
 	state.christmas = it
 	if not was is Dictionary:
 		return
-	for field in ["next", "late", "called", "town"]:
+	for field in ["next", "late", "called"]:
 		if was.get(field) is int:
 			it[field] = maxi(was[field], 0)
 	if was.get("presents") is Dictionary:
@@ -72,7 +73,12 @@ static func drop_bad(state: Dictionary) -> void:
 				it.presents[id] = was.presents[id]
 				it.next = maxi(it.next, id + 1)
 	it.next = maxi(it.next, 1)
+	for player: Variant in _dictionary(was.get("had")):
+		if player is String and was.had[player] is int:
+			it.had[player] = was.had[player]
 	if was.get("tally") is Dictionary:
+		if was.tally.get("parts") is int:
+			it.tally.parts = maxi(was.tally.parts, 0)
 		for item: Variant in _dictionary(was.tally.get("built")):
 			if Things.BUILDS.has(item) and was.tally.built[item] is int:
 				it.tally.built[item] = was.tally.built[item]
@@ -122,6 +128,11 @@ static func is_on(state: Dictionary) -> bool:
 	return is_time(state, day) or is_late(state, day)
 
 
+# Whether Bert has his things in: while it's on, and from when a late one's called, as what he sells comes the next morning.
+static func is_sold(state: Dictionary) -> bool:
+	return is_on(state) or int(of(state).get("late", 0)) > int(state.get("day", 1))
+
+
 # The first day what's wrapped now can be opened.
 static func opens(state: Dictionary) -> int:
 	var day := int(state.day)
@@ -146,14 +157,15 @@ static func last_year(state: Dictionary) -> int:
 	var in_year := Seasons.year(day)
 	if day < Seasons.day_on(in_year, Seasons.SUMMER, DAY):
 		in_year -= 1
-	return in_year if in_year > 0 and Seasons.day_on(in_year, Seasons.SUMMER, DAY) >= Seasons.began(state) else 0
+	# An old save's seasons can begin after the day itself, but before New Year's Eve.
+	return in_year if in_year > 0 and Seasons.day_on(in_year, Seasons.SUMMER, EVE) >= Seasons.began(state) else 0
 
 
 # Why a late Christmas can't be on that day, or "". One already called can be moved, and 0 calls it off.
 static func why_not_late(state: Dictionary, day: int) -> String:
 	var today := int(state.day)
-	# Once it's on, it's on: moved along each day, it'd be Christmas for good.
-	if is_late(state, today):
+	# It can still be called off or moved on the day, in case it was a slip, till the fireworks go up.
+	if is_late(state, today) and state.hour >= LATE_AT:
 		return HAD_LATE
 	if day == 0:
 		return "" if int(of(state).get("late", 0)) != 0 else NOT_THEN
@@ -186,7 +198,12 @@ static func waiting_for(state: Dictionary, name: String) -> Array:
 
 static func from(state: Dictionary, name: String) -> Array:
 	var all: Dictionary = of(state).get("presents", {})
-	return all.keys().filter(func(id: int) -> bool: return all[id].by == name)
+	return all.keys().filter(func(id: int) -> bool: return is_from(state, all[id], name))
+
+
+# The same for who wrapped it.
+static func is_from(state: Dictionary, one: Dictionary, name: String) -> bool:
+	return one.by != "" and (one.by == name or _is_same(state, one.by, name))
 
 
 static func can_open(state: Dictionary, one: Dictionary) -> bool:
@@ -219,14 +236,20 @@ static func _players(state: Dictionary) -> Array:
 	return out
 
 
-# Christmas morning, on every PC once the day's turned: one from the town for every player, if this year's haven't come.
-static func morning(to: Dictionary) -> void:
+# On every PC, from Christmas morning to New Year's Eve and on a late Christmas: one from the town for every player who hasn't had that year's,
+# whether they're here or not. Looked at each morning, when a late one's called for today, and when somebody comes.
+static func town_leaves(to: Dictionary) -> void:
 	var day := int(to.day)
 	var it := of(to)
-	if it.is_empty() or not is_time(to, day) or Seasons.day_in(day) < DAY or it.town >= Seasons.year(day):
+	var in_year := last_year(to)
+	if it.is_empty() or in_year == 0 or not is_late(to, day) and not (is_time(to, day) and Seasons.day_in(day) >= DAY):
 		return
-	it.town = Seasons.year(day)
 	for name: String in _players(to):
+		var player := Whose.id_of(to, name)
+		var who := player if player != "" else name
+		if it.had.get(who, 0) >= in_year:
+			continue
+		it.had[who] = in_year
 		it.presents[it.next] = {"to": name, "by": "", "slot": {"item": FROM_THE_TOWN, "count": 1}, "on": day, "day": day, "at": Pages.now(to)}
 		it.next += 1
 
@@ -262,6 +285,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				it.next = maxi(it.next, change.id + 1)
 		"late_christmas":
 			it.late = change.day
+			town_leaves(to)
 
 
 # The year so far, from what everybody hears of: what was built, what was sold, and everyone who made any of each. Never who did most.
@@ -279,29 +303,36 @@ static func note(to: Dictionary, change: Dictionary) -> void:
 		"made_dish":
 			_made(to, tally, change.dish, change.by)
 		"fried":
-			_made(to, tally, change.dish, change.lifted_by)
+			_made(to, tally, change.dish, change.down_by)
 		"oven":
 			if change.did == "take" and change.item != Ages.BURNT:
-				_made(to, tally, change.item, change.get("in_by", change.by))
+				_made(to, tally, change.item, change.get("baker", ""))
 		"tended":
 			if change.does == "pick":
+				# Whoever planted it, as everywhere else.
 				for item: String in change.gives:
-					_made(to, tally, item, change.get("by", ""))
+					for player: String in change.get("planted_by", []):
+						_by(tally, item, player)
 
 
 static func _made(to: Dictionary, tally: Dictionary, item: String, by: Variant) -> void:
-	var who := Whose.id_of(to, by) if by is String else ""
+	_by(tally, item, Whose.id_of(to, by) if by is String else "")
+
+
+static func _by(tally: Dictionary, item: String, player: String) -> void:
 	var all: Array = tally.made.get_or_add(item, [])
-	if who != "" and not who in all:
-		all.append(who)
+	if player != "" and not player in all:
+		all.append(player)
 
 
 # The night's over: a late Christmas that was today has been, and on the last day of the year what the year came to is put away, for
-# the morning card. to.day is still the day that's done.
-static func close(to: Dictionary) -> void:
+# the morning card. to.day is still the day that's done, and report its report.
+static func close(to: Dictionary, report: Dictionary) -> void:
 	if not to.has("christmas"):
 		return
 	var it: Dictionary = to.christmas
+	for what: String in report.get("built", {}):
+		it.tally.parts += int(report.built[what])
 	if it.late != 0 and it.late <= int(to.day):
 		it.called = maxi(it.called, last_year(to))
 		it.late = 0
@@ -318,7 +349,7 @@ static func close(to: Dictionary) -> void:
 		if best == "" or tally.sold[item] > tally.sold[best] or tally.sold[item] == tally.sold[best] and item < best:
 			best = item
 	it.last = {"year": Seasons.year(int(to.day)), "built": tally.built.values().reduce(func(sum: int, many: int) -> int: return sum + many, 0),
-		"notable": kinds.slice(0, 3), "best": best, "many": tally.sold.get(best, 0), "by": tally.made.get(best, []).duplicate()}
+		"parts": tally.parts, "notable": kinds.slice(0, 3), "best": best, "many": tally.sold.get(best, 0), "by": tally.made.get(best, []).duplicate()}
 	it.tally = fresh().tally
 
 
@@ -329,16 +360,29 @@ static func year_lines(state: Dictionary) -> Array:
 	if last.is_empty() or day % Seasons.YEAR != 1 or last.year != Seasons.year(day) - 1:
 		return []
 	var out := []
+	var parts: int = last.get("parts", 0)
+	# An old save only counts from when its seasons began.
+	var since := "Last year" if Seasons.began(state) <= Seasons.day_on(last.year, Seasons.AUTUMN, 1) else "Since " + Seasons.words(Seasons.began(state))
 	if last.built > 0:
-		var said := "Last year we put up %d thing%s" % [last.built, "" if last.built == 1 else "s"]
+		var said := since + " we put up %d thing%s" % [last.built, "" if last.built == 1 else "s"]
+		if parts > 0:
+			said = since + " we put up %d part%s of buildings and %d other thing%s" % [parts, "" if parts == 1 else "s", last.built, "" if last.built == 1 else "s"]
 		var names: Array = last.notable.map(func(what: String) -> String: return _with_a(Things.BUILDS[what].name))
 		out.append(said + (", %s among them." % FieldNotes.listed(names) if last.built > names.size() and not names.is_empty() else "."))
+	elif parts > 0:
+		out.append(since + " we put up %d part%s of buildings." % [parts, "" if parts == 1 else "s"])
 	if last.best != "":
 		# In the order of their names, so nobody's first.
 		var names: Array = last.by.map(func(by: String) -> String: return Whose.name_of(state, by)).filter(func(name: String) -> bool: return name != "")
 		names.sort()
-		out.append("Our best seller was %s, with %d sold.%s" % [Promotion.said_words(last.best), last.many, " %s made them." % FieldNotes.listed(names) if not names.is_empty() else ""])
+		out.append("Our best seller was %s, with %d sold.%s" % [Promotion.said_words(last.best), last.many, " %s %s them." % [FieldNotes.listed(names), "grew" if Things.CROPS.has(last.best) else "made"] if not names.is_empty() else ""])
 	return out
+
+
+# On a year's first morning, once there's been a Christmas and there's anyone who could have missed it.
+static func late_lines(state: Dictionary) -> Array:
+	var day := int(state.day)
+	return [PICK_A_DAY] if day % Seasons.YEAR == 1 and why_not_late(state, day) == "" and _players(state).size() > 1 else []
 
 
 static func _with_a(name: String) -> String:
@@ -372,6 +416,10 @@ static func morning_note(state: Dictionary, me: String) -> Dictionary:
 
 # Someone's name is changed on every present: see People.rename.
 static func rename(state: Dictionary, was: String, to: String) -> void:
+	var had: Dictionary = of(state).get("had", {})
+	if had.has(was):
+		had[to] = had[was]
+		had.erase(was)
 	var all: Dictionary = of(state).get("presents", {})
 	for id: int in all:
 		for field in ["to", "by"]:
@@ -384,6 +432,9 @@ static func changed(state: Dictionary, was: String, player: String) -> void:
 	var it := of(state)
 	if it.is_empty():
 		return
+	if it.had.has(was):
+		it.had[player] = maxi(it.had[was], it.had.get(player, 0))
+		it.had.erase(was)
 	for all: Array in it.tally.made.values() + [it.last.get("by", [])]:
 		if was in all:
 			all.erase(was)

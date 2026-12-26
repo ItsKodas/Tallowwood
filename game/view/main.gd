@@ -363,7 +363,7 @@ func _ready() -> void:
 	screen.world.add_child(guide_marks.patch())
 	_hiding = Hiding.new([
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
-		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
+		func(spot): return _highway.before(spot) + _land.fire_sign.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
 	_builds.lowered = _houses.ledge_drop
 	_builds.can_see_in = _houses.can_point_at
 	_builds.roof_over = _houses.roof_over
@@ -1127,6 +1127,7 @@ func empty() -> void:
 	_season_of = Vector3i.ZERO
 	_put_season(SeasonLook.TODAY)
 	_sky.haze = 0.0
+	screen.wash(Color(0.0, 0.0, 0.0, 0.0))
 	_mist.visible = false
 	# No lamps, night or season are left behind for the title or the character's screen, which share the shaders.
 	LampList.show([])
@@ -3558,7 +3559,7 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
-	if panel is BusinessPanel or panel is SellPanel:
+	if panel is BusinessPanel or panel is SellPanel or panel is PresentsPanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	if panel is CharacterPanel:
 		_place_menu()
@@ -3970,7 +3971,7 @@ func _what_now() -> Array:
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		if build.what == Mailbox.WHAT:
-			return [Keys.part("use_facing"), {"words": "Read the paper"}]
+			return [Keys.part("use_facing"), {"words": PRESENT_HINT if Christmas.has_one(state, Session.me) else "Read the paper"}]
 		if build.what == Christmas.TREE:
 			return [Keys.part("use_facing"), {"words": PRESENT_HINT if Christmas.has_one(state, Session.me) else TREE_HINT}]
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
@@ -5105,6 +5106,7 @@ func _light_world(seconds: float) -> void:
 	_sky.map_turn = map.turn() if is_map else -1
 	_sky.show_hour(BigMap.MIDDAY if is_map else Session.state.hour)
 	_sky.step(seconds)
+	screen.wash(_sky.wash())
 	for ground in [_land, _town, _mine_look]:
 		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
 
@@ -5133,10 +5135,9 @@ func _put_season(look: Dictionary) -> void:
 	_land_sounds.cicadas = look.cicadas
 
 
-# The rain and the lightning. There's none on the map.
 # New Year's Eve's, or a late Christmas's, over the town. They're out of sight from under a roof or down the mine, where only the bangs come through.
 func _step_fireworks(delta: float) -> void:
-	var gone := Christmas.fireworks(Session.state) if not Homestead.is_fast_forward(Session.state) else -1.0
+	var gone := Christmas.fireworks(Session.state)
 	if gone >= 0.0 and not _fireworks_told:
 		around.news.say(FIREWORKS_ON, 6.0)
 	_fireworks_told = gone >= 0.0
@@ -5148,6 +5149,7 @@ func _fireworks_heard() -> float:
 	return WeatherView.thunder_heard(1.0, _shut) * (1.0 - _mine_look.underground)
 
 
+# The rain and the lightning. There's none on the map.
 func _show_weather() -> void:
 	var shown_here := 0.0 if map.shows_world() else 1.0 - _mine_look.underground
 	screen.rain(WeatherView.rain_shown(_weather.wet) * shown_here, WeatherView.rain_density(_weather.heavy))

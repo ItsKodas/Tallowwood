@@ -57,11 +57,12 @@ func open(name: String, at: int, id: int) -> String:
 	if why != "":
 		return why
 	var is_theirs := Christmas.is_for(state, one, name)
-	if not is_theirs and one.by != name:
+	if not is_theirs and not Christmas.is_from(state, one, name):
 		return Christmas.NOT_YOURS
 	if is_theirs and not Christmas.can_open(state, one):
 		return Christmas.NOT_YET
-	var slot := Christmas.unwrapped(one, state)
+	# Only a friend finds it as fresh as it went in. Taken back, it's as old as it would have been, or a tree would be a pantry.
+	var slot: Dictionary = Christmas.unwrapped(one, state) if is_theirs else one.slot.duplicate(true)
 	var carry := home.carried(name)
 	if Carry.put(carry, slot.item, slot.count, Bag.stamp_of(slot)) > 0:
 		return home.no_room()

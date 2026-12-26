@@ -2,7 +2,7 @@ class_name FireSign
 extends Node3D
 
 # The fire danger sign across the highway from the stop: half a circle of colours on two posts, with an arrow that's moved each morning.
-# See FireDanger. With no rating the arrow lies flat on the white, off the colours.
+# See FireDanger. With no rating the arrow hangs on the white, under the colours.
 
 const HIGH := 2.95
 const WIDE := 1.35
@@ -11,11 +11,17 @@ const THICK := 0.1
 const DARK := Color("2f2738")
 const WHITE := Color("fbf3e2")
 const STEPS := 6
+# Lighter than they look on the sign, as it's mostly in shade: in the game's few colours these come out green, yellow and orange, where a real
+# sign's never red below its worst, which ours doesn't have.
+const PAINT := {FireDanger.MODERATE: Color("78d878"), FireDanger.HIGH: Color("fff04a"), FireDanger.EXTREME: Color("ffbe4c")}
+# How far down the arrow hangs with no rating.
+const HANGS := -0.15
 # Letters three by five for the board under it.
 const WORD := ["###.#.##..###", "#...#.#.#.#..", "##..#.##..##.", "#...#.#.#.#..", "#...#.#.#.###"]
 const DOT := 0.115
 
 var _arrows: Array[Node3D] = []
+var _board: MeshInstance3D
 
 
 func _init() -> void:
@@ -23,19 +29,20 @@ func _init() -> void:
 	var posts := Blocks.new()
 	for x: float in [-0.85, 0.85]:
 		posts.box(Vector3(x, 0.32, 0.0), Vector3(0.11, 0.64, 0.11), Paint.POST)
-	posts.box(Vector3(0.0, HUB - 0.53, 0.0), Vector3((WIDE + 0.1) * 2.0, 1.06, THICK), WHITE)
+	posts.box(Vector3(0.0, HUB - 0.57, 0.0), Vector3((WIDE + 0.1) * 2.0, 1.14, THICK), WHITE)
 	_half(posts, WIDE + 0.1, 0.0, PI, 0.0, WHITE)
-	add_child(posts.node())
+	_board = posts.node()
+	add_child(_board)
 	# The same on both sides: we look at it from beyond it, and the stop's behind it.
 	var painted := Blocks.new()
-	for level: int in FireDanger.COLORS:
+	for level: int in PAINT:
 		var from: float = FireDanger.FROMS[level]
-		_half(painted, WIDE, _angle(from), _angle(from + 1.0 / 3.0), 0.03, FireDanger.COLORS[level])
+		_half(painted, WIDE, _angle(from), _angle(from + 1.0 / 3.0), 0.03, PAINT[level])
 	_half(painted, 0.38, 0.0, PI, 0.05, WHITE)
 	for y in WORD.size():
 		for x in WORD[y].length():
 			if WORD[y][x] == "#":
-				painted.box(Vector3(((WORD[y].length() - 1) / 2.0 - x) * DOT, HUB - 0.43 - y * DOT, -THICK / 2.0 - 0.01), Vector3(DOT, DOT, 0.03), DARK)
+				painted.box(Vector3(((WORD[y].length() - 1) / 2.0 - x) * DOT, HUB - 0.55 - y * DOT, -THICK / 2.0 - 0.01), Vector3(DOT, DOT, 0.03), DARK)
 	var pointer := Blocks.new()
 	pointer.box(Vector3(-0.55, 0.0, 0.0), Vector3(1.1, 0.13, 0.05), DARK)
 	pointer.face([Vector3(-1.05, 0.2, -0.03), Vector3(-1.05, -0.2, -0.03), Vector3(-1.32, 0.0, -0.03)], Vector3.FORWARD, DARK)
@@ -56,7 +63,12 @@ func show_day(state: Dictionary, day: int) -> void:
 	visible = FireDanger.is_on(state) and day >= Seasons.began(state)
 	var bad := FireDanger.how_bad(state, day)
 	for arrow in _arrows:
-		arrow.rotation.z = (_angle(bad) if bad >= 0.0 else -0.03) - PI
+		arrow.rotation.z = (_angle(bad) if bad >= 0.0 else HANGS) - PI
+
+
+# What of it could cover someone there, for Hiding.
+func before(spot: Vector2) -> Array:
+	return [[_board.mesh, transform]] if visible and Hiding.could_cover(FireDanger.AT, spot) else []
 
 
 # Round from its left end, as whoever's reading it sees it, to its right.

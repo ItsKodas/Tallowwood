@@ -44,6 +44,9 @@ const HAZE := Color("fff3da")
 const HAZY_SKY := 0.45
 const HAZY_SUN := 1.0
 const HAZY_LIGHT := 1.08
+# How much of the picture's lost in it at its thickest, and its colour there.
+const WASHES := 0.24
+const WASH := Color("f0d9ae")
 const CRISP_SUN := 1.12
 const CRISP_LIGHT := 0.92
 const CRISP_COLOR := Color("bcd0f0")
@@ -175,6 +178,11 @@ func rain_dims() -> float:
 # From 0, early and from late in the afternoon on, to 1 in the middle of the day.
 static func _by_day(hour: float) -> float:
 	return smoothstep(DAY_COMES.x, DAY_COMES.y, hour) * (1.0 - smoothstep(DAY_GOES.x, DAY_GOES.y, hour))
+
+
+# What the haze lays over the whole picture, for PixelScreen.wash.
+func wash() -> Color:
+	return Color(WASH, WASHES * haze * _by_day(_shown) * (1.0 - underground) * (1.0 - wet))
 
 
 # The same light on a hazy day, pale with soft shadows, or a crisp one, clear with a deep blue sky.

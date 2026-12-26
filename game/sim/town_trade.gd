@@ -178,7 +178,7 @@ static func on_display(in_state: Dictionary, display: int) -> String:
 # Whether a display's for something Bert hasn't got in now: a mould that's still to come, or what's only for Christmas.
 static func is_to_come(in_state: Dictionary, display: int) -> bool:
 	var shows: String = Town.layout().builds.get(display, {}).get("shows", "")
-	return shows in Things.MOULDS and not Bronze.is_in(in_state, shows) or shows in TownStock.CHRISTMAS and not Christmas.is_on(in_state)
+	return shows in Things.MOULDS and not Bronze.is_in(in_state, shows) or shows in TownStock.CHRISTMAS and not Christmas.is_sold(in_state)
 
 
 # What one costs now. Only a mould's ever changes.

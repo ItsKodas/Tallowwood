@@ -104,6 +104,8 @@ static func _lot(state: Dictionary, item: String) -> Dictionary:
 		return {}
 	elif item == "loaves":
 		takes = _with_wheat(Baking.BAKES.flour.needs)
+	elif item == Pastries.MINCE:
+		takes = _with_wheat(Pastries.DOUGHS[Pastries.BUTTER].flour)
 	elif Pastries.is_baked(item):
 		var parts := Pastries.parts_of(item)
 		var dough := "plain_dough" if parts.plain else Pastries.BUTTER

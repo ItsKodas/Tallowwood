@@ -399,9 +399,11 @@ static func season_note(state: Dictionary) -> Dictionary:
 	var fresh := FieldNotes.open_crops(state).filter(func(crop: String) -> bool: return Seasons.can_plant(crop, day) and not Seasons.can_plant(crop, day - 1))
 	if not is_start and not fresh.is_empty():
 		lines.append(NEW_CROPS % FieldNotes.listed(fresh.map(FieldNotes.name_of)))
-	if Seasons.is_first(day) and season == Seasons.SPRING and FireDanger.is_on(state):
+	# On an old save, the first morning there are seasons can be well into it.
+	if (is_start or Seasons.is_first(day) and season == Seasons.SPRING) and FireDanger.level(state, day) != FireDanger.NONE:
 		lines.append(FireDanger.SPRING_LINE)
-	lines.append_array(Christmas.year_lines(state))
+	var last_year := Christmas.year_lines(state)
+	lines.append_array(last_year + Christmas.late_lines(state))
 	var fields := []
 	var stand_ins := Paddocks.stand_ins_for(state)
 	var seeds := Planting.seeds_in(state)
@@ -415,6 +417,8 @@ static func season_note(state: Dictionary) -> Dictionary:
 		fields.append({"id": id, "name": field.name, "until": Seasons.NAMES[Seasons.next_for(field.crops, day)], "crop": crop, "has_hands": has_hands,
 			"needs_seeds": crop != "" and not state.get("orders_seeds", false) and seeds.get(Things.CROPS[crop].seed, 0) <= 0})
 	var short: String = SEASON_SHORT[season] if Seasons.is_first(day) else BEGIN_SHORT % ("the wet" if Seasons.is_the_wet(day) else Seasons.NAMES[season])
+	if not last_year.is_empty():
+		short += " " + last_year.back()
 	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "short": short, "fields": fields}
 
 

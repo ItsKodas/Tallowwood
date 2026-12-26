@@ -162,6 +162,8 @@ static func _is_baked(state: Dictionary, item: String) -> bool:
 static func _flour_in(item: String) -> float:
 	if Pastries.is_pastry(item):
 		return Pastries.DOUGHS[Pastries.BUTTER].flour / float(Baking.BAKES[Pastries.raw_of(item)].gives)
+	if item == Pastries.MINCE:
+		return Pastries.DOUGHS[Pastries.BUTTER].flour / float(Pastries.MINCE_TRAY)
 	return Baking.BAKES[BAKING].needs / float(Baking.BAKES[BAKING].gives)
 
 

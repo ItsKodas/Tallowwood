@@ -64,6 +64,7 @@ var _has_drawn_edge := false
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _chunky_finish := ShaderMaterial.new()
+var _washed := Color(0.0, 0.0, 0.0, 0.0)
 var _each_unit := 20.0
 var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
@@ -251,6 +252,13 @@ func look_at_spot(spot: Vector3) -> void:
 	_put_picture()
 
 
+# The haze over the whole picture: its colour, with how much of it as the alpha.
+func wash(by: Color) -> void:
+	if by != _washed:
+		_washed = by
+		_finish.material.set_shader_parameter("wash", Vector4(by.r, by.g, by.b, by.a))
+
+
 # How far the picture's gone, in small pixels right and up, for the patterns that stay with the ground.
 func _scroll(scrolled: Vector2) -> void:
 	for layer in [_rain.material_override, _open_rain.material, _chunky_finish]:
@@ -421,6 +429,7 @@ func _change_dots() -> void:
 	_shrink = SHRINK if is_chunky else 1
 	RenderingServer.global_shader_parameter_set("dots_across", float(SHRINK) / _shrink)
 	_finish.material = _chunky_finish if is_chunky else _fine_finish()
+	_finish.material.set_shader_parameter("wash", Vector4(_washed.r, _washed.g, _washed.b, _washed.a))
 	# Not the walls' own picture: walls_over.gdshader needs its edges clean.
 	world.msaa_3d = Viewport.MSAA_DISABLED if is_chunky else Viewport.MSAA_4X
 	if is_inside_tree():

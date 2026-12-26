@@ -218,8 +218,8 @@ const _ITEMS := {
 	"sweet_chips": {"name": "Sweet potato chips", "one": "bag of sweet potato chips", "many": "bags of sweet potato chips", "price": 8, "tags": ["Meal"]},
 	# For Christmas (see Christmas). Mince pies are baked from a tray, as pastries are, but they're a kind of their own.
 	"fruit_mince": {"name": "Fruit mince", "one": "jar of fruit mince", "many": "jars of fruit mince", "tags": ["Food"]},
-	"raw_mince_pies": {"name": "Unbaked mince pies", "one": "unbaked mince pie", "many": "unbaked mince pies", "tags": ["Food"]},
-	"mince_pies": {"name": "Mince pies", "one": "mince pie", "on_sign": "Mince pies", "price": 8, "tags": ["Food"]},
+	"raw_mince_pies": {"name": "Unbaked mince pies", "one": "unbaked mince pie", "many": "unbaked mince pies", "tags": [Pastries.TAG]},
+	"mince_pies": {"name": "Mince pies", "one": "mince pie", "on_sign": "Mince pies", "price": 8, "tags": ["Food", Pastries.TAG]},
 	"christmas_tree": {"name": "Christmas tree", "stack": 1, "tags": ["Town"]},
 	"wreath": {"name": "Gum leaf wreath", "stack": 1, "tags": ["Town"]},
 	"tinsel": {"name": "Tinsel", "stack": 1, "tags": ["Town"]},
@@ -389,7 +389,7 @@ const BUILDS := {
 		"about": "Wal's cabs and deliveries come to it. It can be moved, but not taken down."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "cut_sweet_chips", "wings", "butter", "butter_dough", "plain_dough", "raw_mince_pies"],
+	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "cut_sweet_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
 	# Each comes back as itself when it's taken down, never as its bricks, as the ones sold by phone once cost none.
 	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 8, "planks": 4, "glass": 1}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer",
@@ -658,9 +658,9 @@ const BUILDS := {
 	"christmas_tree": {"name": "Christmas tree", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 2), "foot": Vector2(1.3, 1.3), "item": "christmas_tree",
 		"counts_as": "string_lights", "lit": "night", "about": "Presents go under it. Wrap one for a friend at Christmas. From Bert's."},
 	"wreath": {"name": "Gum leaf wreath", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "item": "wreath",
-		"hangs": "wall", "about": "Goes on either side of a wall. From Bert's."},
+		"hangs": "wall", "about": "Goes on either side of a solid wall, not a door. From Bert's."},
 	"tinsel": {"name": "Tinsel", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "item": "tinsel",
-		"hangs": "wall", "about": "Goes along either side of a wall. From Bert's."},
+		"hangs": "wall", "about": "Goes along either side of a solid wall. From Bert's."},
 	"carved_kookaburra": {"name": "Carved kookaburra", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.24, 0.24), "item": "carved_kookaburra",
 		"about": "The town's Christmas present to you."},
 	# The shops' own displays in town (see Town.layout), never at the stop.

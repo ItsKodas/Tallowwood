@@ -84,11 +84,12 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - **Christmas.** `Christmas` (rules) has all of it, in `state.christmas`: when it's on (`is_on`), the presents, the late one a crew can call, how far
   through the fireworks it is (`fireworks`), and the year's tally for New Year's morning, which `note` keeps from the changes everybody hears.
   Presents belong to the land, not to a tree, so any finished tree or the mailbox opens them. `Gifts` (sim) checks what's asked. What a present
-  held is as fresh as when it was wrapped (`Christmas.unwrapped`). Things only sold for part of the year are in `Pages.ONLY_IN` on the phone,
+  held is as fresh as when it was wrapped (`Christmas.unwrapped`), unless whoever wrapped it takes it back. The town's own come from
+  `town_leaves`, which `had` keeps to one a year for each player, however late they turn up. Things only sold for part of the year are in `Pages.ONLY_IN` on the phone,
   and `TownStock.CHRISTMAS` at Bert's. Pies with no filling to pick are `Pastries.MINCE`; ask `Pastries.is_a_bake`, not `is_pastry`, for
   anything off a tray.
 - `FireDanger` (rules) says how bad the fire danger is each day, from the land's number, the day and its weather, so nothing's sent. The sign
-  (`FireSign`), the haze (`Sky.haze`), the words over the sign, the calendar and Spring's morning card all ask it, and all of them go with the host's
+  (`FireSign`), the haze (`SkyLight.haze`, and `PixelScreen.wash` over the whole picture), the words over the sign, the calendar and Spring's morning card all ask it, and all of them go with the host's
   switch (`state.fire`, on the Players page). Anything new about fire has to ask `FireDanger.is_on` too.
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's

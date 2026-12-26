@@ -316,7 +316,7 @@ static func _make() -> Dictionary:
 	for one: Array in [["town_shelf", Vector2i(59, 14), 3, "beetroot_seeds"], ["town_table", Vector2i(52, 13), 2, "corn_seeds"],
 			["town_table", Vector2i(56, 10), 2, "watermelon_seeds"], ["town_shelf", Vector2i(50, 12), 1, "sweet_potato_slips"]]:
 		_add(out, next, one[0], one[1], one[2], {"shop": "dots", "shows": one[3]})
-	# What Bert has in for Christmas, in the corner by his front window. Last, for the same reason.
+	# What Bert has in for Christmas, in the corner by his front window. Last, for the same reason. Townsfolk.BROWSE keeps clear of them.
 	for one: Array in [["town_floor", Vector2i(30, 14), 2, "christmas_tree"], ["town_table", Vector2i(30, 12), 2, "wreath"], ["town_shelf", Vector2i(28, 14), 1, "tinsel"]]:
 		_add(out, next, one[0], one[1], one[2], {"shop": "berts", "shows": one[3]})
 	return out

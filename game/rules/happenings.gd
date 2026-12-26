@@ -12,8 +12,8 @@ const ALL := [
 	{"season": Seasons.SPRING, "day": 1, "icon": "fire_danger", "words": FireDanger.STARTS, "fire": true},
 	{"season": Seasons.SUMMER, "day": 1, "icon": "summer", "words": "The first day of Summer. Hot and dry till the rain breaks."},
 	{"season": Seasons.SUMMER, "day": Seasons.WET_FROM, "icon": "rain", "words": "The wet usually breaks about now."},
-	{"season": Seasons.SUMMER, "day": Christmas.FROM, "icon": "wreath", "words": "Christmas things go up in town, and Bert has trees in. Wrap presents at yours."},
-	{"season": Seasons.SUMMER, "day": Christmas.DAY, "icon": "present", "words": "Christmas Day. Open what's under the tree."},
+	{"season": Seasons.SUMMER, "day": Christmas.FROM, "icon": "wreath", "words": "Christmas things go up in town, and Bert has trees in. Wrap presents at your tree."},
+	{"season": Seasons.SUMMER, "day": Christmas.DAY, "icon": "present", "words": "Christmas Day. Open your presents at the tree or the mailbox."},
 	{"season": Seasons.SUMMER, "day": Christmas.EVE, "icon": "fireworks", "words": "New Year's Eve. Fireworks over the town at midnight."},
 ]
 

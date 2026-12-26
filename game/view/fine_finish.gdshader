@@ -5,6 +5,8 @@ uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 // Palette.soft_colors(), laid out as finish.gdshaderinc's nearest_color is.
 uniform sampler2D soft_color : filter_nearest, repeat_disable;
 
+uniform vec4 wash = vec4(0.0);
+
 const int STEPS = 16;
 
 vec3 at(ivec3 slot) {
@@ -12,7 +14,7 @@ vec3 at(ivec3 slot) {
 }
 
 void fragment() {
-	vec3 seen = clamp(textureLod(picture, SCREEN_UV, 0.0).rgb * float(STEPS) - 0.5, vec3(0.0), vec3(float(STEPS - 1)));
+	vec3 seen = clamp(mix(textureLod(picture, SCREEN_UV, 0.0).rgb, wash.rgb, wash.a) * float(STEPS) - 0.5, vec3(0.0), vec3(float(STEPS - 1)));
 	ivec3 low = ivec3(floor(seen));
 	ivec3 high = min(low + 1, ivec3(STEPS - 1));
 	vec3 on = seen - vec3(low);

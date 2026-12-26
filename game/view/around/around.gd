@@ -381,8 +381,11 @@ func _make(wanted: String) -> Control:
 			if not more.is_empty():
 				report = report.merged({"rounds": more})
 			var season := MorningCard.season_note(Session.state)
+			var christmas := Christmas.morning_note(Session.state, Session.me)
 			if season.is_empty():
-				season = Christmas.morning_note(Session.state, Session.me)
+				season = christmas
+			elif not christmas.is_empty():
+				season = season.merged({"lines": christmas.lines + season.lines, "short": christmas.short + " " + season.short}, true)
 			if not season.is_empty():
 				report = report.merged({"season": season})
 			var ring := MorningCard.water_to_ring(Session.state, report)
@@ -405,7 +408,7 @@ func _make(wanted: String) -> Control:
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
-			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), MissedCard.season_words(Session.state))
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), MissedCard.season_words(Session.state), Christmas.has_one(Session.state, Session.me))
 			card.closed.connect(_heard_missed)
 			return card
 	return null
@@ -418,8 +421,8 @@ func _process(delta: float) -> void:
 		_swap("morning")
 	elif _may_have_missed and showing == "" and arrival == null and _menu == null and _settings == null and not notice.visible and Session.is_in() \
 			and not Session.state.people[Session.me].asleep and not Finding.is_on(Session.state):
-		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did.
-		if MissedCard.mine(Session.state, Session.me).is_empty():
+		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did, and any present that's waiting.
+		if MissedCard.mine(Session.state, Session.me).is_empty() and not Christmas.has_one(Session.state, Session.me):
 			_may_have_missed = false
 		else:
 			_swap("missed")
