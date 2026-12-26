@@ -63,7 +63,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   the whole crew and in the save, and picks something else (`choose`). The lines are in `CustomerLines`, `StaffLines`, `SeatLines`,
   `PhoneLines`, `TownTalk`, `CabLines`, `CallOuts` and `Whose`. `TalkLines` and `StoryLines` are longer talks with whoever's sitting, put
   together by `RestTalk`. To add a line, put it in the list with the right words beside it, or `""` if it's true any time. Never explain the
-  town's or the mine's story in one.
+  town's or the mine's story in one. Three keep their own time instead of the crew's memory: the farmer's errand (`Farmer`), what people
+  let on about the mine and scrap (`Passerby`), and the shopkeepers' hellos, which each PC remembers until it's closed.
 - **Food.** `Dishes` is every dish, and where it's made (a prep table or a fryer). `Frying`, `Baking` and `Pastries` work out how a batch is going from
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
