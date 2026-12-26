@@ -50,6 +50,7 @@ var _report := {}
 var _sore_until := 0.0
 var _is_named := true
 var _has_rung := false
+var _ring_button: ChunkyButton = null
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
 # Start day, or null till the place has a name.
@@ -208,16 +209,20 @@ static func _title(words: String, icon: String) -> Control:
 	return ChunkyLine.new([{"icon": icon, "size": Chunky.TITLE}, {"words": words, "size": Chunky.TITLE}])
 
 
-# The card stays up, so it says it's done.
+# Someone's rung Merv, here or on their own card, so this one says so.
+func has_rung() -> void:
+	_has_rung = true
+	if _ring_button != null:
+		_ring_button.parts = [{"icon": "water_truck"}, {"words": RUNG}]
+		_ring_button.disabled = true
+
+
 func _ring(many: int) -> ChunkyButton:
 	var out := ChunkyButton.new([{"icon": "water_truck"}, {"words": RUNG if _has_rung else RING_SHORT % Pages.water_price(many) if _is_short else RING % [many, Pages.water_price(many)]}])
 	out.disabled = _has_rung
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	out.pressed.connect(func():
-		_has_rung = true
-		out.parts = [{"icon": "water_truck"}, {"words": RUNG}]
-		out.disabled = true
-		rang.emit())
+	out.pressed.connect(func() -> void: rang.emit())
+	_ring_button = out
 	return out
 
 
@@ -246,21 +251,23 @@ static func notes(report: Dictionary) -> Array:
 	return noted(report).map(func(note): return note[1])
 
 
-# For a season's first morning, and the first there are any on an old save: {icon, title, lines}. {} for any other.
+# For a season's first morning, and the first there are any on an old save: {icon, title, lines}. {} for any other, and any before that.
 static func season_note(state: Dictionary) -> Dictionary:
 	var day := int(state.day)
 	var is_start := day == Seasons.began(state) and day > 1
-	if day <= 1 or not is_start and not Seasons.is_first(day):
+	if day <= 1 or day < Seasons.began(state) or not is_start and not Seasons.is_first(day):
 		return {}
 	var season := Seasons.of(day)
 	return {"icon": season, "title": Seasons.in_full(day), "lines": [SEASONS_BEGIN % Seasons.words(day) if is_start and not Seasons.is_first(day) else SEASON[season]]}
 
 
-# How much water to offer to ring for: a load, if the sprinklers ran dry, something's about to die, and it can be ordered now. 0 for none.
+# How much water to offer to ring for: enough for everything the sprinklers missed, if some of it's about to die, as far as the tank and
+# our money go. 0 for none.
 static func water_to_ring(state: Dictionary, report: Dictionary) -> int:
-	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
+	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0 or not Watering.can_save(state, int(state.day)):
 		return 0
-	return Pages.BY if Pages.most_water(state) >= Pages.BY and state.money >= Pages.water_price(Pages.BY) else 0
+	var can_pay: int = maxi(state.money, 0) / Pages.water_price(Pages.BY) * Pages.BY
+	return mini(ceili(report.ran_dry / float(Pages.BY)) * Pages.BY, mini(Pages.most_water(state), can_pay))
 
 
 # What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.
