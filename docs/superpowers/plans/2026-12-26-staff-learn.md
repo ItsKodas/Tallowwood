@@ -41,18 +41,18 @@ Measured on the test stops, 9 to 5, with a harvest coming in, in hours learnt a 
 | | Their own area | To Old hand |
 |---|---|---|
 | Counter | nearly 8 | about 21 days |
-| Prep, in a quiet diner making 2 lots a day | about 3½ | about 45 days |
-| Stocker | 2 to 3 | 50 days or more |
-| Farmhand | 4 or more | up to 40 days |
-| Whatever's needed | 4 at the counter, 1 to 2 in the kitchen, 1 to 2 in the garden | 40 days at the counter, longer for the rest |
+| Prep, in a quiet diner making 2 lots a day | 4 to 5½ | 30 to 40 days |
+| Stocker | about 5, from few days of it | about 30 days |
+| Farmhand | most of a shift, from few days of it | 20 to 30 days |
+| Whatever's needed | 5 at the counter, 2 in the kitchen, under 1 in the rest | about 30 days at the counter, 80 in the kitchen |
 
 The busier the stop, the nearer each gets to the spec's 20 days.
 
 ## What's settled here
 
 - **An hour with two kinds of work in it** goes to their own job if any of it was that. For Whatever's needed, and for an hour of only helping out, it's split evenly. Nobody learns more than they work.
-- **Waiting counts too, up to 3 hours, once they get something done.** The spec only counts hours in which they did. But a Prep hand has nothing to make for most of a quiet day, and would have taken 60 to 80 days to become an Old hand instead of 20. A day with nothing done still teaches nothing.
-- **When there isn't the money for wages,** whoever's learnt the most is paid first. The Staff tab and going to bed both say who'd leave.
+- **Something done at their own job counts for up to 3 hours, waits included.** The spec only counts hours in which they got something done. But a Prep hand has nothing to make for most of a quiet day, and would have taken 60 to 80 days to become an Old hand instead of 20. A day with nothing done still teaches nothing. Helping with another job counts for an hour at most.
+- **When there isn't the money for wages,** whoever's learnt the most is paid first, and whoever can't be paid in full leaves, as before. The host works out who that'd be each second from the hours really worked (`state.unpaid`), and the Staff tab and going to bed both say.
 - **`Dishes.STAFF_MAKE_IN` stays at 45 seconds a lot,** the slowest cook's, so nobody's offered a meal they won't wait for.
 - **A part of an hour** at the end of a shift or at bedtime counts as that part. Quitting without going to bed loses less than an hour.
 - **Walking faster** is only while they're carrying stock (the Stock step) or gardening (the Garden step).

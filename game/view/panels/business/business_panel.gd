@@ -227,7 +227,7 @@ func refresh_for(change: Dictionary) -> void:
 		"staff":
 			staff_tab.refresh()
 			_refresh_money()
-		"staff_skill", "showed":
+		"staff_skill", "showed", "unpaid":
 			staff_tab.refresh()
 		# A new chapter has room for more staff.
 		"unlock":

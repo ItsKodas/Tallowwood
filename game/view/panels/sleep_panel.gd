@@ -22,7 +22,7 @@ const SORE := "sore until %s"
 # What a nap costs: traffic keeps its own time, and wages go by the clock.
 const QUIET := " Few drivers stop in that time."
 const QUIET_PAID := " Few drivers stop in that time, and staff are still paid."
-const NO_PAY := " There isn't enough money for wages, so %s will leave."
+const NO_PAY := " There isn't enough money for wages yet. If there still isn't by morning, %s will leave."
 const DELIVERY := "When the delivery's due, %s"
 const WAKE := "Wake me at %s"
 # As tall as the buttons with a picture on.
@@ -95,9 +95,9 @@ func _about_words() -> String:
 	if bed == 0:
 		var how := GROGGY % Day.words(Energy.NIGHTS.ground.until) if Energy.is_on(Session.state) else SORE % Day.words(Energy.SORE.ground)
 		about += (EARLY_GROUND if is_early else GROUND).replace("{how}", how)
-	var leaving := [] if is_early else Staff.would_leave(Session.state)
+	var leaving: Array = Session.state.get("unpaid", [])
 	if not leaving.is_empty():
-		about += NO_PAY % Things.names(leaving)
+		about += NO_PAY % Things.names(leaving.map(func(name): return Names.first_of(name)))
 	return about.replace("{sleep}", Keys.cap("sleep"))
 
 

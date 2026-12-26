@@ -63,10 +63,15 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 # until their next fetch, so a plate still finds the counter's fridges after a job change. loads is the goods in their arms,
 # and plan_in the seconds until they next look for work to do.
 # On a trip they have trip (see Trips); marker is Homestead.plan_marker when they last planned, and since the seconds since.
-# learning is how long they've worked since what they got done was last counted, in hours, and did the areas it was in: {area: true}.
+# hour is how long they've worked since what they got done was last counted, in hours, learning the same but only since some was at their own job
+# (Skills.is_own), and did the areas they've got something done in since: {area: true}. still is how many more hours the last of it counts for,
+# in the areas in still_in.
 # helping is true from when they set off on a help trip until they're back at their post or go home: a counter worker out
 # helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
 var walkers: Array[Dictionary] = []
+# Seconds till the wages are next set against the money.
+const CHECKS_PAY := 1.0
+var _pay_in := 0.0
 var trips: Trips
 var farm: Farmhands
 var seed_orders: SeedOrders
@@ -121,21 +126,21 @@ static func hours_of(one: Dictionary) -> int:
 # What today's staff have cost so far, from their shifts since the day began. What's paid at the end of the day goes by
 # the hours they were really there, which only the host knows, so this is near it: shifts are what every PC has.
 static func cost_so_far(state: Dictionary) -> int:
-	return state.get("staff", {}).values().reduce(func(sum, one): return sum + _owed_so_far(state, one), 0)
-
-
-static func _owed_so_far(state: Dictionary, one: Dictionary) -> int:
 	var now := fposmod(float(state.hour) - Day.STARTS, 24.0)
-	var from := fposmod(float(one.start) - Day.STARTS, 24.0)
-	var hours := float(hours_of(one))
-	var on := 0.0
-	# A shift from before midnight that runs past dawn counts from dawn.
-	for began: float in [from, from - 24.0]:
-		on += maxf(0.0, minf(now, began + hours) - maxf(0.0, began))
-	return roundi(on * WAGE)
+	var out := 0
+	for one: Dictionary in state.get("staff", {}).values():
+		var from := fposmod(float(one.start) - Day.STARTS, 24.0)
+		var hours := float(hours_of(one))
+		var on := 0.0
+		# A shift from before midnight that runs past dawn counts from dawn.
+		for began: float in [from, from - 24.0]:
+			on += maxf(0.0, minf(now, began + hours) - maxf(0.0, began))
+		out += roundi(on * WAGE)
+	return out
 
 
-# Everyone on staff, in the order they're paid: whoever's learnt the most first, as they'd be missed the most.
+# Everyone on staff, in the order they're paid: whoever's learnt the most first, as they'd be missed the most. If there isn't all of what one's
+# owed, they go, and whoever's next may still be paid.
 static func paid_first(state: Dictionary) -> Array:
 	var staff: Dictionary = state.get("staff", {})
 	var order := staff.keys()
@@ -145,22 +150,26 @@ static func paid_first(state: Dictionary) -> Array:
 	return order
 
 
-# Who'd leave if the day ended now, with the shared money and what's in the boxes, which is counted before they're paid. As near as cost_so_far is.
+# Who'd leave if the day ended now, with the shared money and what's in the boxes, which is counted before they're paid. Only the host knows how
+# long they've really worked, so it's said in state.unpaid for everyone to read.
 static func would_leave(state: Dictionary) -> Array:
 	var money: int = state.get("money", 0)
-	if cost_so_far(state) <= money:
+	if state.get("staff", {}).values().reduce(func(sum, one): return sum + _owed(one), 0) <= money:
 		return []
 	for build: Dictionary in state.get("builds", {}).values():
 		if Tills.has_money(build):
 			money += build.get("coins", 0)
 	var out := []
 	for name: String in paid_first(state):
-		var owed := _owed_so_far(state, state.staff[name])
-		if owed <= money:
-			money -= owed
+		if _owed(state.staff[name]) <= money:
+			money -= _owed(state.staff[name])
 		else:
 			out.append(name)
 	return out
+
+
+static func _owed(one: Dictionary) -> int:
+	return roundi(one.get("worked", 0.0) * WAGE)
 
 
 # What today's staff cost for their hours, paid at the end of the day.
@@ -273,7 +282,8 @@ func step(seconds: float) -> void:
 			one.worked = one.get("worked", 0.0) + seconds / Day.SECONDS_AN_HOUR
 			home.today.staff_minutes = home.today.get("staff_minutes", 0.0) + seconds / Day.SECONDS_AN_HOUR * 60.0
 			walker.learning = walker.get("learning", 0.0) + seconds / Day.SECONDS_AN_HOUR
-			if walker.learning >= 1.0:
+			walker.hour = walker.get("hour", 0.0) + seconds / Day.SECONDS_AN_HOUR
+			if walker.hour >= 1.0:
 				_learn(walker)
 		if on and walker.is_empty() and not _is_coming(name):
 			_send_for(name, one)
@@ -286,7 +296,19 @@ func step(seconds: float) -> void:
 	for walker in walkers:
 		_work(walker, seconds)
 	seed_orders.step(seconds)
+	_check_pay(seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
+
+
+# Everyone hears who there isn't the money for, as it changes.
+func _check_pay(seconds: float) -> void:
+	_pay_in -= seconds
+	if _pay_in > 0.0:
+		return
+	_pay_in = CHECKS_PAY
+	var names := would_leave(_home().state)
+	if names != _home().state.get("unpaid", []):
+		_home().change({"do": "unpaid", "names": names})
 
 
 # They've just got something done in one of Skills.AREAS. name can be anyone's: only staff learn.
@@ -296,16 +318,30 @@ func did(name: String, area: String) -> void:
 		walker.get_or_add("did", {})[area] = true
 
 
-# What they've worked since the last time goes to the areas they got something done in. With nothing done yet it waits for when there is, up to
-# Skills.WAITS, so a cook who's only wanted now and then learns too. A day with nothing done teaches nothing.
+# What they've worked since the last time goes to the areas they got something done in. Something done at their own job counts for up to
+# Skills.WAITS hours, those they waited before it and then those after, so a cook who's only wanted now and then learns too. A day with nothing done
+# teaches nothing.
 func _learn(walker: Dictionary) -> void:
-	var did: Array = walker.get("did", {}).keys()
-	if did.is_empty():
-		return
 	var one: Dictionary = _home().state.get("staff", {}).get(walker.name, {})
+	var did: Array = walker.get("did", {}).keys()
 	var areas := Skills.learns(one, did)
-	var long := minf(walker.get("learning", 0.0), Skills.WAITS if Skills.is_own(one, areas) else 1.0)
-	walker.learning = 0.0 if Skills.is_own(one, areas) else walker.learning - long
+	var hour: float = walker.get("hour", 0.0)
+	var long := 0.0
+	if did.is_empty():
+		areas = walker.get("still_in", [])
+		long = minf(hour, walker.get("still", 0.0))
+		if long <= 0.0:
+			return
+		walker.still -= long
+	elif Skills.is_own(one, areas):
+		long = minf(walker.get("learning", 0.0), Skills.WAITS)
+		walker.learning = long
+		walker.still = Skills.WAITS - long
+		walker.still_in = areas
+	else:
+		long = minf(hour, 1.0)
+	walker.learning = maxf(walker.get("learning", 0.0) - long, 0.0)
+	walker.hour = 0.0
 	walker.erase("did")
 	if not one.is_empty():
 		var now := Skills.worked(one.get("skill", {}), areas, long)
@@ -1364,7 +1400,7 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 	# What they've done so far was at the old one.
 	if one.job != was and not walker_of(name).is_empty():
 		_learn(walker_of(name))
-		walker_of(name).learning = 0.0
+		walker_of(name).merge({"learning": 0.0, "hour": 0.0, "still": 0.0}, true)
 		one.skill = state.staff[name].get("skill", {})
 	home.change({"do": "staff", "name": name, "by": by, "staff": one})
 	# A new job: an order they were on is let go, and its plate put back, at once.
@@ -1386,7 +1422,7 @@ func pay() -> Dictionary:
 	var left := []
 	var money: int = state.money
 	for name in paid_first(state):
-		var owed := roundi(state.staff[name].get("worked", 0.0) * WAGE)
+		var owed := _owed(state.staff[name])
 		if owed <= money:
 			money -= owed
 			paid += owed

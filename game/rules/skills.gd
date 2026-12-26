@@ -18,17 +18,17 @@ const OF_JOB := {"counter": COUNTER, "prep": KITCHEN, "stocker": STOCK, "farmhan
 # What everyone's told as someone gets to a step: their name, the step and one of these, then what it does for them.
 const _AT := {COUNTER: "at the counter", KITCHEN: "in the kitchen", STOCK: "with the stock", GARDEN: "in the garden"}
 const _DOES := {COUNTER: "They're quicker to serve.", KITCHEN: "They're quicker over each lot.", STOCK: "They're quicker on their feet with it.", GARDEN: "They're quicker on their feet out there."}
-const _OLD_COOK := "They can make Good %s, the way you do."
+const _OLD_COOK := "They can make Good %s."
 const _OLD_COOK_YET := "Once one of you makes a dish Good, they can too."
 # To whoever's just made a dish Good for the first time, with an Old hand in the kitchen: their name, and the dish.
-const SAW := "%s saw how you did that, and can make Good %s now."
+const SAW := "%s can make Good %s now, thanks to you."
 
 const STEPS := ["New", "Learning", "Handy", "Solid", "Old hand"]
 const OLD_HAND := 4
 # How many hours in an area get them to each step.
 const NEEDS := [0.0, 10.0, 40.0, 90.0, 160.0]
 
-# The most hours that count for getting something done, with the wait before it.
+# The most hours that count for getting something done at their own job, with the waits before and after it.
 const WAITS := 3.0
 
 # By step, from New: how long they take to see who's at the counter, how long over a lot at a prep table, and how fast they walk with stock or in

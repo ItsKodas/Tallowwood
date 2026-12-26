@@ -94,8 +94,6 @@ func prep(name: String, id: int, dish: String) -> String:
 	if is_staff:
 		var seconds := Skills.makes_in(state.staff[name])
 		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
-		# A lot can start in one hour and be done in the next.
-		home.staff.did(name, Skills.KITCHEN)
 	else:
 		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "by_hand": true, "took": 0.0, "lot": 1}})
 	return ""

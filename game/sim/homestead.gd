@@ -290,6 +290,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
 	Skills.drop_bad(state)
+	# Worked out again in a moment (Staff.would_leave).
+	state.unpaid = []
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
@@ -806,6 +808,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"staff_skill":
 			if to.get("staff", {}).has(change.name):
 				to.staff[change.name].skill = change.skill
+		# Whoever there isn't the money to pay, if the day ended now.
+		"unpaid":
+			to.unpaid = change.names
 		# A player's made a Good one of a dish. to is the Old hands who can now.
 		"showed":
 			var showed: Dictionary = to.get_or_add("showed", {})

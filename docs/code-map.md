@@ -84,8 +84,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   past level 5, first in front, as each after the first costs more. Till they say, they stay at 5 and what they learn waits
   (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`),
   how soon a tray came out (`Baking.how_well`), or how a crop was looked after (`Garden.care`, from `parched` and `tended` on its soil).
-  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none. Metal has none either, as a Miner's grade is only in
-  what they learn (`Miners`, see The mine).
+  A crop is whoever planted it's, whoever picks it. Staff's food and crops have none, but for an Old hand's (`Skills`). Metal has none either, as a
+  Miner's grade is only in what they learn (`Miners`, see The mine).
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
   their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
   score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low, when
@@ -161,6 +161,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     brought home).
   - People: `Staff`, `Idlers`, `Larks` (picking friends up), `Moments`, `Tutorial` and `Progress`.
 - `Staff.most` is how many staff there can be: one in the first chapter, and one more each chapter up to four.
+- `Skills` is what staff have learnt: hours in four areas (counter, kitchen, stock, garden), five steps, and how quick each makes them. Whatever
+  gets something done tells `Staff.did`, and `Staff._learn` hands out the hours. An Old hand's food is Good if a player's in `state.showed` for
+  that dish. At bedtime whoever's learnt the most is paid first (`Staff.paid_first`), and whoever
+  can't be paid in full leaves. `state.unpaid` is who that'd be now, from the host.
   `StaffWorth` works out what each one makes the stop. `Doings` is what everyone's up to, in a few words.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
@@ -252,7 +256,8 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
   false while away.
 - Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`, and
   planned moves in `moves`.
-- `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
+- `staff` (`{name: {look, job, post, skill, ...}}`: who we've hired, what they do and what they've learnt), `showed` (`{dish: [player ids]}`:
+  who's made a Good one of each), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `pipes`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`, `stop_lines`.
 - `cook_clock` (what cooking and metal go by), `prepping` and `hands_on` (who's working at what), `meal_orders` and

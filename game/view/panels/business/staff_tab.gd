@@ -42,6 +42,8 @@ const ROOM_LATER := "%d of %d staff. The next chapter makes room for another."
 const TOO_MANY := "%d staff, and this chapter has room for %d. They can stay as long as they're paid, but you can't hire anyone else yet."
 const MOVED := "Works in %s now, to match the post."
 const NO_PAY := "There isn't the money to pay them yet. If there still isn't at bedtime, they'll leave."
+const UNTIL := "Until %s, $%d a day"
+const NO_PAY_YET := ". There isn't the money yet."
 const NO_PARK := "Can't find a park. Clear a spot by the highway."
 const TAKEN := "%s has this %s. Helping out instead."
 # A Counter or Prep hand nobody's shown where to work.
@@ -79,6 +81,8 @@ var _zones := {}
 var _shown_staff := {}
 # The SkillBars of whoever's controls are showing.
 var _bars := []
+# When they finish and what it costs, and whether there's the money.
+var _until: PixelLabel
 
 
 func _init() -> void:
@@ -128,13 +132,13 @@ func _shown() -> Dictionary:
 		staff[name].erase("worked")
 		staff[name].erase("made")
 		# Their hours go up all day. A bar follows them by itself, and only a new step draws the rest again.
-		staff[name].skill = Skills.AREAS.map(func(area): return Skills.step(state.staff[name], area))
+		staff[name].skill = Skills.AREAS.map(func(area): return Skills.step(state.staff[name], area)) if editing in ["", name] else []
 		on[name] = Staff.is_on(state.staff[name], state.hour)
 		where[name] = [Staff.zone_shown(state, state.staff[name]), state.builds.has(state.staff[name].get("post", 0))]
 	var zones := {}
 	for id in state.get("zones", {}):
 		zones[id] = state.zones[id].name
-	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure, "most": Staff.most(state), "showed": state.get("showed", {}).keys(), "leaving": Staff.would_leave(state)}
+	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure, "most": Staff.most(state), "showed": state.get("showed", {}).keys(), "unpaid": state.get("unpaid", []) if editing == "" else []}
 
 
 func refresh() -> void:
@@ -148,8 +152,10 @@ func refresh() -> void:
 	if shown == _shown_staff and _staff.get_child_count() > 0:
 		for bar in _bars:
 			bar.show_for(Session.state.staff[editing])
+		_say_until()
 		return
 	_bars = []
+	_until = null
 	_shown_staff = shown
 	var staff: Dictionary = shown.staff
 	_cards = {}
@@ -196,12 +202,13 @@ static func wants_post(one: Dictionary) -> bool:
 	return NO_POST.has(one.job) and not Session.state.builds.has(one.get("post", 0))
 
 
-# What needs seeing to, or has just changed, a line each.
-static func warnings(name: String, one: Dictionary) -> Array:
+# What needs seeing to, or has just changed, a line each. Beside their controls the money's said by their hours instead, as it comes and goes and
+# mustn't move anything under the mouse.
+static func warnings(name: String, one: Dictionary, with_pay := true) -> Array:
 	var state: Dictionary = Session.state
 	var out := []
 	var is_on := Staff.is_on(one, state.hour)
-	if name in Staff.would_leave(state):
+	if with_pay and name in state.get("unpaid", []):
 		out.append(NO_PAY)
 	if one.get("no_park", false) and is_on:
 		out.append(NO_PARK)
@@ -231,7 +238,7 @@ func _person(name: String, one: Dictionary) -> Control:
 	var fire := RedButton.new([{"words": FIRE}], _ask_if_sure.bind(true))
 	fire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var parts := [Chunky.row([back, face_of(name, one), _gap(12.0), fire], 12)]
-	for warning: String in warnings(name, one):
+	for warning: String in warnings(name, one, false):
 		parts.append(_words(warning, TillCard.WORDS, News.COLORS[News.WARNING]))
 	var shown := Staff.zone_shown(state, one)
 	var zone_ids: Array = state.zones.keys()
@@ -264,8 +271,10 @@ func _person(name: String, one: Dictionary) -> Control:
 	], 8)
 	for part in hours.get_children():
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_until = _words(" ")
+	_say_until()
 	parts.append_array([Chunky.stack([_words(WORKS_IN), _flow(zone_chips)], 4), Chunky.stack([_words(JOB), _flow(job_chips), _words(JOB_IS.get(one.job, "")), at], 4),
-		Chunky.stack([hours, _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])], 4)])
+		Chunky.stack([hours, _until], 4)])
 	_bars = Skills.AREAS.map(func(area): return SkillBar.new(one, area))
 	var skills := [_words(SKILLS), _flow(_bars, SkillBar.GAP)]
 	if Skills.step(one, Skills.KITCHEN) == Skills.OLD_HAND:
@@ -273,6 +282,17 @@ func _person(name: String, one: Dictionary) -> Control:
 		skills.append(_words(MAKES_GOOD % Things.names(goods) if not goods.is_empty() else MAKES_NONE))
 	parts.append(Chunky.stack(skills, 4))
 	return Chunky.stack(parts, 12)
+
+
+func _say_until() -> void:
+	if _until == null:
+		return
+	var one: Dictionary = Session.state.staff[editing]
+	var is_unpaid: bool = editing in Session.state.get("unpaid", [])
+	var says := UNTIL % [clock(one.end), Staff.hours_of(one) * Staff.WAGE] + (NO_PAY_YET if is_unpaid else "")
+	if _until.text != says:
+		_until.text = says
+		_until.color = News.COLORS[News.WARNING] if is_unpaid else Chunky.FAINT
 
 
 static func _gap(wide: float) -> Control:
