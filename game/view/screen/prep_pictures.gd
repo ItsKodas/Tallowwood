@@ -130,6 +130,16 @@ sssssssssss
 sSSSSSSSSSs
 .sSSSSSSSs.
 ...sssss...""",
+	"tray_sweet_chips": """
+...........
+.....o.f...
+..f.oEof...
+.ofoffooE..
+.foEofffoE.
+sssssssssss
+sSSSSSSSSSs
+.sSSSSSSSs.
+...sssss...""",
 	"knife": """
 .BB.
 .BB.
@@ -192,6 +202,10 @@ glglgllglgl
 .rrr...rrr.
 rrwrrrrrwrR
 .RRR...RRR.""",
+	"layer_beetroot": """
+.CCC...CCC.
+CLLCCCCCLLK
+.KKK...KKK.""",
 	"sandwich_paper": """
 ...........
 ..wwwwwwww.
@@ -251,6 +265,16 @@ swwwwwwwwws
 .syyrryyrs.
 ..srrryys..
 ..syyrrrs..
+...sssss...""",
+	"cup_lid_melon": """
+...........
+.sssssssss.
+swwwwwwwwws
+.srkryyrrs.
+.srrryyggs.
+.syyrkryys.
+..sgrrrys..
+..sgkyyrs..
 ...sssss...""",
 	"fridge": """
 .sssssssssss.

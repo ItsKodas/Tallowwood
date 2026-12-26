@@ -313,6 +313,78 @@ bbbbbbbbbbb
 ....uuuu...
 ...........
 ...........""",
+	"beetroot_salad": """
+...........
+...L.g.w...
+..CLgCwrw..
+.gLCCLCwCg.
+.CKwrCgCKL.
+.swwwwwwws.
+..swwwwws..
+...sssss...
+...........
+...........
+...........""",
+	"corn_salad": """
+...........
+...y.r.y...
+..yxrrYyx..
+.xYyyYxrry.
+.yrrxyYrYx.
+.swwwwwwws.
+..swwwwws..
+...sssss...
+...........
+...........
+...........""",
+	"beetroot_sandwich": """
+...........
+..tttttttt.
+.tcccccccct
+.LCCLLCCLLC
+.CCCCCCCCCK
+.KKKKKKKKK.
+.gglgglggl.
+.tcccccccct
+..tttttttt.
+...........
+...........""",
+	"melon_cup": """
+...rr......
+..rrkr.y.y.
+.rkrrrryYy.
+.wwwwwwyyY.
+.ggggggyYy.
+.uuuuuuuuu.
+.uwryyrkru.
+..urkryyu..
+..uyrryru..
+...uuuuu...
+...........""",
+	"cut_sweet_chips": """
+...........
+..o.o..o...
+.fofofofo..
+.fofofofo..
+.ooooooooo.
+bbbbbbbbbbb
+bttttttttb.
+btttttttttb
+bbbbbbbbbbb
+...........
+...........""",
+	"sweet_chips": """
+.o.oo.o.o..
+.oaooaooao.
+.ooooooooo.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.gwgwgwgwg.
+.ggggggggg.
+...........""",
 	"watering_can": """
 ...........
 ..SSSS.....
