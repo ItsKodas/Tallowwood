@@ -63,7 +63,8 @@ static func put_held(slots: Array, held: Dictionary, id: int) -> void:
 # changes which building is closed in: {reach: {zone: [id]}, in_reach: {zone: {id: true}}, reached_by: {id: [zone, ...]}
 # (lowest first, for storage in any zone's reach), tables: {zone: [the middle of each prep table working for it]}, back: [id],
 # at: {back store id: its middle}, back_chunks: {Vector2i(middle / CHUNK): [back store id, ...]}, serving: [[serving
-# spot, zone]]}, the finished ones lowest first. All read only.
+# spot, zone]]}, the finished ones lowest first, and stations: {storage id: [{id: true}, ...]}, what each prep table, fryer and
+# the like that cooks from it can cook from, whatever's on its menu and whether or not it's in a shop. All read only.
 static func _places(state: Dictionary) -> Dictionary:
 	var index := Zones.index(state)
 	var buildings := Homestead._buildings_in(state)
@@ -124,16 +125,13 @@ static func _places(state: Dictionary) -> Dictionary:
 	var in_reach := {}
 	var reached_by := {}
 	var middles := {}
+	var stations := {}
 	var zones: Array = index.keys()
 	zones.sort()
 	for zone: int in zones:
-		if zone == 0:
-			continue
-		var tables := Zones.prep_tables_in(state, zone).filter(func(id): return Zones.kitchen_zone(state, state.builds[id]) == zone)
-		if tables.is_empty():
-			continue
+		var tables := [] if zone == 0 else Zones.prep_tables_in(state, zone).filter(func(id): return Zones.kitchen_zone(state, state.builds[id]) == zone)
 		var union := {}
-		for table in tables:
+		for table: int in Zones.makers_in(state, zone):
 			var middle := Plot.middle_of(state.builds[table])
 			# Storage is used from as far as this (see Homestead.storage_for). Nothing with slots is more than 3 across, so
 			# storage whose corner is more than 4.25 further off is out of reach.
@@ -150,8 +148,15 @@ static func _places(state: Dictionary) -> Dictionary:
 							places_in.append(i)
 			places_in.sort()
 			var among := places_in.map(func(i): return slotted[i])
+			var from_here := {}
 			for id in Kitchen.cooks_from(state, state.builds[table], among):
-				union[id] = true
+				from_here[id] = true
+				stations.get_or_add(id, []).append(from_here)
+			from_here.make_read_only()
+			if table in tables:
+				union.merge(from_here)
+		if tables.is_empty():
+			continue
 		var ids := union.keys()
 		ids.sort()
 		ids.make_read_only()
@@ -172,9 +177,11 @@ static func _places(state: Dictionary) -> Dictionary:
 	for ids in back_chunks.values():
 		ids.make_read_only()
 	var at_all := at.merged(piles)
-	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, serving, piles, pile_zone, at_all]:
+	for near_it in stations.values():
+		near_it.make_read_only()
+	for list in [stations, reach, in_reach, reached_by, middles, back, at, back_chunks, serving, piles, pile_zone, at_all]:
 		list.make_read_only()
-	_cache = {"reach": reach, "in_reach": in_reach, "reached_by": reached_by, "tables": middles, "back": back, "at": at,
+	_cache = {"stations": stations, "reach": reach, "in_reach": in_reach, "reached_by": reached_by, "tables": middles, "back": back, "at": at,
 		"back_chunks": back_chunks, "serving": serving, "piles": piles, "pile_zone": pile_zone, "at_all": at_all}
 	_cache.make_read_only()
 	_made_from = [index, buildings, state.builds]
@@ -349,7 +356,10 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 	var recipes: Dictionary = Dishes.MADE
 	var sourced: Array = places.back.duplicate()
 	sourced.append_array(places.piles.keys())
+	var fridges := {}
 	for id: int in sourced:
+		if builds[id].what == "fridge":
+			fridges[id] = true
 		var is_pile: bool = places.piles.has(id)
 		var slots: Variant = builds[id].get("slots")
 		if slots == null:
@@ -402,7 +412,7 @@ static func survey(state: Dictionary, held: Dictionary, with_guarded := false, o
 				has.erase(id)
 				if has.is_empty():
 					out.erase(item)
-	return {"sources": out, "guarded": stash, "counts": counts, "in_reach": places.in_reach, "reached_by": reached_by, "at": places.at_all,
+	return {"sources": out, "fridges": fridges, "guarded": stash, "counts": counts, "in_reach": places.in_reach, "reached_by": reached_by, "at": places.at_all,
 		"back_chunks": places.back_chunks, "pile_zone": places.pile_zone}
 
 
@@ -424,6 +434,9 @@ static func stacks_of(goods: Dictionary) -> int:
 static func _can_use(given: Dictionary, need: Dictionary, id: int) -> bool:
 	# A stockpile in a zone is for that zone's needs alone.
 	if given.pile_zone.get(id, need.zone) != need.zone:
+		return false
+	# Nor is food taken out of the cold to fill a shelf that doesn't sell it.
+	if need.get("stays_cold", false) and given.fridges.has(id):
 		return false
 	var guard: int = given.guarded.get(id, {}).get(need.item, 0)
 	if guard != 0 and (need.kind != "menu" or guard != need.zone):
@@ -655,6 +668,7 @@ static func _fills(p: Dictionary) -> Array:
 	var out := []
 	var zones := _zones_stocked(state)
 	var used := {}
+	var sold := {}
 	for zone in zones:
 		used[zone] = uses(state, zone)
 	for zone in zones:
@@ -663,7 +677,8 @@ static func _fills(p: Dictionary) -> Array:
 		for item in p.given.sources:
 			if zones.any(func(other): return other != zone and used[other].has(item)):
 				continue
-			var need := {"zone": zone, "kind": "fill", "tier": 3, "first": false, "item": item, "short": 0, "have": 0, "dish": ""}
+			var need := {"zone": zone, "kind": "fill", "tier": 3, "first": false, "item": item, "short": 0, "have": 0, "dish": "",
+				"stays_cold": Cold.gains(item) and not _is_sold_in(state, zone, item, sold)}
 			for like in _likes(p, need):
 				need.short = maxi(need.short, _ways(p, need).reduce(func(sum, id): return sum + _room(p, id, item, true, like), 0))
 			if need.short > 0:
@@ -998,6 +1013,8 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 	var kinds := {}
 	var dishes: Dictionary = Dishes.MADE
 	var middles: Dictionary = places.at
+	var p := {"state": state, "held": held, "rooms": {}, "places": places, "cooks": _cooks_with(state, places), "carried": carried,
+		"kinds": kinds, "set_up": set_up, "own_piles": own_piles, "fridges": fridges, "cold": {}, "sold": sold}
 	for id: int in ids:
 		var build: Dictionary = builds[id]
 		var slots: Variant = build.get("slots")
@@ -1032,7 +1049,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 			var item: String = slot.item
 			if is_open and own_piles.has(item):
 				for_piles[item] = for_piles.get(item, 0) + slot.count
-			elif is_warm and Cold.gains(item) and Storing.wants(build, item) and not Cold.is_named(build, item):
+			elif is_warm and Cold.gains(item) and not _cold_spots(p, item).is_empty() and Storing.wants(build, item) and not Cold.is_named(build, item):
 				for_fridges[item] = for_fridges.get(item, 0) + slot.count
 			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item) or Ages.is_waste(item):
 				continue
@@ -1058,8 +1075,6 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 			var many: int = goods[item] - holding.get(item, 0)
 			if many > 0:
 				(marked if does == STORAGE else piles).append([far, id, item, many])
-	var p := {"state": state, "held": held, "rooms": {}, "places": places, "cooks": _cooks_with(state, places), "carried": carried,
-		"kinds": kinds, "set_up": set_up, "own_piles": own_piles, "fridges": fridges, "sold": sold}
 	for sources in [marked, piles, warm, mixed]:
 		# Nearest first, a tie to the lower id, then by the item's name.
 		sources.sort()
@@ -1240,24 +1255,79 @@ static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, ke
 	return best
 
 
-# The nearest fridge with room for food that lasts longer cold, in every reach in keep, or 0: the back store's, or one in the zone
-# it's tidied from.
+# The nearest fridge with room for food that lasts longer cold, in every reach in keep, or 0: the back store's, one in the zone
+# it's tidied from, or from the back store, the only kitchen's that cooks with it. Whatever cooks from where it is now can cook
+# from there too.
 static func _cold_into(p: Dictionary, source: int, item: String, at: Vector2, keep: Array, like: Dictionary) -> int:
 	if not Cold.gains(item):
 		return 0
 	var state: Dictionary = p.state
 	var best := 0
 	var least := INF
-	for id: int in p.fridges:
+	var cooked_near: Array = p.places.stations.get(source, [])
+	for id: int in _cold_spots(p, item):
 		var far: float = at.distance_to(Plot.middle_of(state.builds[id]))
-		if far > least or far == least and id > best or id == source or not Cold.takes(state.builds[id], item) or not is_kept(keep, id):
+		if far > least or far == least and id > best or id == source or not is_kept(keep, id) or not is_kept(cooked_near, id):
 			continue
-		if not p.places.at.has(id) and Zones.indexed_zone(state, id) != Zones.indexed_zone(state, source):
+		if not p.places.at.has(id) and Zones.indexed_zone(state, id) != Zones.indexed_zone(state, source) \
+				and not (p.places.at.has(source) and _only_kitchen(p, item) == Zones.indexed_zone(state, id)):
 			continue
-		if _room(p, id, item, true, like) > 0:
+		if _cold_room(p, id, item, like) > 0:
 			best = id
 			least = far
 	return best
+
+
+# The fridges that take the item and had room for it, however old it is, when this plan first asked. They only fill up as it's
+# made, so with none there's nothing to look for.
+static func _cold_spots(p: Dictionary, item: String) -> Array:
+	if not p.cold.has(item):
+		p.cold[item] = p.fridges.filter(func(id: int) -> bool:
+			return Cold.takes(p.state.builds[id], item) and (_cold_room(p, id, item, {}) > 0 or _cold_room(p, id, item, {Ages.HOME: true}) > 0))
+	return p.cold[item]
+
+
+static func _cold_room(p: Dictionary, id: int, item: String, like: Dictionary) -> int:
+	var out := _room(p, id, item, true, like)
+	var zone := 0 if out <= 0 or p.places.at.has(id) else Zones.indexed_zone(p.state, id)
+	return kitchen_room(p.state, zone, id, p.rooms[id], item, out, p.cooks.get(zone, {})) if zone > 0 else out
+
+
+# Of the room there is in a shop's fridge, what this item can have: a new stack only goes in an empty slot that nothing else its
+# kitchen cooks with, and has none of, would need. Its first stack always can. cooks is cooked_in.
+static func kitchen_room(state: Dictionary, zone: int, id: int, slots: Array, item: String, room: int, cooks: Dictionary) -> int:
+	var empty := slots.count(null) - Cold.for_meals(state, state.builds[id], slots)
+	if room <= 0 or empty <= 0:
+		return room
+	var has := {}
+	var beside := {}
+	for other: int in Zones.storage_in(state, zone):
+		for slot: Variant in slots if other == id else state.builds[other].get("slots", []):
+			if slot != null:
+				has[slot.item] = true
+			elif other != id:
+				beside[other] = beside.get(other, 0) + 1
+	var kept := 0
+	for need: String in cooks:
+		if need == item or has.has(need) or not Storing.wants(state.builds[id], need):
+			continue
+		var others := beside.keys().filter(func(other: int) -> bool: return beside[other] > 0 and Storing.wants(state.builds[other], need))
+		if others.is_empty():
+			kept += 1
+		else:
+			beside[others[0]] -= 1
+	var free := maxi(empty - kept, 0 if has.has(item) else 1)
+	return room - (empty - free) * Bag.stack_of(item)
+
+
+# The one zone whose kitchen cooks with the item, open or closed, when no shop anywhere sells it as it is, or 0.
+static func _only_kitchen(p: Dictionary, item: String) -> int:
+	var kept: Dictionary = p.get_or_add("kitchens", {})
+	if not kept.has(item):
+		var found: Array = p.cooks.keys().filter(func(zone: int) -> bool: return p.cooks[zone].has(item))
+		var is_sold := _zones_stocked(p.state).any(func(zone: int) -> bool: return not stays_out(p.state, zone, item, p.sold))
+		kept[item] = found[0] if found.size() == 1 and not is_sold else 0
+	return kept[item]
 
 
 # Whether this storage is in every reach in keep (see kept_in_reach).
@@ -1271,10 +1341,20 @@ static func is_kept(keep: Array, id: int) -> bool:
 # Tidying never takes an ingredient out of a kitchen's reach: the reach ({id: true}) of each zone whose prep tables reach
 # one of these places and whose menus take the item, open or closed (a kitchen closed tonight cooks tomorrow). Wherever the
 # item goes from there has to be in all of them. [] when it can go anywhere. Worked out while the places are still there:
-# a pile picked up is gone.
-static func kept_in_reach(state: Dictionary, ids: Array, item: String) -> Array:
+# a pile picked up is gone. With to_fridge, for food that's fine where it is, whatever's on the menus: what every prep table
+# and the like that cooks from there reaches.
+static func kept_in_reach(state: Dictionary, ids: Array, item: String, to_fridge := false) -> Array:
 	var places := _places(state)
-	return _kept_in_reach(places, _cooks_with(state, places), ids, item)
+	var out := _kept_in_reach(places, _cooks_with(state, places), ids, item)
+	if to_fridge:
+		for id: int in ids:
+			out.append_array(places.stations.get(id, []))
+	return out
+
+
+# {item: true}: what a zone's kitchen cooks with, open or closed.
+static func cooked_in(state: Dictionary, zone: int) -> Dictionary:
+	return _cooks_with(state, _places(state)).get(zone, {})
 
 
 static func _kept_in_reach(places: Dictionary, cooks: Dictionary, ids: Array, item: String) -> Array:

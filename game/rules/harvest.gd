@@ -102,6 +102,8 @@ static func _room(state: Dictionary, zone: int, id: int, crop: String, held: Dic
 	var slots := _slots(state, id, held)
 	var room := Cold.room(state, state.builds[id], slots, crop, like)
 	var empty := slots.count(null)
+	if state.builds[id].what == "fridge" and zone != 0:
+		return Stocking.kitchen_room(state, zone, id, slots, crop, room, Stocking.cooked_in(state, zone))
 	if room == 0 or zone == 0 or empty == 0 or state.builds[id].what == "fridge" or Things.is_stockpile(state.builds[id].what):
 		return room
 	if not empties.has(zone):

@@ -228,7 +228,7 @@ static func best_place(item: String) -> String:
 
 
 # The words for food kept at a place ("" for hands and the like). Food that keeps better elsewhere is told so first, unless
-# it's in a shop's storage, where the Stocker never fills a fridge; a dish's own time words already name the fridge. Hot food
+# it's in a shop's storage, as nothing's sold out of a fridge; a dish's own time words already name the fridge. Hot food
 # says how long it keeps hot in its hotbox (Hot.slot_words).
 static func words(slot: Dictionary, place := "", in_shop := false) -> String:
 	var item: String = slot.get("item", "")

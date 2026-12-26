@@ -113,7 +113,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `SignLettering` is the letterings the road sign can be in (`state.sign_letters`). `SignPainter` (`view/`) draws them, as
   big as the board has room for, and in narrower or thinner letters when they don't fit. Every dot of a letter is a whole number of the screen's, so it's painted again when the
   camera zooms or turns.
-- `Cold` is which food staff keep in a fridge, and the slots they leave for meals. `Harvest`, `Stocking` and `Trips` go by it.
+- `Cold` is which food staff keep in a fridge, and the slots they leave for meals. `Harvest`, `Stocking` and `Trips` go by it. Nothing is ever moved to a fridge that whatever cooks from where it is now can't reach.
 - `OldLand`, `OldRacks`, `OldShops` and `OldTanks` turn what an older save has into what there is now. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. See Characters below.
 

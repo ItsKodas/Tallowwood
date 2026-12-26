@@ -258,6 +258,7 @@ func test_tidied_ingredients_never_fall_back_out_of_reach(t):
 # away. Gives the crate.
 func lettuce_pile_picked_up(t) -> int:
 	shop()
+	meals_only()
 	land._spots[SAM] = AWAY
 	var pile := pile_of("lettuces", 10, Vector2i(26, 12))
 	var near := out_back(Vector2i(33, 8))

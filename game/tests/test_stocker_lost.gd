@@ -376,6 +376,7 @@ func test_a_fill_put_away_never_goes_in_storage_open_to_anything(t):
 
 func test_ingredients_put_away_stay_in_reach(t):
 	shop()
+	meals_only()
 	var far := put("crate", Vector2i(60, 12))
 	paint(Vector2i(60, 12), true)
 	t.eq(Zones.zone_of(land.state, far), zone, "")

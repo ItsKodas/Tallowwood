@@ -46,10 +46,11 @@ static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary
 	var far := Homestead.USES_STORAGE_WITHIN
 	var out := {"with": [], "round": null, "within": far, "inside": {}, "words": ""}
 	if what in TILLS:
-		out.with = Tills.would_sell_from(state, build)
+		var is_up := _is_up(state, build, besides)
+		out.with = Tills.would_sell_from(state, build, is_up)
 		# Staff fetch plates from these.
 		if what != Tills.BOX:
-			out.with += Kitchen.stores_for_counter(state, build, PLATES).filter(func(id: int) -> bool: return not id in out.with)
+			out.with += _plates(state, build, is_up).filter(func(id: int) -> bool: return not id in out.with)
 		out.words = _words(state, out.with, SELLS)
 		return out
 	var all: Dictionary = state.builds.merged(state.get("wanted", {}))
@@ -59,7 +60,7 @@ static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary
 		var zone := _zone(state, build, besides)
 		for id: int in all:
 			var other: Dictionary = all[id]
-			if id != besides and (other.what in BENCHES and _uses(state, other, {id: build}, {id: zone}) != [] or other.what in TILLS and _sells(state, other, build, zone)):
+			if id != besides and (other.what in BENCHES and _uses(state, other, _cooks_for(state, other, id), {id: build}, {id: zone}) != [] or other.what in TILLS and _sells(state, other, build, zone)):
 				out.with.append(id)
 		out.words = _words(state, out.with, USED_BY)
 		var is_pile := Things.is_stockpile(what)
@@ -71,14 +72,15 @@ static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary
 	else:
 		var stores := {}
 		var zones := {}
-		var is_shops := what == TABLE and Zones.kitchen_zone(state, build) != 0
+		var shop := _cooks_for(state, build, besides)
+		var is_shops := shop != 0
 		for id: int in all:
 			# What's come on a pallet, or been put down, counts too.
 			if id != besides and Things.BUILDS[all[id].what].has("slots"):
 				stores[id] = all[id]
 				if is_shops:
 					zones[id] = _zone(state, all[id], id)
-		out.with = _uses(state, build, stores, zones)
+		out.with = _uses(state, build, shop, stores, zones)
 		out.words = _words(state, out.with, USES) if not out.with.is_empty() else NOTHING_NEAR
 		out.inside = home
 		# In a building, no crate past its walls counts, however near.
@@ -92,8 +94,12 @@ static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary
 # The zone some storage is in, or would join once it's up or moved there.
 static func _zone(state: Dictionary, build: Dictionary, id: int) -> int:
 	var own := Zones.zone_at(state, Zones.cell_of(state, build))
-	var is_up: bool = state.builds.has(id) and state.builds[id].get("left", 0) <= 0 and state.builds[id].cell == build.cell
-	return own if own != 0 or is_up else Zones.joins(state, build, id)
+	return own if own != 0 or _is_up(state, build, id) else Zones.joins(state, build, id)
+
+
+# Whether it's there already, finished and not being moved.
+static func _is_up(state: Dictionary, build: Dictionary, id: int) -> bool:
+	return state.builds.has(id) and state.builds[id].get("left", 0) <= 0 and state.builds[id].cell == build.cell
 
 
 static func _beside(state: Dictionary, build: Dictionary) -> Dictionary:
@@ -103,8 +109,36 @@ static func _beside(state: Dictionary, build: Dictionary) -> Dictionary:
 	return out
 
 
-# Which of these ({id: build}) a bench uses, built or not. zones is {id: _zone}, for a prep table.
-static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary, zones: Dictionary) -> Array:
+# The zone a prep table works for, or would (Zones.kitchen_zone). 0 for any other bench.
+static func _cooks_for(state: Dictionary, bench: Dictionary, id: int) -> int:
+	if bench.what != TABLE:
+		return 0
+	var zone := _zone(state, bench, id)
+	return zone if Zones.serves(state, zone) else 0
+
+
+# The fridges and hotboxes a counter's or bell's staff fetch from (Kitchen.stores_for_counter), or would, with the tiles its
+# zone takes in as it's finished.
+static func _plates(state: Dictionary, build: Dictionary, is_up: bool) -> Array:
+	if is_up and Zones.zone_at(state, Zones.cell_of(state, build)) != 0:
+		return Kitchen.stores_for_counter(state, build, PLATES)
+	var grows := Zones.growth(state, build)
+	var joins := {}
+	for cell: Vector2i in grows.cells:
+		joins[cell] = true
+	var middle := Plot.middle_of(build)
+	return state.builds.keys().filter(func(id: int) -> bool:
+		var store: Dictionary = state.builds[id]
+		if not store.what in PLATES or not store.has("slots"):
+			return false
+		var own := Zones.zone_at(state, Zones.cell_of(state, store))
+		if grows.zone >= 0 and (own != 0 and own == grows.zone or joins.has(Zones.cell_of(state, store))):
+			return true
+		return Plot.middle_of(store).distance_to(middle) < Staff.LOOKS_WITHIN and (grows.zone < 0 or own == 0 or Zones.is_kitchen(store) and not Zones.serves(state, own)))
+
+
+# Which of these ({id: build}) a bench uses, built or not. zone is _cooks_for it, and zones is {id: _zone}, for a prep table.
+static func _uses(state: Dictionary, bench: Dictionary, zone: int, stores: Dictionary, zones: Dictionary) -> Array:
 	var middle := Plot.middle_of(bench)
 	var there := {}
 	for id: int in stores:
@@ -113,7 +147,6 @@ static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary, zone
 	if there.is_empty():
 		return []
 	var near := Homestead.storage_for(state.merged({"builds": there}, true), middle, true, there.keys())
-	var zone := Zones.kitchen_zone(state, bench) if bench.what == TABLE else 0
 	if zone == 0:
 		return near
 	return there.keys().filter(func(id: int) -> bool:

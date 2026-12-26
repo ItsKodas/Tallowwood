@@ -1800,7 +1800,7 @@ func _heard_tiers(change: Dictionary) -> void:
 	if deeds.size() == 1:
 		var tiers: Array = Unlocks.TIERS.get(deeds[0], ["", []])[1]
 		var at: int = clampi(change.tiers[deeds[0]], 1, maxi(tiers.size(), 1))
-		around.news.say("%s: %s" % [Unlocks.words([deeds[0], tiers[at - 1]]) if not tiers.is_empty() else deeds[0], paid], 6.0)
+		around.news.say("%s: %s" % [Unlocks.asks(Session.state, [deeds[0], tiers[at - 1]]) if not tiers.is_empty() else deeds[0], paid], 6.0)
 	else:
 		around.news.say("%d deeds done: %s" % [deeds.size(), paid], 6.0)
 

@@ -325,10 +325,11 @@ static func kind_word(what: String) -> String:
 
 # The storage a till being placed would sell from, lowest id first: its zone's shop storage, or for one in no zone, what
 # would join the zone it grows (as Zones.growth has it: storage in no zone and not kept out within Homestead.SELLS_WITHIN,
-# or a nearby zone's), that is_shop_storage allows.
-static func would_sell_from(state: Dictionary, build: Dictionary) -> Array:
+# or a nearby zone's), that is_shop_storage allows. One put down in a zone takes in more round it too, unless is_up, for one
+# that's there already.
+static func would_sell_from(state: Dictionary, build: Dictionary, is_up := false) -> Array:
 	var zone := Zones.zone_at(state, Zones.cell_of(state, build))
-	if zone != 0:
+	if zone != 0 and is_up:
 		return shop_storage(state, zone)
 	var grows: Dictionary = Zones.growth(state, build)
 	if grows.zone == -1:

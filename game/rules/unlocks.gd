@@ -193,6 +193,8 @@ const CREW_COSTS := true
 const PER_DAY := ["best_day", "best_trucks"]
 const FULL_CREW := 4
 
+# Left off till donation boxes are open, as what's still locked isn't named (see asks).
+const DONATED := " and donation boxes"
 # What each deed asks, for one and for more. %s is the count, with a $ before it for money.
 const WORDS := {
 	"guide_at": ["Reach step %s of the guide", "Reach step %s of the guide"],
@@ -202,7 +204,7 @@ const WORDS := {
 	"took_self": ["Take %s at shelves and honesty boxes", "Take %s at shelves and honesty boxes"],
 	"took": ["Take %s from sales", "Take %s from sales"],
 	"took_meals": ["Take %s from meals", "Take %s from meals"],
-	"tips": ["Take %s in table tips and donation boxes", "Take %s in table tips and donation boxes"],
+	"tips": ["Take %s in table tips" + DONATED, "Take %s in table tips" + DONATED],
 	"best_day": ["Take %s in a day", "Take %s in a day"],
 	"meals": ["Serve a meal", "Serve %s meals"],
 	"served": ["Make a sale", "Serve %s customers"],
@@ -973,6 +975,8 @@ static func _is_goal_secret(state: Dictionary, deed: String, stand: Dictionary) 
 
 # The same as this crew's asked it: a busy day is fewer customers for a small crew.
 static func asks(state: Dictionary, deed: Array) -> String:
+	if deed[0] == "tips" and not state.get("nodes", {}).has(THINGS.donation_box.node):
+		return words(deed).replace(DONATED, "")
 	return words(deed).replace(str(BUSY), str(busy(state))) if deed[0] == "busy_days" else words(deed)
 
 

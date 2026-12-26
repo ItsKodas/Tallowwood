@@ -265,17 +265,19 @@ func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, ne
 	var reach := Stocking.reach(state, zone) if kind == "menu" else []
 	var out := []
 	for in_zone in ([zone, 0] if zone != 0 else [0]):
+		# A kitchen's fridge too, for what it cooks with and doesn't sell as it is.
+		var goes_cold: bool = Cold.gains(item) and (in_zone == 0 or kind == "menu" and Stocking.stays_out(state, in_zone, item))
 		var ids: Array = Zones.storage_in(state, in_zone).filter(func(id):
 			var build: Dictionary = state.builds[id]
 			var is_wanted := Storing.wants(build, item) if in_zone == 0 else Stocking.is_wanted_for(build, kind, item)
-			return (build.what != "fridge" or in_zone == 0 and Cold.gains(item)) and is_wanted and Homestead.carried_by(state, id) == "" \
+			return (build.what != "fridge" or goes_cold) and is_wanted and Homestead.carried_by(state, id) == "" \
 				and (in_zone == 0 or kind != "menu" or reach.has(id)) and _room(state, id, item, like) > 0)
 		var far := {}
 		for id in ids:
 			far[id] = Plot.middle_of(state.builds[id]).distance_to(near)
 		ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
 		ids = _piles_first(state, ids, item)
-		out.append_array(Cold.first(state, ids, item) if in_zone == 0 else ids)
+		out.append_array(Cold.first(state, ids, item) if in_zone == 0 or goes_cold else ids)
 	return out
 
 
@@ -543,7 +545,7 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	if not like.is_empty():
 		load.like = like
 	if kind == "tidy":
-		load.keep = Stocking.kept_in_reach(state, [stop.id], stop.item)
+		load.keep = Stocking.kept_in_reach(state, [stop.id], stop.item, stop.get("to_fridge", false))
 	walker.loads.append(load)
 	_home().set_build(stop.id, {"slots": slots})
 

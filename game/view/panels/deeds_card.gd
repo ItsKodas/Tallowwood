@@ -2,8 +2,8 @@ class_name DeedsCard
 extends ChunkyPanel
 
 # The deeds nearest paying points, in the top left where the first-days guide was, once that's done or skipped. They're the
-# same ones as the phone's Points page (TreeApp.nearest), the closest first. The list stays as it is until one of them's
-# done, so it doesn't jump about: that one's ticked for a moment, then the next takes its place.
+# same ones as the phone's Points page (TreeApp.nearest), the closest first. The list stays as it is all day unless one of
+# them's done, so it doesn't jump about: that one's ticked for a moment, then the next takes its place. A new day picks again.
 #
 # Hide shrinks it to a button on this PC, and it's kept with the other settings.
 
@@ -14,6 +14,8 @@ const ROOM := 12.0
 const ROW_GAP := 6
 # Counting what stands goes through everything built, so not every frame.
 const LOOKS_EVERY := 0.5
+# With nothing left to do, how often it looks for something new.
+const LOOKS_AGAIN := 5.0
 # How long one that's done stays up, ticked.
 const DONE_SECONDS := 4.0
 # How far down the window it can go, as a share of it.
@@ -37,6 +39,10 @@ var _show: ChunkyButton
 # What's on the list: [{"deed": [key, how many], "tier", "pays", "words", "done_at"}], done_at only once it is.
 var _shown: Array = []
 var _looked_at := -INF
+# The day they were picked.
+var _day := -1
+# How wide its words go (see GuideCard.WIDTH).
+var _across := WIDTH
 
 
 func _init() -> void:
@@ -76,7 +82,14 @@ func _put_away(away: bool) -> void:
 
 # Whether there's anything to show. The guide says what to do until it's over.
 func wants(state: Dictionary) -> bool:
-	return not Tutorial.is_on(state) and (_looked_at == -INF or not _shown.is_empty())
+	if Tutorial.is_on(state):
+		return false
+	var now := Time.get_ticks_msec() / 1000.0
+	if _shown.is_empty() and now - _looked_at > LOOKS_AGAIN:
+		var has_some := not TreeApp.nearest(state, Unlocks.standing(state)).is_empty()
+		_looked_at = -INF if has_some else now
+		return has_some
+	return not _shown.is_empty()
 
 
 # corner is what it goes under.
@@ -93,7 +106,13 @@ func show_state(state: Dictionary, me: String, corner: Rect2) -> void:
 
 func _look(state: Dictionary, me: String, now: float) -> void:
 	var stand := Unlocks.standing(state)
+	if state.day != _day:
+		_day = state.day
+		_shown = _shown.filter(func(one: Dictionary) -> bool: return one.has("done_at"))
 	_pick(state, stand, now)
+	_across = clampf(WIDTH * Pixels.of(self) / Pixels.UNITS, WIDTH, maxf(get_viewport_rect().size.x * GuideCard.MOST_ACROSS, WIDTH))
+	_top.custom_minimum_size.x = _across
+	_purse.wide = _across
 	get_theme_stylebox("panel").set_content_margin_all(0.0 if is_put_away else ROOM)
 	queue_redraw()
 	for part: Control in [_top, _list, _purse]:
@@ -109,7 +128,7 @@ func _look(state: Dictionary, me: String, now: float) -> void:
 		row.visible = true
 		row.say(DONE_LINE % [one.words, one.pays, s] if is_done else LINE % [one.words, Unlocks.progress(state, one.deed, stand), one.pays, s])
 		row.show_as(is_done, not is_done, true)
-		row.widen(WIDTH)
+		row.widen(_across)
 	var purse := TreeApp.balance_of(state, Unlocks.player_of(state, me))
 	_purse.text = TO_SPEND % purse
 	_purse.keep_up()
