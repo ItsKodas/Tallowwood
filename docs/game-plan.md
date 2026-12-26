@@ -94,12 +94,13 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. An oven under a roof gets a chimney. You can plan it before you've got the materials |
+| **Make** | Planks, bricks, gravel, charcoal and tools at a workbench, forge or anvil, by hand: drag a saw, swing a hammer or pump the bellows, as fast as you like up to a top. Faster wears you out more. Just being there does it slowly, staff can do it, and with nobody there it stops |
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
 | **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps, sinks and sprinklers. Everyone starts with a water bottle |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
 | **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and a money page: a graph of the last two weeks, and what each thing sold made after what it cost |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |
-| **Take a break** | Chopping, digging, building and farming wear you out, and worn out you swing and walk slower, but never stop. Sitting down gets it back, and faster after something to eat or drink. Lunch with a friend lasts longer. Only a good night's sleep fixes everything, and a night on the ground leaves you groggy till 10 am. The host can turn it off for the save |
+| **Take a break** | Chopping, digging, building, farming and working fast at a bench wear you out, and worn out you swing and walk slower, but never stop. Sitting down gets it back, and faster after something to eat or drink. Lunch with a friend lasts longer. Only a good night's sleep fixes everything, and a night on the ground leaves you groggy till 10 am. The host can turn it off for the save |
 
 ### Beyond the stop
 
@@ -188,6 +189,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 |---|---|
 | [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. Both are built, and so is [Nadine](superpowers/specs/2026-12-26-nadine-design.md), the first regular with a story |
 | [Energy](superpowers/specs/2026-12-26-energy-design.md) | Approved on 26 December 2026 and built. Coffee comes with The Café |
+| [Working at the benches](superpowers/specs/2026-12-26-bench-work-design.md) | Asked for on 26 December 2026 and built. How fast each speed is and how much it tires you are first guesses, to change once friends have had a go |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |

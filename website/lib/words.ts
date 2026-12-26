@@ -90,6 +90,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     intro: "What I'm making next. It isn't finished, so it could change.",
     list: [
       ["Cooks who get better", "People liking your food is how you learn. The better you get and the more care you take, the better your food is."],
+      ["Work at the bench", "Saw the planks and crack the rock yourself. The faster you go, the sooner it's done and the more it wears you out."],
     ],
   },
   {

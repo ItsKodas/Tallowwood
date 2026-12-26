@@ -80,7 +80,7 @@ Chopping is 0.40, and you get 0.15 a second back just standing. So flat out is a
 
 ## Being at a bench
 
-- **Click a bench with something queued and the strip opens** along the bottom, like the mill's and the anvil's. With nothing queued, or when it's full or both places at it are taken, the crafting menu opens as it does now. The menu stays open while you queue things, with a **Get to work** button by the queue. The strip has a button back to the menu, and the crafting key always opens the menu.
+- **Click a bench with something queued and the strip opens** along the bottom, like the mill's and the anvil's. With nothing queued, or when it's full or both places at it are taken, the crafting menu opens as it does now. The menu stays open while you queue things, with a **Work at the workbench** button over the queue. The strip has a button back to the menu, and the crafting key always opens the menu.
 - **The strip shows** what's being made and how many are to come, the board with the motion on it, how fast you're going, and what comes out hopping onto a pile. It has a Take button when something's waiting. Done, Esc or walking off closes it, and it closes itself a moment after the last one.
 - **Just being there:** anyone up and about within reach of a bench that has work keeps it ticking over, whatever else they're doing. Sharpening at the anvil keeps the charcoal going in the forge beside it. One person minds one bench, the nearest that has something to do. More people standing there doesn't make it quicker, and it never adds to real work: a bench goes at the strokes and the staff added up, or at a quarter, whichever's more.
 - **Two can work one bench** (the other end of the saw), and their strokes add up. A third is told it's taken. It's the same as having a bench each, so nobody's better off, but it means one friend can give another a hand. Ten seconds without a stroke gives up your place, and the next stroke takes it back.
@@ -150,7 +150,7 @@ Two fresh critics went over it on 26 December 2026, one on play, balance and sco
 |---|---|
 | Flat out was the best way every time: a room cost 13 energy out of 100, and it only counts below 40 | It costs about twice as much flat out, so it's a sprint and steady is as good overall |
 | Going easy took as many drags, so a sore wrist had no way out | Holding the button still works, slowly |
-| Making one thing threw you out of the menu before you could queue the next | The menu stays, with a Get to work button |
+| Making one thing threw you out of the menu before you could queue the next | The menu stays, with a button to go and work at the bench |
 | A full bench had no way to empty it from the strip | A Take button, and what won't fit goes to whoever's working |
 | A Bench hand would stand idle most days, and Whatever's needed would never get past the garden | No new job. Whatever's needed does it before the garden, and Stockers when there's nothing to carry |
 | Staff left when you arrived, which could make it slower | They share the bench |
