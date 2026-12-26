@@ -156,6 +156,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
+- `Shack.put_up` leaves a crate with the first tools and Dot's seeds in it. Whoever's first on that land starts empty-handed
+  (`Homestead.arrive`). Everyone after comes with `Bag.starting_bar`, and a hoe and a can once (`state.kits`, and `has_kit` on the
+  person), as those two are only made at an anvil (`Things.made_at`).
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
 - `ConsoleCommands` is what the host can type in the console. It's off until it's turned on in Settings, and opens on the title screen or for
   the host. `Presets` is
@@ -272,6 +275,8 @@ That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, 
 `PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
+With Roof picked, a click on a building puts its `RoofCard` just above the tray, where Pipes has its `PipeCard`. Neither is
+`Main.panel`, so the land still takes clicks beside them.
 
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.

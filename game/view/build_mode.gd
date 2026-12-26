@@ -79,6 +79,7 @@ func close() -> void:
 	_main.hands.stop()
 	_main.hands.in_build = false
 	_main.hands.build_tool = ""
+	_main.close_roofs()
 	# Out of build mode, my character only does what I can pay for now, whatever's added to the storage after.
 	if Session.is_in():
 		_main.worker.jobs.set_budget(Session.state, Session.me)
@@ -112,6 +113,7 @@ func pick_tool(picked: String) -> void:
 	_main.tray.set_tool(picked)
 	_main.hands.build_tool = picked
 	_main.hands.stop()
+	_main.close_roofs()
 	_main.hands.pipes.does = PipeTool.DRAW
 
 
@@ -157,6 +159,8 @@ func hear_key(event: InputEvent) -> void:
 		# doesn't swap them.
 		elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
 			_main.hands.turn_it()
+		elif _main.tray.roof_card != null:
+			_main.tray.roof_card.turn_it()
 	# The next kind of what I'm drawing or the road I'm placing, even part-way through a drag.
 	elif event.is_action_pressed("next_kind"):
 		if _main.hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(_main.hands.what).size() > 1:

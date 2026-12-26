@@ -126,7 +126,7 @@ static func _taken(state: Dictionary) -> Dictionary:
 const ROUND_SHACK := {
 	"workbench": Vector2(6.5, 5.5),
 	Things.BLANK_PILE: Vector2(9.5, 5.5),
-	"stump": Vector2(6.5, -0.5),
+	"campfire": Vector2(13.5, 1.5),
 	Tills.BOX: Vector2(8.5, -0.5),
 	"crate": Vector2(10.5, 0.5),
 	"help_wanted": Vector2(-1.5, -0.5),
@@ -160,8 +160,10 @@ static func _wants(state: Dictionary, what: String) -> Vector2:
 			return _by(state, ["bell", "counter"], Vector2(-2.0, 2.0))
 		"fridge":
 			return _by(state, ["bell", "counter"], Vector2(2.0, 2.0))
-		"stump":
+		"campfire":
 			return Plot.START + Vector2(-3.0, 0.0)
+		"stump":
+			return _by(state, ["campfire"], Vector2(-2.0, 0.0))
 		BED:
 			# Beside the last one dug, so they make a patch.
 			if not state.soil.is_empty():

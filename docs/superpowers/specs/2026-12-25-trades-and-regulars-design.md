@@ -309,7 +309,7 @@ ten.** Try a throwaway version before building the rest, and compare its takings
 - **Part of it's a surprise.** The first two sittings' orders are on the phone from the moment you say yes, so you can make some ahead.
   The last one isn't known until they pull in. An absent friend can leave food for it, and gets thanked by name.
 - Before it starts, the phone says if you're short of parking or need a second till.
-- **They pay normal prices.** What you get is the night itself: a photo of whoever was on for the wall, and a story in Smoko. If
+- **They pay normal prices.** What you get is the night itself: a photo of whoever was on for the wall, and a story in the paper. If
   some guests miss out they still have a good time, and you can have another go.
 - Progress is saved, so a dropped host doesn't lose the night.
 
