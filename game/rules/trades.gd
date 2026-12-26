@@ -14,8 +14,8 @@ const COOK := "cook"
 const BAKER := "baker"
 const NAMES := {COOK: "Cook", BAKER: "Baker"}
 const MOST := 10
-# Going up from a level takes this many times the level.
-const EACH := {COOK: 100.0, BAKER: 100.0}
+# Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster.
+const EACH := {COOK: 100.0, BAKER: 130.0}
 const FREE_TO := 5
 # How many times as much levels past FREE_TO take, in the first trade taken further, the second and so on.
 const TIMES := [1.0, 1.5, 2.0, 2.5, 3.0]
