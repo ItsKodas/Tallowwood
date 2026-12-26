@@ -13,8 +13,8 @@ extends RefCounted
 
 # In seconds on the cook clock from lowering. A shake of -1 means it never needs one.
 const FOODS := {
-	"cut_chips": {"makes": "hot_chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
-	"wings": {"makes": "chicken_wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
+	"cut_chips": {"makes": "hot_chips", "said": "chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
+	"wings": {"makes": "chicken_wings", "said": "wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
 }
 const BASKET := 4
 # The smoke alarm beeps from this long before the food burns until this long after.
@@ -136,6 +136,54 @@ static func waiting_words(fryer: Dictionary, now: float) -> String:
 	if needs_shake(basket) and not basket.has("shaken_by") and stage(basket, now) == RAW:
 		return SHAKE_WORDS
 	return LIFT_WORDS
+
+
+# Each basket this person lowered that wanted something between was and now, as [[id, "shake" or "lift"]], to be told once.
+static func crossed(state: Dictionary, fryers: Array, name: String, was: float, now: float) -> Array:
+	var out := []
+	for id in fryers:
+		var fryer: Variant = state.builds.get(id)
+		var basket: Dictionary = fryer.get("basket", {}) if fryer is Dictionary else {}
+		if not is_down(basket) or _times(basket).is_empty() or basket.get("down_by", "") != name:
+			continue
+		if stage(basket, now) == COOKED and stage(basket, was) == RAW:
+			out.append([id, "lift"])
+		elif is_shake_due(basket, now) and not is_shake_due(basket, was):
+			out.append([id, "shake"])
+	return out
+
+
+# How long's left to do what a basket wants, for somebody with the Cook's clock: "25 left", "best for 6", "overcooks in 14". "" while
+# there's nothing to do, or once it's burnt.
+static func left_words(basket: Dictionary, now: float) -> String:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket):
+		return ""
+	var s := seconds_in(basket, now)
+	match stage(basket, now):
+		RAW:
+			return "%d left" % ceili(times.cooked - s) if is_shake_due(basket, now) else ""
+		COOKED:
+			var best: float = times.cooked + JUST_RIGHT - s
+			return "best for %d" % ceili(best) if best > 0.0 else "overcooks in %d" % ceili(times.over - s)
+		OVERCOOKED:
+			return "burns in %d" % ceili(times.burnt - s)
+	return ""
+
+
+# All of it: "Shake in 12", "Shake now, 25 left", "Lift in 24", "Lift now, best for 6".
+static func clock_words(basket: Dictionary, now: float) -> String:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket) or stage(basket, now) == BURNT:
+		return ""
+	var s := seconds_in(basket, now)
+	if stage(basket, now) != RAW:
+		return "Lift now, " + left_words(basket, now)
+	if is_shake_due(basket, now):
+		return "Shake now, " + left_words(basket, now)
+	if needs_shake(basket) and not basket.has("shaken_by"):
+		return "Shake in %d" % ceili(times.shake - s)
+	return "Lift in %d" % ceili(times.cooked - s)
 
 
 # How well a batch went, 0 to 1, if it were lifted now. It's as good as it gets for JUST_RIGHT seconds, and down to half that as it

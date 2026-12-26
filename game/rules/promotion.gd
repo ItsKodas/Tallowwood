@@ -4,7 +4,8 @@ extends RefCounted
 # What the road sign promotes: up to three things for sale, goods or dishes, each a line under the place's name that's lit only
 # while it's on offer. state.promotes is the list, in the order they went up, and state.promoted_by who put each up. The host
 # works out state.promo_lit once a second (Traffic.work_out_lit) and everyone draws from it: things (what's lit), dim ({item:
-# why not}) and boards ({id: {meal, till, lit, why}} for each menu board that isn't blank, why being "" while it's lit).
+# why not}) and boards ({id: {meal, till, lit, why}} for each menu board that isn't blank, why being "" while it's lit, and by the
+# name on it, if somebody's put theirs to that dish: see Perks.signer).
 #
 # A lit good may bring in someone who was driving past, and a lit dish brings a few more hungry drivers. Bread and pastries are
 # picked off a shelf and paid for, so they count as goods.
@@ -146,6 +147,21 @@ static func short_name(item: String) -> String:
 	return words.left(1).to_upper() + words.substr(1)
 
 
+# What a menu board says it's showing: "Jo's garden salads" with somebody's name on it.
+static func board_words(item: String, by := "") -> String:
+	return "%s's %s" % [by, said_words(item)] if by != "" else short_name(item)
+
+
+# Whether a lit menu board has this name to a dish.
+static func is_signed(state: Dictionary, item: String, name: String) -> bool:
+	return state.get("promo_lit", NOTHING_LIT).boards.values().any(func(board): return board.lit and board.meal == item and board.get("by", "") == name)
+
+
+# The name on a menu board's meal, or "".
+static func board_by(state: Dictionary, board: int) -> String:
+	return state.get("promo_lit", NOTHING_LIT).boards.get(board, {}).get("by", "")
+
+
 # One of it: "chicken & pumpkin pie", "garden salad", "loaf of bread".
 static func one_words(item: String) -> String:
 	if Pastries.is_baked(item):
@@ -218,6 +234,9 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 		var meal := board_meal(state, board.id, seen)
 		if meal != "":
 			out.boards[board.id] = {"meal": meal, "till": board.till, "lit": false, "why": ""}
+			var by := Whose.name_of(state, Perks.signer(state, meal))
+			if by != "":
+				out.boards[board.id].by = by
 	if promotes.is_empty() and out.boards.is_empty():
 		return out
 	if state.get("is_closed", false):

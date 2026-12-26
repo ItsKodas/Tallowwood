@@ -146,6 +146,7 @@ func left(shopper: Dictionary, kind: String) -> void:
 			return
 		face.visits += 1
 		_get_to_know(face, who, got)
+		_note_ate(face, shopper)
 		face.due = FamiliarFaces.due_in(state, _luck)
 		# They only stop coming on a day whoever they know best has played.
 		var best := FamiliarFaces.best(state, face)
@@ -164,6 +165,7 @@ func left(shopper: Dictionary, kind: String) -> void:
 		return
 	face = {"kind": kind, "visits": 1, "knows": {}, "own": own, "had": {}, "due": FamiliarFaces.due_in(state, _luck)}
 	_get_to_know(face, who, got)
+	_note_ate(face, shopper)
 	Known.remember(home, shopper.id, kind)
 	home.change({"do": "face", "id": shopper.id, "face": face})
 
@@ -182,6 +184,24 @@ static func _get_to_know(face: Dictionary, who: Dictionary, got: Array) -> void:
 			# Last in is the latest.
 			face.had.erase(item)
 			face.had[item] = many
+
+
+# Whose of what they had this time, for the players who made or grew it. _get_to_know has counted the visit already.
+static func _note_ate(face: Dictionary, shopper: Dictionary) -> void:
+	var by_player := {}
+	for one: Dictionary in shopper.get("had", []):
+		if one.how in ["made", "grew"] and not Whose.is_staff(one.by):
+			by_player.get_or_add(one.by, {})[one.item] = true
+	for player: String in by_player:
+		var known: Dictionary = face.knows[player]
+		if not known.has("ate"):
+			known.ate = {}
+			if known.made > 1:
+				known.before = known.made - 1
+		else:
+			known.ate = known.ate.duplicate()
+		for item: String in by_player[player]:
+			known.ate[item] = known.ate.get(item, 0) + 1
 
 
 # Which of these players this one's promised to, or "": somebody with nobody of their own, on their third customer today.

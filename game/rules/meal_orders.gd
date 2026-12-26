@@ -30,6 +30,9 @@ const HELD_WITHIN := 30.0
 
 const ORDERS := "Orders"
 const MORE := "+%d more"
+# For somebody who sees What's wanted (Perks): where those with no order yet are, and the fewest lines of them there's room for.
+const IN_LINE := "In line"
+const LEAST_IN_LINE := 2
 const STATE_WORDS := {READY: "Ready", MAKE: "Make it", OUT: "Out of it"}
 const BRINGING := "%s's bringing it"
 const INSIDE := "Inside"
@@ -564,6 +567,18 @@ static func _work_out_one(state: Dictionary, order: Dictionary, so_far: Dictiona
 static func dish_words(dish: String) -> String:
 	var one: String = Things.ITEMS[dish].one
 	return one.left(1).to_upper() + one.substr(1)
+
+
+# What everyone in line at any till is after who hasn't an order yet, as {dish: how many}. rings is what every PC's sent of those waiting
+# (Highway.rings), {id: [item, left, of]}.
+static func in_line(state: Dictionary, rings: Dictionary) -> Dictionary:
+	var orders: Dictionary = state.get("meal_orders", {})
+	var out := {}
+	for id in rings:
+		var item: String = rings[id][0]
+		if Dishes.is_dish(item) and not orders.has(id):
+			out[item] = out.get(item, 0) + 1
+	return out
 
 
 # Where a waiting customer is, for the list: standing by the till of this kind with no seat, inside on a floor, or the seat

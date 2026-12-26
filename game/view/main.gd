@@ -157,6 +157,9 @@ var orders_list := OrdersList.new()
 var people_list := PeopleList.new()
 var _orders_are_old := true
 var _orders_shown := false
+# What those in line are after, as the Orders list last had it (What's wanted), and what else my perks tell me.
+var _in_line := {}
+var _nudges := Nudges.new()
 # Something's changed, so the tray's counts are looked at again, once, next frame.
 var _tray_is_old := false
 # Off in tests, so nothing starts by itself.
@@ -625,6 +628,9 @@ func _process(delta: float) -> void:
 			_hear_ovens()
 		else:
 			_ovens_at = -1.0
+		for words: String in _nudges.step(delta, is_here, _builds.fryers):
+			around.news.say(words, 6.0)
+			_sounds.play("tick", 1.6)
 		if is_here:
 			_strings.step(delta, _sky.lamps(), _sky.dark())
 			_highway.players = folks.spots()
@@ -722,10 +728,12 @@ func _process(delta: float) -> void:
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
 	# orders are.
 	var orders_shown := is_here and hud.visible and not build_mode.is_on and not map.visible
-	if _orders_are_old or orders_shown != _orders_shown:
+	var in_line := MealOrders.in_line(state, _highway.rings) if orders_shown and Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.WANTED) else {}
+	if _orders_are_old or orders_shown != _orders_shown or in_line != _in_line:
 		_orders_are_old = false
 		_orders_shown = orders_shown
-		orders_list.refresh(state, orders_shown)
+		_in_line = in_line
+		orders_list.refresh(state, orders_shown, in_line)
 	# After the guide's marks, as it leaves alone what they point at.
 	serve_pulse.step(delta, orders_shown and panel == null and hands.mode == "" and _picking_post == "" \
 		and around.showing == "" and not around.has_menu() and not folks.is_asleep() and not folks.is_away() \
@@ -1350,6 +1358,7 @@ func _draw_stop() -> void:
 	_move_looks.show_all(state)
 	_no_parking.show_marks(state.get("no_parking", {}))
 	_orders_are_old = true
+	_nudges.start_again()
 
 
 # All of the place that's on the map, drawn once where nobody sees it: behind the loading screen, or in the cab's black. The first time
@@ -1787,6 +1796,8 @@ func _on_changed(change: Dictionary) -> void:
 		_heard_farmer(change)
 	if change.do == "passerby" and change.has("name"):
 		around.news.say(PASSERBY_HERE % Names.first_of(change.name), 7.0, News.INFO)
+	if change.do == "unlock" and _nudges.opened() != "":
+		around.news.say(Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), 8.0)
 	if change.do == "unlock":
 		_heard_unlock(change)
 	if change.do == "cleared_plans" and Session.me in change.whose:
@@ -2110,7 +2121,7 @@ func _on_changed(change: Dictionary) -> void:
 					_overlay.float_up(change.dish, "+%d%s" % [change.many, Trades.after(change.grade)], change.at)
 			"trade":
 				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
-					around.news.say(Trades.up_words(change.trade, change.up), 7.0, News.INFO)
+					around.news.say((Trades.up_words(change.trade, change.up) + " " + _nudges.went_up(change.up)).strip_edges(), 8.0, News.INFO)
 			"emptied":
 				var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
 				if change.money > 0:
@@ -3617,7 +3628,8 @@ func _what_now() -> Array:
 			return [Keys.part("use_facing"), {"words": "Look in the bin"}] + ([{"words": BIN_HINT}] if throws != null and not Hands.stays_with_me(throws.item) else [])
 		if build.what == "fryer":
 			var held := _held_item()
-			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
+			var next := Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now)
+			return fryer_words(build, next, state.people[Session.me], held, Ages.cook_now, Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.CLOCK))
 		if RadioDial.is_radio(build.what):
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
@@ -4529,9 +4541,29 @@ func _held_item() -> String:
 	return slot.item if slot != null else ""
 
 
-# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in.
-static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float) -> Array:
+# Over each fryer with a basket I lowered, how long it's got: [{at, words}]. Only with the Cook's clock (Perks).
+func fry_clocks() -> Array:
+	var state := Session.state
+	if not Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.CLOCK):
+		return []
+	var out := []
+	for id in _builds.fryers:
+		var build: Variant = state.builds.get(id)
+		if build is Dictionary and build.left <= 0 and build.get("basket", {}).get("down_by", "") == Session.me:
+			var words := Frying.clock_words(build.basket, _nudges.clock())
+			if words != "":
+				out.append({"at": Plot.middle_of(build), "words": words})
+	return out
+
+
+# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in. has_clock is whether I
+# can tell how long it's got (Perks.CLOCK).
+static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float, has_clock := false) -> Array:
 	var basket: Dictionary = fryer.get("basket", {})
+	if has_clock and next in ["shake", "lift"] and Frying.left_words(basket, now) != "":
+		return [{"words": "Click to %s the basket, %s" % [next, Frying.left_words(basket, now)]}]
+	if has_clock and next == "wait" and Frying.clock_words(basket, now) != "":
+		return [{"words": "Cooking. %s" % Frying.clock_words(basket, now)}]
 	match next:
 		"put_in":
 			var food := Frying.food_to_put(held, Fryers.carries(person), basket)

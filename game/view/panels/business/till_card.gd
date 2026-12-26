@@ -59,6 +59,7 @@ const TAKE_AND_SERVE := "Take and serve"
 const TAKE_ORDERS := "Take orders only"
 const PAYS_LATER := "Pay when the food arrives."
 const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERY_PASTRY: "Every pastry", Tills.EVERYTHING: "Everything here"}
+const SIGNED := "With %s's name on it"
 const BOARD := "Menu board"
 const BOARD_N := "Menu board %d"
 const NO_MEAL := "None"
@@ -131,9 +132,9 @@ func has_board(id: int) -> bool:
 	return board_buttons.has(id)
 
 
-# Each menu board that's for this till and the meal it shows, "" for blank, as [[id, meal]].
+# Each menu board that's for this till, the meal it shows, "" for blank, and whose name's on it, as [[id, meal, by]].
 func _boards_now() -> Array:
-	return Promotion.boards_of(Session.state, till).map(func(id): return [id, Promotion.board_meal(Session.state, id)])
+	return Promotion.boards_of(Session.state, till).map(func(id): return [id, Promotion.board_meal(Session.state, id), Promotion.board_by(Session.state, id)])
 
 
 func redraw() -> void:
@@ -367,6 +368,9 @@ func _board(id: int, meal: String, called: String) -> Control:
 		out.add_child(says)
 	elif is_long:
 		out.add_child(Chunky.paragraph(name, WIDTH - 16.0, WORDS, Chunky.FAINT))
+	var by := Promotion.board_by(Session.state, id)
+	if meal != "" and by != "":
+		out.add_child(Chunky.label(SIGNED % by, WORDS, Chunky.FAINT))
 	if is_open:
 		# One that's blank says None already, and has nothing to take off.
 		if meal != "":

@@ -101,3 +101,33 @@ func _learn(player: String, trade: String, more: float) -> void:
 		change.up = level
 		home.comers.note_level(player, trade, level)
 	home.change(change)
+
+
+# They pick a perk (Perks), or why they can't.
+func pick(name: String, trade: String, perk: String) -> String:
+	var state := _home().state
+	var player := Whose.id_of(state, name)
+	var why := Perks.why_not(state, player, trade, perk)
+	if why != "":
+		return why
+	_change_perks(player, trade, {"has": Perks.all(state, player, trade) + [perk]})
+	return ""
+
+
+# They put their name to a dish, or to none with "".
+func sign(name: String, trade: String, dish: String) -> String:
+	var state := _home().state
+	var player := Whose.id_of(state, name)
+	if not Perks.has(state, player, trade, Perks.SIGNATURE) or dish != "" and Trades.of_item(dish) != trade:
+		return Homestead.NONSENSE
+	if Perks.signs(state, player, trade) != dish:
+		_change_perks(player, trade, {"signs": dish})
+		_home().traffic.work_out_lit()
+	return ""
+
+
+func _change_perks(player: String, trade: String, more: Dictionary) -> void:
+	var now: Dictionary = _home().state.get("perks", {}).get(player, {}).get(trade, {"has": []}).merged(more, true)
+	if now.get("signs", "") == "":
+		now.erase("signs")
+	_home().change({"do": "perks", "player": player, "trade": trade, "perks": now})
