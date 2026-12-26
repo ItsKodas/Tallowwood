@@ -285,6 +285,7 @@ func _water(walker: Dictionary, cells: Array) -> bool:
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
 			walker.farm.did = "watering"
+			home.staff.did(walker.name, Skills.GARDEN)
 			walker.wait = WATERS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -308,6 +309,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
 			walker.farm.did = "picking"
+			home.staff.did(walker.name, Skills.GARDEN)
 			walker.wait = PICKS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -428,7 +430,7 @@ func _look() -> bool:
 	var blocked := home.in_the_way()
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if Water.fills_cans(state, id):
+		if Water.fills_farmhands(state, id):
 			var from := {}
 			for cell: Vector2i in Trips.beside(build, blocked):
 				from[part_at(cell)] = true
@@ -587,6 +589,7 @@ func _did(walker: Dictionary, cell: Vector2i, does: String, what: String, second
 	_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 	walker.farm.erase("cell")
 	walker.farm.did = "planting" if does == "plant" else "digging"
+	_home().staff.did(walker.name, Skills.GARDEN)
 	walker.wait = seconds
 
 
@@ -739,7 +742,7 @@ func _takes_off(walker: Dictionary, zone: int, id: int) -> Dictionary:
 func _fill(walker: Dictionary, needed: int) -> bool:
 	var home := _home()
 	var state := home.state
-	var ids: Array = state.builds.keys().filter(func(id: int) -> bool: return Water.fills_cans(state, id) and not _is_skipped(walker, id))
+	var ids: Array = state.builds.keys().filter(func(id: int) -> bool: return Water.fills_farmhands(state, id) and not _is_skipped(walker, id))
 	_by_distance(state, ids, walker.at)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]

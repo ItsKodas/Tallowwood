@@ -5,8 +5,11 @@ extends SubViewport
 # whole number of small pixels a tile. It's of the same world as the game's own camera sees, so Main dresses the world for it, takes it, and
 # puts the world back, all inside one frame: see Main._take_stop_picture.
 
-# How long after something changes it's taken again, so a lot of changes together are one picture, in seconds.
-const SETTLES_IN := 1.0
+# How long after something changes it's taken again, so a lot of changes together are one picture, in seconds. Taking
+# one costs about three ordinary frames' drawing, so not too soon.
+const SETTLES_IN := 2.0
+# What only shows at night or in the rain is on this layer, which the game's own camera sees like any other, and the midday picture leaves it out.
+const NOT_AT_MIDDAY := 19
 
 # No picture can be bigger than this.
 const MOST_ACROSS := 16384.0
@@ -31,6 +34,7 @@ func _init(finish: ShaderMaterial) -> void:
 	_camera.far = PixelScreen.FAR
 	_camera.basis = Iso.camera_basis_at(TURN, Iso.TOP_DOWN, PixelScreen.SQUARES)
 	_camera.set_cull_mask_value(PixelScreen.NOT_IN_PICTURES, false)
+	_camera.set_cull_mask_value(NOT_AT_MIDDAY, false)
 	var middle := MapView.AREA.get_center()
 	_camera.position = Vector3(middle.x, 0.0, middle.y) + _camera.basis.z * PixelScreen.CAMERA_AWAY
 	add_child(_camera)

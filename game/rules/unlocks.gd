@@ -1,22 +1,21 @@
 class_name Unlocks
 extends RefCounted
 
-# What the stop has earned the right to build. Its deeds pay each player points at each tier (TIERS), and players chip
-# them into the stop's tree (NODES), which opens what's in each node for everyone. The designs are
-# docs/superpowers/specs/2026-12-21-progression-design.md and 2026-12-21-tech-tree-design.md, and all the tuning is in
-# the tables here.
+# What the stop has earned the right to build. Its deeds pay it points at each tier (TIERS), which everyone shares, and
+# anyone can put them into the stop's tree (NODES), which opens what's in each node for everyone. The designs are
+# docs/superpowers/specs/2026-12-21-progression-design.md and 2026-12-21-tech-tree-design.md, with the points shared
+# since 2026-12-26-shared-points-and-phone-alerts-design.md, and all the tuning is in the tables here.
 #
 # state.open is {what: true} for each build and building piece that's open, and unlocks never close. Land with no open
 # field (tests, and land made by hand) has everything open. state.chapter counts from 1: only things in it and before it
 # show. state.deeds is {deed: count} for every day before today, folded in each morning, and state.deeds_today is today's
 # so far, which the host sends whole about every 5 seconds, so hearing one twice does no harm.
 #
-# state.tiers is {deed: tiers reached}, and each player gets every tier's points. A player is a Steam ID, or "local" for the
-# host off Steam, or "pc:<code>" for a character who came by the port (people's player field, set by Progress.meet).
-# state.spent is {player: points spent}, counting what's in nodes not open yet and less any the console gave
-# (Progress.gift), state.chipped is {node: {player: points}} for those, state.nodes is {node: true} for the open ones,
-# state.share is {player: true} for those who let the crew spend
-# their points, here or away, and state.seen is {player: the last day they played}.
+# state.tiers is {deed: tiers reached}, and the stop has had every tier's points. state.points_used is how many have gone,
+# counting what's in nodes not open yet and less any the console gave (Progress.gift), state.chipped is {node: points} for
+# those nodes, state.nodes is {node: true} for the open ones, and state.seen is {player: the last day they played}. A player
+# is a Steam ID, or "local" for the host off Steam, or "pc:<code>" for a character who came by the port (people's player
+# field, set by Progress.meet).
 #
 # A deed is a flat string: a tally ("meals"), one for each item ("sold:loaves", "gathered:stone", "made:flour"), one counted
 # from what stands now ("paths", "used:planks"), or one about whole days ("days", "best_day").
@@ -51,7 +50,7 @@ const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "stockpile": {},
-	"gravel_path": {}, "sign": {}, "honesty_box": {}, "garden_tap": {}, "swag": {},
+	"gravel_path": {}, "sign": {}, "honesty_box": {}, "garden_tap": {}, "sink": {}, "swag": {},
 	"stump": {}, "campfire": {}, "candle": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
 	"bell": {"node": "shop_1", "guide": "kitchen"},
@@ -109,7 +108,7 @@ const THINGS := {
 }
 
 # The stop's tree, a branch for each way of running a stop. A node opens what's in it (THINGS) for the whole stop once the
-# points players chip into it reach its cost times the crew (cost_crew()). after is the nodes it needs first. Its things show
+# points put into it reach its cost. after is the nodes it needs first. Its things show
 # from its chapter on. name is roughly what it's about, and shows from the start. capstone is the chapter it ends: it needs that chapter's capstone deeds, and opening it starts the next.
 # after_mine is for one that also waits till somebody's been out to the mine and heard Wal (MineState.has_heard).
 const BRANCHES := ["shop", "kitchen", "garden", "making", "yard", "comfort", "metal"]
@@ -144,7 +143,7 @@ const NODES := {
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
 
-# Each deed's tiers, and the business it's for. Reaching a tier pays every player of the stop its points (points()). Each
+# Each deed's tiers, and the business it's for. Reaching a tier pays the stop its points (points()). Each
 # business pays BUDGET over all its tiers however many deeds it has, so a meal, which ticks several, earns no faster than a
 # plank. Days and any one business pay over 1.3 times what the Café and every node it needs cost (103), so any business
 # can get there. A crew working everything can open about half of chapter 3 when it starts, and the whole tree takes
@@ -187,8 +186,6 @@ const TIERS := {
 }
 # The crew is the players a day, on average, over the last this many days played (state.crew_days).
 const CREW_DAYS := 10
-# Whether nodes cost more with a bigger crew. Everyone can chip in from the tree's phone page.
-const CREW_COSTS := true
 # Deeds about a single day, which ask about half as much of a crew of one, and all of it of FULL_CREW or more.
 const PER_DAY := ["best_day", "best_trucks"]
 const FULL_CREW := 4
@@ -283,55 +280,69 @@ static func drop_bad(state: Dictionary) -> void:
 			state[field] = {}
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
+	_share_points(state)
 	_drop_old_nodes(state)
 
 
-# What the nodes that opened each kind of stockpile cost each player.
+# What the nodes that opened each kind of stockpile cost.
 const OLD_NODES := {"garden_1": 5, "making_1": 6, "making_4": 9}
 
 
-# Nodes that aren't in the tree any more. What players had chipped into one that wasn't open yet goes back to them, and so
-# does what one that was open would cost the crew now (cost_crew). The save doesn't say who paid for those, so it's shared out
-# (_pay_back). They go from the save with it, so it's only paid back once.
+# Nodes that aren't in the tree any more. What was in one that wasn't open yet goes back to the stop, and so does what one
+# that was open cost, but never more than has been used. They go from the save with it, so it's only given back once.
 static func _drop_old_nodes(state: Dictionary) -> void:
 	for node: Variant in state.chipped.keys():
-		if NODES.has(node):
-			continue
-		var into: Variant = state.chipped[node]
-		state.chipped.erase(node)
-		if into is Dictionary:
-			for player: Variant in into:
-				state.spent[player] = int(state.spent.get(player, 0)) - int(into[player])
+		if not NODES.has(node):
+			state.points_used -= state.chipped[node]
+			state.chipped.erase(node)
 	for node: Variant in state.nodes.keys():
-		if NODES.has(node):
-			continue
-		state.nodes.erase(node)
-		_pay_back(state, OLD_NODES.get(node, 0) * cost_crew(state))
+		if not NODES.has(node):
+			state.nodes.erase(node)
+			state.points_used -= clampi(OLD_NODES.get(node, 0), 0, maxi(state.points_used, 0))
 
 
-# Shares this many points out between whoever's spent any, by how much they have, and never more than that. It's only between
-# who's played lately, if anyone has: someone who came once counts as having spent what they weren't here to earn. What the
-# console gave counts as less than nothing spent, and stays given.
-static func _pay_back(state: Dictionary, many: int) -> void:
-	var out_of: Array = state.spent.keys().filter(func(player): return int(state.spent[player]) > 0)
-	var lately := out_of.filter(func(player): return int(state.seen.get(player, 0)) > int(state.get("day", 1)) - CREW_DAYS)
-	if not lately.is_empty():
-		out_of = lately
-	out_of.sort_custom(func(a, b): return state.spent[a] > state.spent[b] or state.spent[a] == state.spent[b] and str(a) < str(b))
-	var total := 0
-	for player: Variant in out_of:
-		total += int(state.spent[player])
-	var left := mini(many, total)
-	for player: Variant in out_of:
-		var spent := int(state.spent[player])
-		# Rounded up while there's any left, so it all goes.
-		var back := ceili(float(left) * spent / total)
-		state.spent[player] = spent - back
-		left -= back
-		total -= spent
+# In a save from before 26 December 2026 each player had points of their own (state.spent, what each had used), everything
+# cost that much more with a bigger crew, and state.chipped had who'd put in what. The stop gets as many as whoever had the
+# most left, of those who'd played lately or let the crew spend theirs if anyone had, so nobody has less than they did.
+# What's in a node not open yet stays in it, for the same share of what it costs now, but never fills one that wasn't.
+static func _share_points(state: Dictionary) -> void:
+	# Nothing in a save that isn't a number gets in the way.
+	for player: Variant in state.seen.keys():
+		if not state.seen[player] is int:
+			state.seen.erase(player)
+	if not state.get("points_used") is int:
+		var spent: Dictionary = state.spent if state.get("spent") is Dictionary else {}
+		var had := spent.keys().filter(func(player): return spent[player] is int)
+		var shares: Dictionary = state.share if state.get("share") is Dictionary else {}
+		var lately := had.filter(func(player): return shares.has(player) or state.seen.get(player, 0) > int(state.get("day", 1)) - CREW_DAYS)
+		var used: Array = (had if lately.is_empty() else lately).map(func(player): return spent[player])
+		state.points_used = 0 if used.is_empty() else used.min()
+		var times := _old_crew(state)
+		for node: Variant in state.chipped.keys():
+			var into: Variant = state.chipped[node]
+			if into is Dictionary:
+				var many: int = into.values().reduce(func(sum, one): return sum + (one if one is int else 0), 0)
+				state.chipped[node] = ceili(many / float(times))
+				if NODES.has(node) and many < cost(node) * times:
+					state.chipped[node] = mini(state.chipped[node], cost(node) - 1)
+	state.erase("spent")
+	state.erase("share")
+	for node: Variant in state.chipped.keys():
+		if not state.chipped[node] is int or state.chipped[node] <= 0:
+			state.chipped.erase(node)
 
 
-const TREE_FIELDS := ["nodes", "tiers", "spent", "chipped", "share", "seen"]
+# How many times the price everything was then: the crew, or everyone who'd played that day or let the crew spend theirs, if
+# that was more.
+static func _old_crew(state: Dictionary) -> int:
+	var wallets: Dictionary = state.share.duplicate() if state.get("share") is Dictionary else {}
+	for player: Variant in state.seen:
+		if state.seen[player] == int(state.get("day", 1)):
+			wallets[player] = true
+	return maxi(crew(state), wallets.size())
+
+
+const TREE_FIELDS := ["nodes", "tiers", "chipped", "seen"]
 
 
 # The fields new land starts with.
@@ -343,6 +354,7 @@ static func fresh() -> Dictionary:
 	var out := {"open": open, "chapter": 1, "deeds": {}, "deeds_today": {}}
 	for field in TREE_FIELDS:
 		out[field] = {}
+	out.points_used = 0
 	return out
 
 
@@ -405,9 +417,7 @@ static func for_tree(state: Dictionary) -> void:
 		var at := tiers_at(state, deed, stand)
 		if at > 0:
 			state.tiers[deed] = at
-	for person: Variant in state.get("people", {}).values():
-		if person is Dictionary:
-			person.old_crew = true
+	state.points_used = 0
 
 
 static func _own(nodes: Dictionary, node: String) -> void:
@@ -530,8 +540,7 @@ static func _is_finished(state: Dictionary, chapter: int, stand: Dictionary, nod
 
 
 # What's newly open, for the host: {open: every new thing, news: the ones earned now, which everyone hears about, nodes:
-# the nodes opening, free: those of them that came free, back: {player: points given back}, chapter, from: the chapter
-# before}, or {} for nothing.
+# the nodes opening, free: those of them that came free, back: points given back, chapter, from: the chapter before}, or {} for nothing.
 static func newly_open(state: Dictionary) -> Dictionary:
 	if not is_on(state):
 		return {}
@@ -539,7 +548,7 @@ static func newly_open(state: Dictionary) -> Dictionary:
 	var owned: Dictionary = state.get("nodes", {})
 	var nodes := []
 	for node: String in NODES:
-		if not owned.has(node) and why_not(state, node, stand) == "" and chipped_in(state, node) >= cost(state, node):
+		if not owned.has(node) and why_not(state, node, stand) == "" and chipped_in(state, node) >= cost(node):
 			nodes.append(node)
 	# What's built, and what's in a node that's open, opens quietly: saves from before the tree own nodes before what's open.
 	var quiet: Array = built(state).filter(func(what): return not state.open.has(what))
@@ -562,17 +571,10 @@ static func newly_open(state: Dictionary) -> Dictionary:
 		var inside := things_in(node).filter(func(what): return not THINGS[what].has("also"))
 		if not owned.has(node) and not node in nodes and not inside.is_empty() and inside.all(func(what): return state.open.has(what) or what in quiet or what in news):
 			free.append(node)
-	# What's in a node past its cost, as the crew's shrunk, goes back to who put it in, as they put it in, and all of it in
-	# one that came free.
+	# All that was in one that came free goes back, and anything past its cost in one that's full.
+	var back: int = nodes.reduce(func(sum, node): return sum + maxi(chipped_in(state, node) - cost(node), 0), 0) \
+		+ free.reduce(func(sum, node): return sum + chipped_in(state, node), 0)
 	nodes.append_array(free)
-	var back := {}
-	for node: String in nodes:
-		var into: Dictionary = state.get("chipped", {}).get(node, {})
-		var total := chipped_in(state, node)
-		var over := total - cost(state, node)
-		var shares := split(total if node in free else clampi(over, 0, total), into)
-		for player: String in shares:
-			back[player] = back.get(player, 0) + shares[player]
 	var was := int(state.get("chapter", 1))
 	var chapter := was
 	while chapter < CHAPTERS.size() and _is_finished(state, chapter, stand, nodes):
@@ -580,27 +582,6 @@ static func newly_open(state: Dictionary) -> Dictionary:
 	if quiet.is_empty() and news.is_empty() and nodes.is_empty() and chapter == was:
 		return {}
 	return {"open": quiet + news, "news": news, "nodes": nodes, "free": free, "back": back, "chapter": chapter, "from": was}
-
-
-# many shared out by how much each put in: {player: points}, adding up to exactly many, with what doesn't divide evenly
-# going to those who came nearest to one more.
-static func split(many: int, into: Dictionary) -> Dictionary:
-	var total: int = into.values().reduce(func(sum, one): return sum + one, 0)
-	var out := {}
-	if many <= 0 or total <= 0:
-		return out
-	var left := many
-	for player: String in into:
-		out[player] = floori(many * into[player] / float(total))
-		left -= out[player]
-	var nearest := into.keys()
-	nearest.sort_custom(func(one, other):
-		var over_one: int = many * into[one] % total
-		var over_other: int = many * into[other] % total
-		return over_one > over_other or over_one == over_other and one < other)
-	for i in left:
-		out[nearest[i]] += 1
-	return out
 
 
 # What a node opens, in the order it shows.
@@ -622,7 +603,7 @@ static func thing_name(what: String) -> String:
 	return Water.TANKS[size].name if size >= 0 else Things.ITEMS[what].name
 
 
-# What reaching tier (from 0) of a deed pays each player.
+# What reaching tier (from 0) of a deed pays.
 static func points(deed: String, tier: int) -> int:
 	var business: String = TIERS[deed][0]
 	var many := TIERS.values().filter(func(one): return one[0] == business).size()
@@ -649,7 +630,7 @@ static func new_tiers(state: Dictionary, stand: Dictionary, is_dawn := false) ->
 	return out
 
 
-# What the tiers from had to now pay each player: {deed: tiers reached} each.
+# What the tiers from had to now pay: {deed: tiers reached} each.
 static func paid(had: Dictionary, now: Dictionary) -> int:
 	var out := 0
 	for deed: String in now:
@@ -659,7 +640,7 @@ static func paid(had: Dictionary, now: Dictionary) -> int:
 	return out
 
 
-# What the stop's deeds have paid each player so far.
+# What the stop's deeds have paid so far.
 static func earned(state: Dictionary) -> int:
 	return paid({}, state.get("tiers", {}))
 
@@ -670,9 +651,9 @@ static func player_of(state: Dictionary, name: String) -> String:
 	return str(person.get("player", "")) if person is Dictionary else ""
 
 
-# A player's points left to spend.
-static func balance(state: Dictionary, player: String) -> int:
-	return earned(state) - int(state.get("spent", {}).get(player, 0))
+# What the stop has left to spend.
+static func balance(state: Dictionary) -> int:
+	return maxi(earned(state) - int(state.get("points_used", 0)), 0)
 
 
 # Players a day over the last CREW_DAYS days played, on average, and at least 1. Before a day's done, today's.
@@ -688,67 +669,20 @@ static func played_today(state: Dictionary) -> int:
 	return state.get("seen", {}).values().filter(func(day): return int(day) == int(state.get("day", 1))).size()
 
 
-# The crew costs are multiplied by: the average, or everyone who's played today or lets the crew spend their points, if
-# that's more. So nobody's points come without their share of the price, and a visit only counts for its day.
-static func cost_crew(state: Dictionary) -> int:
-	if not CREW_COSTS:
-		return 1
-	var seen: Dictionary = state.get("seen", {})
-	var wallets: Dictionary = state.get("share", {}).duplicate()
-	for player: String in seen:
-		if int(seen[player]) == int(state.get("day", 1)):
-			wallets[player] = true
-	return maxi(crew(state), wallets.size())
-
-
-# The player first, then everyone who lets the crew spend theirs, the most to spend first: whose points a player can use.
-static func payers(state: Dictionary, player: String) -> Array:
-	var others: Array = state.get("share", {}).keys().filter(func(one): return one != player)
-	others.sort_custom(func(one, other): return balance(state, one) > balance(state, other))
-	return [player] + others
-
-
-# How many points a player can chip in: their own, and those of everyone who lets the crew spend theirs.
-static func purse(state: Dictionary, player: String) -> int:
-	if player == "":
-		return 0
-	return payers(state, player).reduce(func(sum, one): return sum + maxi(balance(state, one), 0), 0)
-
-
-# How many points in a node are a player's own, which only they can take back out.
-static func own_in(state: Dictionary, player: String, node: String) -> int:
-	return int(state.get("chipped", {}).get(node, {}).get(player, 0))
-
-
 const COSTS := "Costs %d point%s"
-const COSTS_CREW := "Costs %d points: %d x %d players"
 
 
-# What a node costs, and why: "Costs 24 points: 8 x 3 players".
-static func cost_words(state: Dictionary, node: String) -> String:
-	var price := cost(state, node)
-	if cost_crew(state) > 1:
-		return COSTS_CREW % [price, NODES[node].cost, cost_crew(state)]
-	return COSTS % [price, "" if price == 1 else "s"]
+static func cost_words(node: String) -> String:
+	return COSTS % [cost(node), "" if cost(node) == 1 else "s"]
 
 
-# What a node costs now. It opens once what's in it reaches this.
-static func cost(state: Dictionary, node: String) -> int:
-	return NODES[node].cost * cost_crew(state)
+# It opens once this much is in it, the same for any crew.
+static func cost(node: String) -> int:
+	return NODES[node].cost
 
 
 static func chipped_in(state: Dictionary, node: String) -> int:
-	return state.get("chipped", {}).get(node, {}).values().reduce(func(sum, many): return sum + many, 0)
-
-
-# Someone new starts with the middle of what everyone known has to spend, or all of it with nobody known.
-static func newcomer_balance(state: Dictionary) -> int:
-	var all: Array = state.get("spent", {}).keys().map(func(player): return balance(state, player))
-	if all.is_empty():
-		return earned(state)
-	all.sort()
-	var middle := floori(all.size() / 2.0)
-	return all[middle] if all.size() % 2 == 1 else floori((all[middle - 1] + all[middle]) / 2.0)
+	return state.get("chipped", {}).get(node, 0)
 
 
 const NO_NODE := "There's no %s to research."
@@ -758,7 +692,7 @@ const NEEDS := "%s needs %s first."
 const NEEDS_MINE := "%s needs a trip to the old mine first. Take a cab there and hear Wal out."
 const NEEDS_DEEDS := "%s needs the chapter's last deeds first: %s."
 const NO_POINTS := "No points to put in."
-const NONE_IN := "None of those points are in %s."
+const NONE_IN := "There are no points in %s."
 
 
 # Why a node can't be chipped into now, or "".
@@ -827,64 +761,37 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.get_or_add("tiers", {}).merge(change.tiers, true)
 		"chip":
 			var chipped: Dictionary = to.get_or_add("chipped", {})
-			var into: Dictionary = chipped.get_or_add(change.node, {})
-			into[change.player] = into.get(change.player, 0) + change.many
-			if into[change.player] <= 0:
-				into.erase(change.player)
-			if into.is_empty():
+			chipped[change.node] = chipped.get(change.node, 0) + change.many
+			if chipped[change.node] <= 0:
 				chipped.erase(change.node)
-			var spent: Dictionary = to.get_or_add("spent", {})
-			spent[change.player] = spent.get(change.player, 0) + change.many
+			to.points_used = to.get("points_used", 0) + change.many
+		"points":
+			to.points_used = to.get("points_used", 0) - change.many
 		"player":
 			if to.people.get(change.name) is Dictionary:
 				to.people[change.name].player = change.player
-				to.people[change.name].erase("old_crew")
 			if change.get("is_host", false):
 				to.host_player = change.player
 			if change.has("from"):
-				_move_wallet(to, change.from, change.player)
+				_move_seen(to, change.from, change.player)
 			if change.has("whose"):
 				Whose.met(to, change)
-			if change.has("spent"):
-				to.get_or_add("spent", {})[change.player] = change.spent
 		"seen":
 			for player: String in change.players:
 				to.get_or_add("seen", {})[player] = change.day
 		"crew_days":
 			to.crew_days = change.days
-		"share":
-			if change.on:
-				to.get_or_add("share", {})[change.player] = true
-			else:
-				to.get_or_add("share", {}).erase(change.player)
 		"unlock":
-			# What was in a node that's opened is spent, but what's past its cost is given back.
+			# What was in a node that's opened is gone, but what's past its cost is given back.
 			var nodes: Dictionary = to.get_or_add("nodes", {})
 			for node: String in change.get("nodes", []):
 				nodes[node] = true
 				to.get_or_add("chipped", {}).erase(node)
-			var back: Dictionary = change.get("back", {})
-			var spent: Dictionary = to.get_or_add("spent", {})
-			for player: String in back:
-				spent[player] = spent.get(player, 0) - back[player]
+			to.points_used = to.get("points_used", 0) - change.get("back", 0)
 
 
-# Someone's known by a new id: what they had is theirs under it. If that has a wallet of its own already, it keeps it, and
-# only their points in nodes not open yet move across, still spent.
-static func _move_wallet(to: Dictionary, from: String, player: String) -> void:
-	var spent: Dictionary = to.get_or_add("spent", {})
-	var is_new := not spent.has(player)
-	var moved := 0
-	for into: Dictionary in to.get_or_add("chipped", {}).values():
-		if into.has(from):
-			moved += into[from]
-			into[player] = into.get(player, 0) + into[from]
-			into.erase(from)
-	spent[player] = spent.get(from, 0) if is_new else spent[player] + moved
-	spent.erase(from)
-	var share: Dictionary = to.get_or_add("share", {})
-	if share.erase(from) and is_new:
-		share[player] = true
+# Someone's known by a new id, and it's them who's played.
+static func _move_seen(to: Dictionary, from: String, player: String) -> void:
 	var seen: Dictionary = to.get_or_add("seen", {})
 	if seen.has(from):
 		seen[player] = maxi(seen.get(player, 0), seen[from])
@@ -986,9 +893,8 @@ static func progress(state: Dictionary, deed: Array, stand: Dictionary) -> Strin
 	return ("$%d/$%d" if deed[0] in MONEY else "%d/%d") % [got, deed[1]]
 
 
-const TREE_TIP := "Researching %s opens this, with %s. It costs %d points%s, and %d are in it. Players chip their points in."
+const TREE_TIP := "Researching %s opens this, with %s. It costs %d points, and %d are in it. Anyone can put points in."
 const TOO_TIP := " It needs %s too."
-const CREW_TIP := ", %d for each of %d players"
 const GUIDE_STEP := "Guide step %d opens it"
 
 
@@ -1002,13 +908,12 @@ static func tree_line(state: Dictionary, what: String) -> Dictionary:
 		return {"words": "", "progress": "", "tip": ""}
 	var node := node_for(state, what)
 	var named := node_name(node)
-	var price := cost(state, node)
+	var price := cost(node)
 	var others: Array = things_in(node).filter(func(one): return one != what and needs_too(state, one, node).is_empty()).map(func(one): return thing_name(one))
-	var crew_line := CREW_TIP % [NODES[node].cost, cost_crew(state)] if cost_crew(state) > 1 else ""
 	var too := needs_too(state, what, node)
 	var too_line := TOO_TIP % Things.names(too.map(func(one): return node_name(one))) if not too.is_empty() else ""
 	return {"words": "Research: %s, %d points" % [named, price], "progress": "%d in" % chipped_in(state, node),
-		"tip": TREE_TIP % [named, Things.names(others) if not others.is_empty() else "nothing else", price, crew_line, chipped_in(state, node)] + too_line}
+		"tip": TREE_TIP % [named, Things.names(others) if not others.is_empty() else "nothing else", price, chipped_in(state, node)] + too_line}
 
 
 # OPEN, NEXT or LATER for each of whats that shows in its tab, in the order they show: what's open, what's next to earn,

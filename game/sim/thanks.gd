@@ -144,6 +144,7 @@ func words(who: int) -> String:
 		shopper.thanked = true
 		return back
 	var had: Array = shopper.get("had", []).filter(func(one): return Whose.name_of(state, one.by) != "" and (one.how != "served" or one.by == shopper.get("handed_by", "")))
+	had.append_array(_taught(had))
 	var players := had.filter(func(one): return not Whose.is_staff(one.by))
 	var from := players if not players.is_empty() else had
 	var ids := []
@@ -165,6 +166,17 @@ func words(who: int) -> String:
 			_home().comers.note_missed(id, 0, who, says)
 			return says
 	return ""
+
+
+# For each dish of these an Old hand on staff made Good, whoever of the players who've shown how was named longest ago.
+func _taught(had: Array) -> Array:
+	var out := []
+	for one: Dictionary in had:
+		if one.how == "made" and Whose.is_staff(one.by) and Trades.grade_of(one) == Trades.GOOD:
+			var ids := Skills.shown_by(_home().state, one.item)
+			if not ids.is_empty():
+				out.append(one.merged({"by": longest_ago(ids), "how": "taught"}, true))
+	return out
 
 
 # What somebody who comes back says instead, or "". They're on their next visit: what FamiliarFaces has is from before it. First that a friend

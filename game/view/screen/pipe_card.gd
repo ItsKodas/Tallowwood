@@ -8,8 +8,8 @@ const RUB_OUT := "Remove"
 const JOIN_ALL := "Join everything (%d)"
 const ALL_JOINED := "Everything's joined"
 const SAYS := "Drag from the tank to a roof%s.\nPipes are free and go under anything."
-const AND_TAPS := " or a tap"
-const AND_SPRINKLERS := ", a sprinkler or a tap"
+const AND_TAPS := ", a tap or a sink"
+const AND_SPRINKLERS := ", a sprinkler, a tap or a sink"
 
 # PipeTool.DRAW or RUB_OUT.
 signal picked(does: String)

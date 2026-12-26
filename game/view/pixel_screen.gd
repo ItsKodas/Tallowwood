@@ -208,6 +208,7 @@ func look_down() -> void:
 
 # A picture of the whole stop from straight above, for the phone's maps, at this many small pixels a tile. The world has to be lit for it
 # first. It's drawn off the screen and only it is: the game's own picture stays as it is, and what every shader's told goes back after.
+# RenderingServer.frame_post_draw goes off for it too, part way through a frame.
 func take_from_above(picture: StopPicture, dots: int) -> void:
 	picture.fit(dots)
 	var scrolled := picture.scrolled()

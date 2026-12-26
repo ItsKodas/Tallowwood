@@ -70,6 +70,7 @@ It's charged by each blow that does something, so a slow swing never costs more 
 | A meal, a pie or a pastry | + 15 | two and a half times as fast, for 4 minutes |
 
 - **Later on it does less:** half from 6 pm, and a tenth from 10 pm. The faster rest still works, so a midnight pie gets you through the job and doesn't replace bed.
+- **Water comes from a tap, a sink or your water bottle,** not straight from the tank. See [the sink and the water bottle](2026-12-26-sink-and-bottle-design.md).
 - **Only the first three drinks lift the top,** say morning, noon and afternoon. Once an hour made water the best thing in the game, and a chore. After that a drink's still a quick breather.
 - There's a list of what can be eaten. Nothing raw that shouldn't be, nothing rotten and nothing burnt.
 
@@ -110,7 +111,7 @@ You're only as slow as the worst of groggy, worn out and the mine's dark. They n
 
 ## What it looks like
 
-The bar sits at the very bottom left, under who's here (it was over the hotbar till the owner found that cluttered), and **only shows when it's under half, you've just eaten, or the top's changed a lot.** The dark's bar stays over the hotbar. Food picked on your hotbar says what it'll do and shows the key to eat it. That key can be changed like any other. The first time you're worn out, one tip: "You're knackered. Have a sit-down or something to eat."
+The bar sits at the very bottom left, under who's here (it was over the hotbar till the owner found that cluttered), and **only shows when it's under half, you've just eaten, or the top's changed a lot.** The dark's bar stays over the hotbar. (Later the same day the owner found it kept disappearing, so now it's always there.) Food picked on your hotbar says what it'll do and shows the key to eat it. That key can be changed like any other. The first time you're worn out, one tip: "You're knackered. Have a sit-down or something to eat."
 
 ## The numbers, tried out
 

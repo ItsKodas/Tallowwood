@@ -63,7 +63,7 @@ func test_what_can_be_used(t):
 	t.ok(not Hands.can_use(sprinkler, can), "and then it waters by itself")
 	var tap := {"what": "garden_tap", "cell": Vector2i(45, 12), "turn": 0, "left": 0}
 	t.ok(Hands.can_use(tap, can), "a tap fills the can")
-	t.ok(not Hands.can_use(tap), "and does nothing else once it's joined")
+	t.ok(Hands.can_use(tap), "and it's for a drink with nothing in hand, once it's joined")
 	_put_back(was, [])
 
 

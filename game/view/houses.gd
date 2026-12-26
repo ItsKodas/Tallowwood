@@ -960,6 +960,7 @@ func _put_gutter(roof: Dictionary, of: Array) -> void:
 		# By itself, as it never keeps the sun off anything.
 		roof.run_off = MeshInstance3D.new()
 		roof.run_off.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		roof.run_off.layers = 1 << (StopPicture.NOT_AT_MIDDAY - 1)
 		add_child(roof.run_off)
 	var made := Gutters.make(roof, of[0], of[1], of[3])
 	roof.gutter.mesh = made.metal
