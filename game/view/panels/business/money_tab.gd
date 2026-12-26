@@ -14,7 +14,9 @@ const DAY := "Day %d"
 const FLOWS := "%s in, %s out"
 const SUMS := "Profit on sales: %s. Everything else: %s."
 const HEADS := ["Sold", "Taken", "Cost", "Profit"]
+# The least each column of numbers is. Big letters or numbers make it wider.
 const WIDE := [44.0, 58.0, 54.0, 62.0]
+const APART := 8.0
 const WHAT_SOLD := "What sold"
 const NOTHING_YET := "Nothing sold yet."
 const NOTHING := "Nothing sold."
@@ -22,6 +24,9 @@ const THE_REST := "Everything else"
 const OTHER_THINGS := "Other things"
 const WAGES_SO_FAR := "Wages so far"
 const BY_TONIGHT := "About $%d by tonight"
+# The same at the top, where it's seen without scrolling. A finished day only has what they were paid.
+const WAGES_NOW := "Wages so far: $%d, and about $%d by tonight."
+const WAGES_PAID := "Wages: $%d."
 
 var pinned: VBoxContainer
 var graph := MoneyGraph.new()
@@ -29,7 +34,14 @@ var graph := MoneyGraph.new()
 var day := 0
 
 var _sums := Chunky.stack([], 2)
+# What the graph and the list were last drawn from.
 var _shown := 0
+var _list_shown := 0
+# {item: its row}, kept from one sale to the next, as making them again for a long list takes long enough to notice.
+var _rows := {}
+var _table := Chunky.stack([], 0)
+var _none := Chunky.label("", WORDS, Chunky.FAINT)
+var _rest := Chunky.stack([], 3)
 
 
 func _init() -> void:
@@ -41,6 +53,19 @@ func _init() -> void:
 		key.add_child(Chunky.label(one[1], WORDS, Chunky.FAINT))
 	graph.picked.connect(pick)
 	pinned = Chunky.stack([key, graph, _sums], 8)
+	_rows[""] = Row.new(Chunky.label(WHAT_SOLD, WORDS, Chunky.FAINT))
+	_table.add_child(_rows[""])
+	for part: Control in [_none, _table, _rest]:
+		add_child(part)
+
+
+func _ready() -> void:
+	# Letters don't shrink with the window as much as everything else does, so the columns may need to be wider.
+	get_window().size_changed.connect(func():
+		_list_shown = 0
+		_shown = 0
+		if is_visible_in_tree():
+			refresh())
 
 
 func pick(to: int) -> void:
@@ -71,8 +96,12 @@ func refresh() -> void:
 	var others := Books.others(page)
 	if page == today and tonight > 0:
 		_put_in_wages(others, wages, tonight)
-	_draw_sums(page, wages if page == today else 0)
-	_draw_list(page, others)
+	_draw_sums(page, wages if page == today else 0, tonight if page == today else 0)
+	# A finished day's list stays as it is while things sell.
+	var listed := [page.day, page.sold, others, day == 0].hash()
+	if listed != _list_shown:
+		_list_shown = listed
+		_draw_list(page, others)
 
 
 # Where a finished day's wages are.
@@ -81,7 +110,7 @@ static func _put_in_wages(others: Array, wages: int, tonight: int) -> void:
 	others.insert(at if at >= 0 else others.size(), {"kind": Books.WAGES, "words": WAGES_SO_FAR, "much": -wages, "more": BY_TONIGHT % tonight})
 
 
-func _draw_sums(page: Dictionary, wages: int) -> void:
+func _draw_sums(page: Dictionary, wages: int, tonight: int) -> void:
 	_clear(_sums)
 	var profit := Books.profit(page, wages)
 	var on_sales := Books.sales_profit(page)
@@ -91,38 +120,58 @@ func _draw_sums(page: Dictionary, wages: int) -> void:
 	flows.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_sums.add_child(Chunky.row([head, flows, Chunky.label(MoneyGraph.dollars(profit), Chunky.TITLE, _tint(profit))], 10))
 	_sums.add_child(Chunky.label(SUMS % [MoneyGraph.dollars(on_sales), MoneyGraph.dollars(profit - on_sales)], WORDS, Chunky.FAINT))
+	var paid: int = page.spent.get(Books.WAGES, 0)
+	var words := WAGES_NOW % [wages, tonight] if tonight > 0 else WAGES_PAID % paid if paid > 0 else ""
+	_sums.add_child(Chunky.label(words, WORDS, Chunky.FAINT))
 
 
 func _draw_list(page: Dictionary, others: Array) -> void:
-	_clear(self)
 	var sold := Books.lines(page)
-	if sold.is_empty():
-		add_child(Chunky.label(NOTHING_YET if day == 0 else NOTHING, WORDS, Chunky.FAINT))
-	else:
-		var table := Chunky.stack([_line(Chunky.label(WHAT_SOLD, WORDS, Chunky.FAINT), HEADS, [Chunky.FAINT, Chunky.FAINT, Chunky.FAINT, Chunky.FAINT])], 0)
-		for one: Array in sold:
-			var made: int = one[2] - one[3]
-			table.add_child(_line(_name_of(one[0]), [str(one[1]), "$%d" % one[2], "$%d" % one[3], MoneyGraph.dollars(made)],
-				[Brush.LIGHT, Brush.LIGHT, Brush.LIGHT if one[3] > 0 else Chunky.FAINT, _tint(made)]))
-		add_child(table)
-	if others.is_empty():
-		return
-	var rest := Chunky.stack([Chunky.label(THE_REST, WORDS, Chunky.FAINT)], 3)
+	_none.text = NOTHING_YET if day == 0 else NOTHING
+	_none.visible = sold.is_empty()
+	_table.visible = not sold.is_empty()
+	var lines := {"": HEADS}
+	for one: Array in sold:
+		lines[one[0]] = [str(one[1]), "$%d" % one[2], "$%d" % one[3], MoneyGraph.dollars(one[2] - one[3])]
+	var wide := WIDE.duplicate()
+	for cells: Array in lines.values():
+		for i in cells.size():
+			wide[i] = maxf(wide[i], ceilf(Brush.words_size(cells[i], -1.0, WORDS).x) + APART)
+	for item: String in _rows.keys():
+		if not lines.has(item):
+			_table.remove_child(_rows[item])
+			_rows[item].queue_free()
+			_rows.erase(item)
+	_rows[""].say(HEADS, [Chunky.FAINT, Chunky.FAINT, Chunky.FAINT, Chunky.FAINT], wide)
+	for n in sold.size():
+		var one: Array = sold[n]
+		if not _rows.has(one[0]):
+			_rows[one[0]] = Row.new(_name_of(one[0]))
+			_table.add_child(_rows[one[0]])
+		_table.move_child(_rows[one[0]], n + 1)
+		_rows[one[0]].say(lines[one[0]], [Brush.LIGHT, Brush.LIGHT, Brush.LIGHT if one[3] > 0 else Chunky.FAINT, _tint(one[2] - one[3])], wide)
+	_clear(_rest)
+	_rest.visible = not others.is_empty()
+	_rest.add_child(Chunky.label(THE_REST, WORDS, Chunky.FAINT))
 	for one: Dictionary in others:
-		var words := Chunky.row([Chunky.label(one.words, WORDS), Chunky.label(one.more, WORDS, Chunky.FAINT)], 12)
+		var more := Chunky.label(one.more, WORDS, Chunky.FAINT)
+		more.can_trim = true
+		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var words := Chunky.row([Chunky.label(one.words, WORDS), more], 12)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# Stock bought or used is neither made nor lost, so it's neither colour.
-		rest.add_child(Chunky.row([words, Chunky.label(MoneyGraph.dollars(one.much), WORDS, Brush.LIGHT if one.kind == Books.STOCK else _tint(one.much))], 8))
-	add_child(rest)
+		_rest.add_child(Chunky.row([words, Chunky.label(MoneyGraph.dollars(one.much), WORDS, Brush.LIGHT if one.kind == Books.STOCK else _tint(one.much))], 8))
 
 
-# Its picture and its name, which ends in dots if it's too long.
+# Its picture and its name, which ends in dots if it's too long. The pointer on it says it all.
 static func _name_of(item: String) -> Control:
 	var words := Chunky.label(OTHER_THINGS if item == Books.OTHER else Things.ITEMS[item].name, WORDS)
 	words.can_trim = true
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if item == Books.OTHER:
 		return Chunky.row([words], 0)
+	words.tooltip_text = words.text
+	words.mouse_filter = Control.MOUSE_FILTER_PASS
 	return Chunky.row([ChunkyLine.new([{"icon": item}]), words], 6)
 
 
@@ -130,18 +179,31 @@ static func _tint(much: int) -> Color:
 	return PlainLook.RATINGS.good if much > 0 else PlainLook.RATINGS.poor if much < 0 else Chunky.FAINT
 
 
-static func _line(left: Control, cells: Array, tints: Array) -> Control:
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var parts := [left]
-	for i in cells.size():
-		var holder := Chunky.row([Chunky.label(cells[i], WORDS, tints[i])], 0)
-		holder.alignment = BoxContainer.ALIGNMENT_END
-		holder.custom_minimum_size.x = WIDE[i]
-		parts.append(holder)
-	return Chunky.row(parts, 4)
-
-
 static func _clear(box: Container) -> void:
 	for part in box.get_children():
 		box.remove_child(part)
 		part.queue_free()
+
+
+# Something that sold, and its numbers in their columns.
+class Row extends HBoxContainer:
+	var _cells: Array[PixelLabel] = []
+
+	func _init(left: Control) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_constant_override("separation", 4)
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		add_child(left)
+		for i in WIDE.size():
+			var cell := Chunky.label("", WORDS)
+			var holder := Chunky.row([cell], 0)
+			holder.alignment = BoxContainer.ALIGNMENT_END
+			_cells.append(cell)
+			add_child(holder)
+
+	func say(words: Array, tints: Array, wide: Array) -> void:
+		for i in _cells.size():
+			if _cells[i].text != words[i]:
+				_cells[i].text = words[i]
+			_cells[i].color = tints[i]
+			_cells[i].get_parent().custom_minimum_size.x = wide[i]

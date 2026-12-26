@@ -34,6 +34,8 @@ const TO_OPEN := "The whole stop is closed. Click to open it."
 const NOTE_EVERY := 0.5
 # The list is never shorter than this, however little room there is.
 const LEAST_LIST := 60.0
+# The Money tab is always this tall if there's room, whatever sold, so the graph stays put as I pick days along it.
+const MONEY_HIGH := 760.0
 
 var tab := ""
 var zone := 0
@@ -149,7 +151,11 @@ func go_to(till: int) -> void:
 func show_tab(name: String) -> void:
 	if not name in TABS:
 		return
+	if tab != name:
+		_scroll.scroll_vertical = 0
 	tab = name
+	_scroll.fills = tab == MONEY
+	_scroll.keeps_room = tab == MONEY
 	for one in _tabs:
 		_tabs[one].is_main = one == tab
 	_list.visible = tab == COUNTERS
@@ -343,6 +349,8 @@ func _fit() -> void:
 	# As tall with the place's name as with the arrows and pencil, so the tabs under it stay put.
 	_head.custom_minimum_size.y = _head.get_children().reduce(func(most, part): return maxf(most, part.get_combined_minimum_size().y), 0.0)
 	var within := room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
+	if tab == MONEY:
+		within.y = minf(within.y, MONEY_HIGH)
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	# Rounded down, as a size is rounded up and a part of a pixel would overflow the room.
 	var most := maxf(floorf(within.y - others), LEAST_LIST)

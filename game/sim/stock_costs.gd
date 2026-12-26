@@ -43,23 +43,17 @@ func bought(from: String, goods: Dictionary, paid: int) -> void:
 
 # Goods made into something else: what they cost is shared evenly by all that came out.
 func turned(takes: Dictionary, item: String, many: int, are_there := false) -> void:
-	var cents := 0.0
-	for from: String in takes:
-		cents += _take(from, takes[from], are_there)
-	_add(item, many, cents)
+	_add(item, many, _take(takes, are_there))
 
 
 # What this many cost, in whole cents, as they're sold.
 func sold(item: String, many: int, are_there := false) -> int:
-	return roundi(_take(item, many, are_there))
+	return roundi(_take({item: many}, are_there))
 
 
 # Food rotten, burnt or thrown out: {item: many}.
 func wasted(food: Dictionary, are_there := false) -> void:
-	var cents := 0.0
-	for item: String in food:
-		cents += _take(item, food[item], are_there)
-	_waste(cents)
+	_waste(_take(food, are_there))
 
 
 func _waste(cents: float) -> void:
@@ -71,10 +65,11 @@ func _waste(cents: float) -> void:
 # gone some way nothing else heard of was wasted. Anything else was built with or used, and it was paid for on its day.
 func overnight() -> void:
 	var all := _all()
+	var there := _there()
 	var cents := 0.0
 	for item: String in all.keys():
 		var one: Dictionary = all[item]
-		var gone: float = one.many - _count(item)
+		var gone: float = one.many - there.get(item, 0)
 		if gone <= LEAST:
 			continue
 		var part: float = one.cents * minf(gone / one.many, 1.0)
@@ -95,57 +90,69 @@ func _add(item: String, many: int, cents: float) -> void:
 	one.cents += cents
 
 
-# Takes this many off, and gives what they cost, in cents.
-func _take(item: String, many: int, are_there: bool) -> float:
-	var one: Dictionary = _all().get(item, {})
-	if one.is_empty() or many <= 0:
+# Takes these off, {item: many}, and gives what they cost altogether, in cents.
+func _take(goods: Dictionary, are_there: bool) -> float:
+	var all := _all()
+	var costly := goods.keys().filter(func(item): return all.has(item) and goods[item] > 0)
+	if costly.is_empty():
 		return 0.0
-	var there := maxi(_count(item) + (0 if are_there else many), 1)
-	var carrying := minf(many * minf(one.many / there, 1.0), one.many)
-	var cents: float = one.cents * carrying / one.many
-	one.many -= carrying
-	one.cents -= cents
-	if one.many <= LEAST:
-		_all().erase(item)
+	var there := _there()
+	var cents := 0.0
+	for item: String in costly:
+		var one: Dictionary = all[item]
+		var many: int = goods[item]
+		var carrying := minf(many * minf(one.many / maxi(there.get(item, 0) + (0 if are_there else many), 1), 1.0), one.many)
+		var part: float = one.cents * carrying / one.many
+		one.many -= carrying
+		one.cents -= part
+		cents += part
+		if one.many <= LEAST:
+			all.erase(item)
 	return cents
 
 
-# How many of an item there are, anywhere: stored, on the ground, on anyone, in hands, cooking, on a bench or in a bin.
-func _count(item: String) -> int:
+# {item: how many} of everything there is, anywhere: stored, on the ground, on anyone, in hands, cooking, on a bench or in a bin.
+func _there() -> Dictionary:
 	var state := _home().state
-	var out := 0
+	var out := {}
 	for build: Dictionary in state.builds.values():
-		out += _in_row(build.get("slots", []), item) + _in_row(build.get("rubbish", []), item)
-		var tray: Dictionary = build.get("tray", {})
+		_add_row(out, build.get("slots", []))
+		_add_row(out, build.get("rubbish", []))
 		# What's in an oven is counted as what it'll be.
-		if Baking.BAKES.get(tray.get("food", ""), {}).get("makes", "") == item:
-			out += tray.get("count", 0)
-		if build.get("basket", {}).get("food", "") == item:
-			out += build.basket.get("count", 0)
-		if build.get("hanging", {}).get("item", "") == item:
-			out += build.hanging.get("count", 0)
+		if build.has("tray"):
+			_add_some(out, Baking.BAKES.get(build.tray.get("food", ""), {}).get("makes", ""), build.tray.get("count", 0))
+		if build.has("basket"):
+			_add_some(out, build.basket.get("food", ""), build.basket.get("count", 0))
+		if build.has("hanging"):
+			_add_some(out, build.hanging.get("item", ""), build.hanging.get("count", 0))
 	for person: Dictionary in state.people.values():
-		out += _in_row(person.get("bar", []), item) + _in_row(person.get("pack", []), item) + _in_row([person.get("off_hand")], item)
-		out += Plates.dishes(person).count(item)
+		_add_row(out, person.get("bar", []))
+		_add_row(out, person.get("pack", []))
+		_add_row(out, [person.get("off_hand")])
+		for dish: String in Plates.dishes(person):
+			_add_some(out, dish, 1)
 	for work: Dictionary in state.work.values():
-		out += work.ready.get(item, 0)
+		for item: String in work.ready:
+			_add_some(out, item, work.ready[item])
 		for job: Dictionary in work.jobs:
-			out += job.many * Things.RECIPES[job.item].takes.get(item, 0)
+			for item: String in Things.RECIPES[job.item].takes:
+				_add_some(out, item, job.many * Things.RECIPES[job.item].takes[item])
 	var staff := _home().staff
 	for walker: Dictionary in staff.walkers if staff != null else []:
-		out += int(walker.get("carries", "") == item)
+		_add_some(out, walker.get("carries", ""), 1)
 		for load: Dictionary in walker.get("loads", []):
-			if load.item == item:
-				out += load.many
+			_add_some(out, load.item, load.many)
 	return out
 
 
-static func _in_row(row: Array, item: String) -> int:
-	var out := 0
+static func _add_row(out: Dictionary, row: Array) -> void:
 	for slot: Variant in row:
-		if slot != null and slot.item == item:
-			out += slot.count
-	return out
+		if slot != null:
+			out[slot.item] = out.get(slot.item, 0) + slot.count
+
+
+static func _add_some(out: Dictionary, item: String, many: int) -> void:
+	out[item] = out.get(item, 0) + many
 
 
 # As a save opens. One from before this has none, so what's on its shelves counts as free.

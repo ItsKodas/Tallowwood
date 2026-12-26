@@ -235,7 +235,7 @@ static func fill_in(state: Dictionary, so_far: Dictionary) -> void:
 static func _from_old(day: int, so_far: Dictionary) -> Dictionary:
 	var out := blank(day)
 	for item: String in so_far.get("sold", {}):
-		out.sold[item] = [so_far.sold[item].many, so_far.sold[item].paid, 0]
+		_add_line(out, item, [so_far.sold[item].many, so_far.sold[item].paid, 0])
 	# More given back than spent is money that came in.
 	var spent: int = so_far.get("spent", 0)
 	moved({"books": {"today": out}}, {"got": {DONATIONS: so_far.get("donated", 0), BACK: maxi(-spent, 0)},
@@ -251,8 +251,8 @@ static func _mended(page: Variant) -> Dictionary:
 	if page.get("sold") is Dictionary:
 		for item: Variant in page.sold:
 			var line: Variant = page.sold[item]
-			if item is String and (item == OTHER or Things.ITEMS.has(item)) and line is Array and line.size() == 3 and line.all(_is_much):
-				out.sold[item] = line
+			if item is String and line is Array and line.size() == 3 and line.all(_is_much):
+				_add_line(out, item, line)
 	for way: String in ["got", "spent"]:
 		if page.get(way) is Dictionary:
 			for kind: String in (GOT if way == "got" else SPENT.merged({STOCK: ""})):
@@ -261,6 +261,13 @@ static func _mended(page: Variant) -> Dictionary:
 	if _is_much(page.get("wasted")):
 		out.wasted = page.wasted
 	return out
+
+
+# What's no longer in the game goes in with the other things, so the day still comes to what it did.
+static func _add_line(page: Dictionary, item: String, line: Array) -> void:
+	var as_what := item if Things.ITEMS.has(item) else OTHER
+	var had: Array = page.sold.get(as_what, [0, 0, 0])
+	page.sold[as_what] = range(3).map(func(i): return had[i] + line[i])
 
 
 static func _is_much(much: Variant) -> bool:
