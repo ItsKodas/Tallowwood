@@ -87,6 +87,9 @@ const NEON_GLOW := Color("ff9a40") * 0.5
 # The light it throws on the footpath at night, as LampList has lights.
 const NEON_LIGHT := Color(2.6, 1.5, 0.9)
 const NEON_REACH := 3.2
+# Which of Town.GUMS are jacarandas, and how far out from the town there are any more, in cells.
+const JACARANDAS := [0, 2]
+const PLANTED_IN := 9
 
 var _street := {}
 var _material := ShaderMaterial.new()
@@ -198,6 +201,7 @@ func _ground(street: Dictionary) -> void:
 	_material.set_shader_parameter("south_path", _rect(paths[1]))
 	_material.set_shader_parameter("size", Vector2(Town.SIZE))
 	_material.set_shader_parameter("track_to", TRACK_TO)
+	_material.set_shader_parameter("jacarandas", PackedVector2Array(JACARANDAS.map(func(i: int) -> Vector2: return street.gums[i])))
 	_material.set_shader_parameter("gravel", ImageTexture.create_from_image(gravel_of(street)))
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
@@ -396,11 +400,12 @@ static func paint(blocks: Blocks, rows: Array, colors: Dictionary, top_left: Vec
 			x += run
 
 
-# The four gums along the south footpath, and the bush all round the town, the same every time.
+# The trees along the south footpath, two of them gums and two jacarandas, and the bush all round the town, the same every time. A few of
+# the trees nearest the town are jacarandas somebody planted. They're all where they were when they were gums and wattles.
 func _trees(street: Dictionary) -> void:
 	var standing := {}
-	for gum: Vector2 in street.gums:
-		standing[Vector2i(gum.floor())] = "gum"
+	for i in street.gums.size():
+		standing[Vector2i(street.gums[i].floor())] = "jacaranda" if i in JACARANDAS else "gum"
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(Town.NAME)
 	var town := Rect2i(Vector2i(-2, -2), Town.SIZE + Vector2i(4, 4))
@@ -410,7 +415,7 @@ func _trees(street: Dictionary) -> void:
 			continue
 		var roll := luck.randf()
 		if roll < 0.09:
-			standing[cell] = "gum" if roll < 0.055 else "wattle"
+			standing[cell] = "jacaranda" if town.grow(PLANTED_IN).has_point(cell) and posmod(cell.x + cell.y, 3) == 0 else "gum" if roll < 0.055 else "wattle"
 		elif roll < 0.17:
 			standing[cell] = "bush"
 		elif roll < 0.42:
@@ -427,7 +432,7 @@ func _trees(street: Dictionary) -> void:
 		for i in alike[key].size():
 			var stands: Transform3D = alike[key][i][1]
 			many.set_instance_transform(i, stands)
-			if key[0] in ["gum", "wattle"]:
+			if WildLook.THINS.has(key[0]):
 				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)], null])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
