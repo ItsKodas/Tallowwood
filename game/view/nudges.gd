@@ -18,7 +18,7 @@ const LIFT := "Your %s are ready to lift"
 
 var _time := 0.0
 var _until_count := 0.0
-# {[dish, shop]: {told: when it was last told, can_tell}} by plates' shops, and the day they were counted on.
+# {[dish, zone]: {told: when it was last told, can_tell}}, and the day they were counted on.
 var _plates := {}
 var _day := -1
 # The cook clock when baskets were last looked at, kept steady as the fryer's look is, or -1 before the first.
@@ -79,8 +79,8 @@ func opened() -> String:
 	return words if is_new else ""
 
 
-# The dishes that have just run low, in a line, or "". now is what plates gives. Each shop's are told by themselves, and only once it's had more than that few: one that
-# never keeps a dish says nothing about it. A new day starts from what's there.
+# The dishes that have just run low, in a line, or "". now is what plates gives. Each shop's are told by themselves, and only once
+# it's had more than that few: one that never keeps a dish says nothing about it. A new day starts from what's there.
 func low_words(state: Dictionary, now: Dictionary) -> String:
 	if _day != int(state.day):
 		_day = int(state.day)
@@ -88,16 +88,20 @@ func low_words(state: Dictionary, now: Dictionary) -> String:
 	var only := {}
 	var none := {}
 	for dish: String in now:
-		for shop: String in now[dish]:
-			var many: int = now[dish][shop][0]
-			var was: Dictionary = _plates.get_or_add([dish, shop], {"told": -INF, "can_tell": false})
+		# With the same everywhere, as from a fridge they share, it's told once and nowhere's named.
+		var is_same: bool = now[dish].values().all(func(many): return many == now[dish].values()[0])
+		for zone: int in now[dish]:
+			var many: int = now[dish][zone]
+			var was: Dictionary = _plates.get_or_add([dish, zone], {"told": -INF, "can_tell": false})
 			if many > LOW_AT:
 				was.can_tell = was.can_tell or _time - was.told >= AGAIN
 			elif was.can_tell:
 				was.can_tell = false
 				was.told = _time
-				var at: String = AT % Tills.name_of(state, now[dish][shop][1]) if now[dish].size() > 1 else ""
-				(only if many > 0 else none).get_or_add(at, []).append(Things.some(dish, many) if many > 0 else Things.ITEMS[dish].name.to_lower())
+				var said: Array = (only if many > 0 else none).get_or_add("" if is_same else AT % state.zones[zone].name, [])
+				var words := Things.some(dish, many) if many > 0 else String(Things.ITEMS[dish].name).to_lower()
+				if not words in said:
+					said.append(words)
 	var out := []
 	for at: String in only:
 		out.append(ONLY % [Things.names(only[at]), at])
@@ -106,8 +110,8 @@ func low_words(state: Dictionary, now: Dictionary) -> String:
 	return " ".join(out)
 
 
-# {dish: {shop: [how many plates, till]}} for every dish on an open counter or bell. Tills that get their plates from the same fridges and
-# hotboxes are one shop, by the first of them.
+# {dish: {zone: how many plates}} for every dish on an open counter or bell, by the shop it's in. Where one of a shop's can fetch more
+# than another, it's the most of them.
 static func plates(state: Dictionary) -> Dictionary:
 	var out := {}
 	if state.get("is_closed", false):
@@ -119,10 +123,10 @@ static func plates(state: Dictionary) -> Dictionary:
 		var dishes := Tills.menu(state, id)
 		if dishes.is_empty():
 			continue
+		var zone := Zones.zone_of(state, id)
 		var stores := Kitchen.stores_for_counter(state, build, Kitchen.PLATES_FROM)
-		stores.sort()
 		for dish: String in dishes:
+			var many: int = stores.reduce(func(sum, store): return sum + MealOrders.plates_of(state, store, dish), 0)
 			var shops: Dictionary = out.get_or_add(dish, {})
-			if not shops.has(str(stores)):
-				shops[str(stores)] = [stores.reduce(func(sum, store): return sum + MealOrders.plates_of(state, store, dish), 0), id]
+			shops[zone] = maxi(shops.get(zone, 0), many)
 	return out

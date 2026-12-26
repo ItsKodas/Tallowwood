@@ -153,3 +153,14 @@ Found before planning, and it changes two of the perks.
 ## Reviewed
 
 26 December 2026, by a fresh agent, before anything was built. No blockers. Fixed above: names on boards going stale so that two PCs differ, a clock that let the best care slip away while it said there was time, What's wanted with no room for it on a busy night, `ate` breaking an id change, a waiting pick nobody's told of, and Running low hiding an empty shop behind a full one. Not taken up: opening the missed card for picks alone, which the reviewer advised against too.
+
+### As built
+
+What the reviews of the finished work changed. Where this differs from the tasks above, this is right.
+
+- **Running low** goes by each shop's zone, not the till with the fewest: `Nudges.plates(state) -> {dish: {zone: how many}}`. A shop only speaks up about a dish once it's had more than two of it, so one that never keeps it says nothing and hides nothing. The shop's named when others have a different number. What's counted is kept while you're away, so a dish that ran low meanwhile is told as you come home.
+- **Picks:** `to_pick` is how many can be used now, and `next_at` goes by how many you have.
+- **Signature:** `can_sign` allows only dishes the stop's come across and could make.
+- **Cook's clock** has its seconds: "Shake in 12s", "Shake now, 25s to go", "Lift now, best for 6s".
+- **Remembered** says "Bag of hot chips x3, garden salad x1, and 2 other things". It doesn't count what a regular had before this was kept.
+- **Left for the owner:** a Cook who never fries has only the two fryer perks left for levels 7 and 9.

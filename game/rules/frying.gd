@@ -153,7 +153,7 @@ static func crossed(state: Dictionary, fryers: Array, name: String, was: float, 
 	return out
 
 
-# How long's left to do what a basket wants, for somebody with the Cook's clock: "25s to go", "perfect for 6s", "overcooks in 14s". "" while
+# How long's left to do what a basket wants, for somebody with the Cook's clock: "25s to go", "best for 6s", "overcooks in 14s". "" while
 # there's nothing to do, or once it's burnt.
 static func left_words(basket: Dictionary, now: float) -> String:
 	var times := _times(basket)
@@ -165,13 +165,13 @@ static func left_words(basket: Dictionary, now: float) -> String:
 			return "%ds to go" % ceili(times.cooked - s) if is_shake_due(basket, now) else ""
 		COOKED:
 			var best: float = times.cooked + JUST_RIGHT - s
-			return "perfect for %ds" % ceili(best) if best > 0.0 else "overcooks in %ds" % ceili(times.over - s)
+			return "best for %ds" % ceili(best) if best > 0.0 else "overcooks in %ds" % ceili(times.over - s)
 		OVERCOOKED:
 			return "burns in %ds" % ceili(times.burnt - s)
 	return ""
 
 
-# All of it: "Shake in 12s", "Shake now, 25s to go", "Lift in 24s", "Lift now, perfect for 6s".
+# All of it: "Shake in 12s", "Shake now, 25s to go", "Lift in 24s", "Lift now, best for 6s".
 static func clock_words(basket: Dictionary, now: float) -> String:
 	var times := _times(basket)
 	if times.is_empty() or not is_down(basket) or stage(basket, now) == BURNT:
