@@ -88,6 +88,11 @@ const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 const DRINK_LOOKS_EVERY := 0.25
 var _until_drink_look := 0.0
 var _drinks_at := 0
+var _fills_at := 0
+const FILL_BOTTLE := "Fill your water bottle"
+const DRINK_AND_FILL := "Have a drink and fill your water bottle"
+# Out of my bottle, with how many are left in it.
+const SIPS := "%s, %d left"
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
 const CAB_REFUSES := ["use_facing", "eat", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
@@ -1317,13 +1322,13 @@ func _food() -> Dictionary:
 	return {"slot": hands.slot, "item": item} if Energy.kind_of(item) != "" else {}
 
 
-# The tank I could have a drink at from here, or a tap that's joined to it, or 0.
-func _drink_from() -> int:
+# The tap or sink I could have a drink at from here, or the tank to fill my bottle at, or 0.
+func _drink_from(kinds: Array = Pipes.TAPS) -> int:
 	if folks.is_away() or folks.is_seated():
 		return 0
 	for id: int in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if build.what in [Water.TANK, Pipes.TAP] and build.left <= 0 and Water.fills_cans(Session.state, id) and hands.why_not_reach(build) == "":
+		if build.what in kinds and build.left <= 0 and Water.fills_cans(Session.state, id) and hands.why_not_reach(build) == "":
 			return id
 	return 0
 
@@ -1332,13 +1337,23 @@ func _eat_or_drink() -> void:
 	if panel != null or hands.mode != "" or build_mode.is_on or folks.is_larking() or folks.holding_up() != "":
 		return
 	var food := _food()
-	var from := _drink_from() if food.is_empty() else 0
 	if not food.is_empty():
 		Session.ask("eat", food)
-	elif from != 0:
+		return
+	# A tap or a sink beside me, then the tank to fill my bottle at, then what's in it.
+	var from := _drink_from()
+	var me: Dictionary = Session.state.people[Session.me]
+	var tank := _drink_from([Water.TANK]) if from == 0 and Water.has_room(me) else 0
+	if not Energy.is_on(Session.state):
+		hands.said.emit(Energy.OFF)
+	elif tank != 0:
+		Session.ask("fill_bottle", {"id": tank})
+	elif from != 0 or Water.sips(me) > 0:
 		Session.ask("drink", {"id": from})
+	elif Water.has_bottle(me):
+		hands.said.emit(Watering.BOTTLE_EMPTY)
 	else:
-		hands.said.emit(Energy.NOTHING_TO_EAT if Energy.is_on(Session.state) else Energy.OFF)
+		hands.said.emit(Energy.NOTHING_TO_EAT)
 
 
 # The line over the hotbar, with what eating or drinking would do for me after it. A plate's only for me once I'm sitting down or getting
@@ -1352,10 +1367,20 @@ func _with_food(line: Array, seconds: float) -> Array:
 	if not food.is_empty():
 		var is_for_me: bool = food.slot >= 0 or folks.is_seated() or Energy.of(Session.state, Session.me).now < EnergyBar.SHOWS_UNDER
 		return line + [Keys.part("eat"), {"words": Energy.words(Session.state, Session.me, food.item)}] if is_for_me else line
+	var me: Dictionary = Session.state.people[Session.me]
+	var sips := Water.sips(me)
 	if _until_drink_look <= 0.0:
 		_until_drink_look = DRINK_LOOKS_EVERY
 		_drinks_at = _drink_from()
-	return line + [Keys.part("eat"), {"words": Energy.DRINK}] if _drinks_at != 0 else line
+		_fills_at = _drink_from([Water.TANK]) if _drinks_at == 0 and Water.has_room(me) else 0
+	if _drinks_at != 0:
+		return line + [Keys.part("eat"), {"words": DRINK_AND_FILL if Water.has_room(me) else Energy.DRINK}]
+	if _fills_at != 0:
+		return line + [Keys.part("eat"), {"words": FILL_BOTTLE}]
+	# From the bottle only while it's in my hand, or I'm having a rest or getting worn, or it'd be there all day.
+	var one := Energy.of(Session.state, Session.me)
+	var wants: bool = folks.held == Things.BOTTLE or one.boost <= 1.0 and (folks.is_seated() or one.now < EnergyBar.SHOWS_UNDER)
+	return line + [Keys.part("eat"), {"words": SIPS % [Energy.DRINK, sips]}] if sips > 0 and wants else line
 
 
 # Someone's had something to eat or drink, or two of us are eating together.
@@ -2561,6 +2586,10 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("join_up", {"ids": [id]})
 	elif build.what in Hands.WATER_FROM and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
+	elif build.what in Hands.WATER_FROM and _fills_bottle():
+		Session.ask("fill_bottle", {"id": id})
+	elif build.what in Pipes.TAPS:
+		Session.ask("drink", {"id": id})
 	elif build.what == Water.TANK:
 		var tank := TankPanel.new(id, hands.has_of)
 		tank.rings.connect(ring_for_water)
@@ -2580,6 +2609,11 @@ func ring_for_water() -> void:
 # A watering can's in my hand, not the hammer.
 func _has_can() -> bool:
 	return folks.held in Things.CANS
+
+
+# Whether my water bottle's in my hand with room in it. A full one's put aside, for a drink or a look at the tank.
+func _fills_bottle() -> bool:
+	return folks.held == Things.BOTTLE and Water.has_room(Session.state.people[Session.me])
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:
@@ -3865,12 +3899,14 @@ func _what_now() -> Array:
 			var me: Dictionary = Session.state.people.get(Session.me, {})
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
 			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
+		if build.what in Hands.WATER_FROM and _fills_bottle() and Pipes.has_water(state, build):
+			return [{"words": "Click to fill your water bottle"}]
 		if build.what == "tank":
 			var words := "Click to see the tank. %d of %d" % [Water.level(state), Water.holds(build)]
 			return [{"words": words if Water.next_size(state).is_empty() else words + ". You can make it bigger"}]
 		if build.what in Pipes.TAKERS and not Pipes.has_water(state, build):
 			return [{"words": "Not joined to the tank. Click to join it up"}]
-		if build.what in ["pond", Pipes.TAP]:
+		if build.what in Hands.WATER_FROM:
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])

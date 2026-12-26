@@ -95,7 +95,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. An oven under a roof gets a chimney. You can plan it before you've got the materials |
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
-| **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps and sprinklers |
+| **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps, sinks and sprinklers. Everyone starts with a water bottle |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
 | **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and a money page: a graph of the last two weeks, and what each thing sold made after what it cost |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |

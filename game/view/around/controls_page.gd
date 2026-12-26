@@ -19,7 +19,7 @@ const COLUMN_GAP := 24
 const FIXED := [
 	["Esc", "this menu, and stopping things", "Open this menu. It stops what you're doing, placing or setting first"],
 	["F11 / Alt+Enter", "full screen", "Full screen and back"],
-	["Left click", "use what's in your hand", "Use what's in your hand. Hold to keep going. Open storage, pick up a pile, or fill the can at the tank, a tap or a pond"],
+	["Left click", "use what's in your hand", "Use what's in your hand. Hold to keep going. Open storage, pick up a pile, or fill the can or your water bottle at the tank or a tap. Ponds fill the can too"],
 	["Right click", "put it away", "Put what's in your hand in storage, or on the ground. Tools stay with you. In build mode it cancels the plan you're pointing at"],
 	["Right drag", "look around in build mode", "In build mode, drag with the right button to move the view"],
 	["Wheel", "the hotbar; Ctrl + wheel zooms", "Pick from the hotbar. Hold Ctrl and scroll to zoom"],

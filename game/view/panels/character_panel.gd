@@ -218,6 +218,7 @@ func _show_mine() -> void:
 		return
 	var me: Dictionary = Session.state.people[Session.me]
 	pack_row.slots = me.get("pack", [])
+	pack_row.sips = me.get("sips", 0)
 	pack_row.usable = Carry.room_in(Carry.copy(me))
 	var back: String = me.get("back", "")
 	if Things.ITEMS.has(back):
