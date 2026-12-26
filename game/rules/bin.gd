@@ -61,7 +61,7 @@ static func after_emptying(build: Dictionary, without: Dictionary) -> Array:
 	for slot: Variant in build.get("rubbish", []):
 		if slot == null:
 			continue
-		var kind: String = Things.kind_of(slot.item)
+		var kind: String = Things.WATERING_CAN if slot.item in Things.CANS else Things.kind_of(slot.item)
 		if without.get(kind, 0) > 0:
 			without[kind] -= 1
 			out.append(slot)

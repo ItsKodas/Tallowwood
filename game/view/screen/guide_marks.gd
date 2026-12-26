@@ -149,6 +149,8 @@ func _look_for_guide(state: Dictionary, was: Dictionary) -> void:
 func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 	match mark.does:
 		"take_tools":
+			if Tutorial.has_tools(state, Session.me):
+				return
 			if _main.panel == null and not _main.build_mode.is_on:
 				_mark_nearest(state, func(_id, build): return Shack.has_tools(build))
 			elif _main.panel is StoragePanel and _main.panel.take_everything_button != null:

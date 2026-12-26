@@ -546,10 +546,17 @@ static func seats(state: Dictionary) -> Array:
 	return state.builds.keys().filter(func(id): return id >= from and state.builds[id].what == "stump" and state.builds[id].left <= 0).map(func(id): return state.builds[id])
 
 
+# Whether someone has all the first tools, as everyone does who came with their own.
+static func has_tools(state: Dictionary, name: String) -> bool:
+	return Things.TOOLS.all(func(kind): return Carry.has_tool(state.people.get(name, {"bar": []}), kind))
+
+
 static func _task_line(state: Dictionary, task: Dictionary, name: String) -> String:
 	# One's down, but lined up with the grid like everything else.
 	if task.id == "seat" and not seats(state).is_empty():
 		return SQUARE_ON
+	if task.id == "tools" and has_tools(state, name):
+		return NOT_YOURS
 	var mark: Dictionary = task.get("mark", {})
 	match mark.get("does", ""):
 		"build":
@@ -667,6 +674,7 @@ static func _is_kept_back(state: Dictionary) -> bool:
 			return held > 0 and held <= state.get("keeps", {}).get(item, 0)))
 
 
+const NOT_YOURS := "You've got your own. Those are for whoever was here first."
 const SQUARE_ON := "That one's lined up with the grid. Click it in build mode and drag it, and tap {place_freely} or hold {turn} while you do."
 const SHACK_GONE := "The shack's not here to mend now. Any building will do, closed in with a roof on."
 const ROOF_FIRST := "It needs a roof on first."

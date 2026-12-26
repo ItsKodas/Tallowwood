@@ -229,7 +229,7 @@ static func take_everything(build_id: int) -> void:
 	# Not a second of a tool I've already got, unless that's all there is and I'm told so.
 	var full := range(slots.size()).filter(func(i): return slots[i] != null and not (Things.is_a_tool(slots[i].item) and Carry.has_tool(me, Things.kind_of(slots[i].item))))
 	if full.is_empty():
-		full = range(slots.size()).filter(func(i): return slots[i] != null)
+		full = range(slots.size()).filter(func(i): return slots[i] != null).slice(0, 1)
 	var fits := full.filter(func(i): return Carry.room_for(me, slots[i].item, Bag.stamp_of(slots[i])) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:

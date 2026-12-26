@@ -2890,8 +2890,10 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	if why != "":
 		return why
 	var there: Array = state.builds[id].slots
-	# The first tools can't be put back or handed on, so nobody ends up with a friend's as well as their own.
-	if slot >= 0 and slot < there.size() and there[slot] != null and there[slot].item in Things.TOOLS and Carry.has_tool(state.people[name], there[slot].item):
+	# The first tools can't be put back or handed on, so nobody ends up with a friend's as well as their own. Nor with their hoe or
+	# can, while the rest of theirs are still in there.
+	var item: String = there[slot].item if slot >= 0 and slot < there.size() and there[slot] != null else ""
+	if (item in Things.TOOLS or Things.is_a_tool(item) and Shack.has_tools(state.builds[id])) and Carry.has_tool(state.people[name], Things.kind_of(item)):
 		return HAVE_ONE
 	if drop.has("item") and (not drop.item is String or slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
 		return GONE
