@@ -178,6 +178,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Gutters` are roofs and where the rain runs off them. `PipesLook` shows pipes through the ground while they're being
   drawn. `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso`
   are the camera and the pixel look.
+- `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist, haze and
+  cicadas. It's worked out from the day and `Seasons.began`, so nothing's sent or saved, and land with no seasons gets `TODAY`, the look from
+  before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
+  `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass takes its greens from there, not from colours of its
+  own, and one for plants calls `in_season()`. The finish only has so many colours, so look at a changed green in the game: a small step can
+  land on orange or near black. Cream marks on the ground are lost on straw, so `corners.gdshader` gives them a dark edge while `is_straw()`.
+- `Mist` is winter's early morning mist, gone by 8 am. `SkyLight` makes summer days hazy and winter ones crisp, but never touches dawn, dusk
+  or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.

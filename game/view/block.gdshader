@@ -7,12 +7,15 @@ render_mode diffuse_lambert, specular_disabled;
 #include "indoors.gdshaderinc"
 #include "cutaway.gdshaderinc"
 #include "night.gdshaderinc"
+#include "season.gdshaderinc"
+// How much of the season its green takes on: none, but for a bush.
+uniform float turns = 0.0;
 
 varying vec3 spot;
 varying flat vec2 start;
 
 void vertex() {
-	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	COLOR.rgb = pow(in_season(COLOR.rgb, turns), vec3(2.2));
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	start = pattern_start(PROJECTION_MATRIX * VIEW_MATRIX, VIEWPORT_SIZE);
 }
