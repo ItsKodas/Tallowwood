@@ -244,7 +244,6 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var order := Trades.further(state, me)
 	if trade in Trades.asks(state, me):
 		out.append_array([["title", ASKS, ""], ["words", COSTS[Trades.times(state, me, trade)], Brush.LIGHT], ["ask", "further", FURTHER], ["words", NO_RUSH, Chunky.FAINT]])
-	out.append(["words", HOW[trade], Brush.LIGHT])
 	var many := Perks.to_pick(state, me, trade)
 	var next := Perks.next_at(state, me, trade)
 	if many > 0:
@@ -253,6 +252,8 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 		out.append(["words", WAITS, Chunky.FAINT])
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
+	# After what there is to do, as it's long enough to push that off the bottom in a small window.
+	out.append(["words", HOW[trade], Brush.LIGHT])
 	if order.size() > 1 and order[0] == trade:
 		out.append(["words", IS_FIRST, Chunky.FAINT])
 	elif Trades.can_be_first(state, me, trade):
