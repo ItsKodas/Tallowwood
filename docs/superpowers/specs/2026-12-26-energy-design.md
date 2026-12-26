@@ -70,6 +70,7 @@ It's charged by each blow that does something, so a slow swing never costs more 
 | A meal, a pie or a pastry | + 15 | two and a half times as fast, for 4 minutes |
 
 - **Later on it does less:** half from 6 pm, and a tenth from 10 pm. The faster rest still works, so a midnight pie gets you through the job and doesn't replace bed.
+- **Water comes from a tap, a sink or your water bottle,** not straight from the tank. See [the sink and the water bottle](2026-12-26-sink-and-bottle-design.md).
 - **Only the first three drinks lift the top,** say morning, noon and afternoon. Once an hour made water the best thing in the game, and a chore. After that a drink's still a quick breather.
 - There's a list of what can be eaten. Nothing raw that shouldn't be, nothing rotten and nothing burnt.
 

@@ -147,7 +147,7 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 			t.ok(not panel.squares[item].is_here, "%s is made at something else" % item)
 			continue
 		t.ok(panel.squares[item].is_here, "%s beside it" % item)
-		t.eq(panel.squares[item].is_greyed, item in ["wood", "flashlight", "copper_sheets", "mine_lantern"], "%s beside it, and there aren't any planks for wood, glass for a flashlight or a lantern, or copper" % item)
+		t.eq(panel.squares[item].is_greyed, item in ["wood", "flashlight", "water_bottle", "copper_sheets", "mine_lantern"], "%s beside it, and there aren't any planks for wood, glass for a flashlight, a bottle or a lantern, or copper" % item)
 	await _end(tree, started[1], started[2])
 
 

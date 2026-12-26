@@ -108,14 +108,14 @@ const ANYWHERE: Array[String] = [
 	"promote", "board_meal", "field", "field_paint", "seed_orders", "nadines_page",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
-# Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either. Ringing Wal's Cabs (ring_taxi) is from the stop only.
-const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy", "eat"]
+# Digging's, and making things by hand out of a bag), and in a cab. Food can be eaten in either, and there's the water bottle. Ringing Wal's Cabs (ring_taxi) is from the stop only.
+const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy", "eat", "drink"]
 # What can be done in Business (Y) that lights or dims what's promoted. It's worked out again at once, as nothing else would
 # while Y pauses the game for someone here alone.
 const RELIGHTS: Array[String] = [
 	"till_sells", "till_open", "till_orders", "open_up", "keep", "staff_set", "let_go", "promote", "board_meal",
 ]
-const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making", "eat", "get_up"]
+const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making", "eat", "drink", "get_up"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
 const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
@@ -289,6 +289,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	Skills.drop_bad(state)
+	# Worked out again in a moment (Staff.would_leave).
+	state.unpaid = []
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Said.drop_bad(state)
@@ -801,6 +804,17 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {}).erase(change.name)
 			else:
 				to.get_or_add("staff", {})[change.name] = change.staff
+		# What they've learnt (Skills). ups is the areas they've got to a new step in, for the news.
+		"staff_skill":
+			if to.get("staff", {}).has(change.name):
+				to.staff[change.name].skill = change.skill
+		# Whoever there isn't the money to pay, if the day ended now.
+		"unpaid":
+			to.unpaid = change.names
+		# A player's made a Good one of a dish. to is the Old hands who can now.
+		"showed":
+			var showed: Dictionary = to.get_or_add("showed", {})
+			showed[change.dish] = showed.get(change.dish, []) + [change.player]
 		"applicant":
 			to.applicant = change.applicant
 		# The farmer who drops by once: see Farmer.
@@ -1139,6 +1153,8 @@ func arrive(name: String, look: Dictionary) -> void:
 		person.has_kit = true
 	elif state.get("kits", false):
 		_give_kit(person)
+	if Energy.is_on(state):
+		give_bottle(person)
 	Watering.fill_in(person)
 	# Whoever comes is at the stop, wherever they were when they went.
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
@@ -1174,6 +1190,16 @@ static func _give_kit(person: Dictionary) -> void:
 		return
 	var missing := [Things.HOE, Things.WATERING_CAN].filter(func(item): return not Carry.has_tool(person, item))
 	person.has_kit = missing.all(func(item): return Carry.put(person, item, 1) == 0)
+
+
+# A full water bottle, once for everyone, on older saves too. In the backpack, as it's drunk from there and their hotbar's for tools.
+# With no room for it, it waits for next time.
+static func give_bottle(person: Dictionary) -> void:
+	if person.get("has_bottle", false):
+		return
+	person.has_bottle = Water.has_bottle(person) or Carry.put_in(person, "pack", Things.BOTTLE, 1) == 0 or Carry.put(person, Things.BOTTLE, 1) == 0
+	if person.has_bottle:
+		person.sips = Water.BOTTLE_HOLDS
 
 
 # Away, from wherever they were, and back at the stop next time, with no fare home.
@@ -1414,6 +1440,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return resting.eat(name, args.slot, args.item) if _are(args, {"slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"drink":
 			return resting.drink(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"fill_bottle":
+			return watering.fill_bottle(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"fill":
 			return watering.fill(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
 		"pour":
@@ -3081,9 +3109,9 @@ func _why_not_near_storage(name: String, id: int) -> String:
 	return "" if is_near_storage(_spots[name], state.builds[id], in_the_way(), REACH_SLACK) else TOO_FAR
 
 
-# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
+# What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, their water bottle, and backpacks.
 static func stays_on_you(item: String) -> bool:
-	return Things.is_a_tool(item) or item in Things.PACKS
+	return Things.is_a_tool(item) or item == Things.BOTTLE or item in Things.PACKS
 
 
 # What a till sells. Anyone, from anywhere.

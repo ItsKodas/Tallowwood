@@ -248,6 +248,7 @@ func refresh() -> void:
 		return
 	var me: Dictionary = Session.state.people[Session.me]
 	pack_row.slots = me.get("pack", [])
+	pack_row.sips = me.get("sips", 0)
 	pack_row.usable = Carry.room_in(Carry.copy(me))
 	var slots: Array = Session.state.builds[id].slots
 	if _heap == "":

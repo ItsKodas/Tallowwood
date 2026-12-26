@@ -282,11 +282,12 @@ static func noted(report: Dictionary) -> Array:
 # what is each of them, as in Things.BUILDS.
 static func not_joined_words(what: Array) -> String:
 	var taps := what.count(Pipes.TAP)
+	var sinks := what.count(Pipes.SINK)
 	var parts: Array[String] = []
-	for each: Array in [["sprinkler", what.size() - taps], ["tap", taps]]:
+	for each: Array in [["sprinkler", what.size() - taps - sinks], ["tap", taps], ["sink", sinks]]:
 		if each[1] > 0:
 			parts.append("%d %s%s" % [each[1], each[0], "" if each[1] == 1 else "s"])
-	return "%s %s joined to the tank. Join up with Pipes in build mode." % [" and ".join(parts), "isn't" if what.size() == 1 else "aren't"]
+	return "%s %s joined to the tank. Join up with Pipes in build mode." % [FieldNotes.listed(parts), "isn't" if what.size() == 1 else "aren't"]
 
 
 # How the night's left me. is_tiring is whether anyone gets tired here (see Energy). Without it, it's only a sore back.
