@@ -147,8 +147,10 @@ static func hand_out(world: Homestead, name: String, which: String) -> void:
 		Carry.put(bag, item, goods[item])
 	world.set_carried(name, bag)
 	if COOKS.has(which):
-		world.change({"do": "further", "player": Whose.id_of(world.state, name), "trades": [Trades.COOK] if COOKS[which] > Trades.FREE_TO else [],
-			"learnt": {Trades.COOK: Trades.to_reach(COOKS[which], Trades.COOK)}})
+		var learnt := {"player": Whose.id_of(world.state, name), "learnt": Trades.to_reach(COOKS[which], Trades.COOK), "trade": Trades.COOK}
+		world.change({"do": "trade"}.merged(learnt))
+		if COOKS[which] > Trades.FREE_TO:
+			world.change({"do": "further", "player": learnt.player, "trades": [Trades.COOK], "learnt": {}})
 	world.set_person(name, {"knows_controls": true, "knows_mine": at >= LIST.keys().find("truckstop")})
 
 

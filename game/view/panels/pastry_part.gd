@@ -136,9 +136,9 @@ func refresh() -> void:
 		_crust = "plain_dough" if _counts.butter_dough == 0 and _counts.plain_dough > 0 else Pastries.BUTTER
 	var found: Array = Session.state.get("pastries_found", [])
 	var named: Array = found.map(func(item): return _big(Things.ITEMS[item].one) if Things.ITEMS.has(item) else item)
-	_found.text = "Found: nothing yet. Classic and loved pairings go here, for everyone" if found.is_empty() \
+	_found.text = "Found: nothing yet" if found.is_empty() \
 		else "Found: %s%s" % [", ".join(named.slice(maxi(named.size() - FOUND_MOST, 0))), " and %d more" % (found.size() - FOUND_MOST) if found.size() > FOUND_MOST else ""]
-	_found.tooltip_text = "" if found.is_empty() else "Found on this land:\n%s" % "\n".join(named)
+	_found.tooltip_text = "Classic and loved pairings go here, for everyone" if found.is_empty() else "Found on this land:\n%s" % "\n".join(named)
 	_show()
 
 
