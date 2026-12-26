@@ -1,6 +1,6 @@
 # Nadine
 
-**Status: the story is written and waiting for the owner to read it. Nothing's built.** It's step 4 of
+**Status: approved by the owner on 26 December 2026, and being built** ([plan](../plans/2026-12-26-nadine.md)). It's step 4 of
 [trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December 2026. That design
 fixes the rules (about six visits, one step each real day at most, catch-up lines, the last step waits for friends). This page is
 what she says.
