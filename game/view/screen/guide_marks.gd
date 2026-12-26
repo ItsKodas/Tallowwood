@@ -448,7 +448,9 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 	if Shack.where(state) == null:
 		return
 	if _main.tray.roof_card != null:
-		_press_on(_main.tray.roof_card.put_on_button())
+		var put_on := _main.tray.roof_card.put_on_button()
+		if _main.tray.roof_card.cells.has(Vector2i(Plot.middle(Shack.area(state)).floor())) and not put_on.disabled:
+			_press_on(put_on)
 		return
 	if _main.panel != null and _main.crafting() == null:
 		return

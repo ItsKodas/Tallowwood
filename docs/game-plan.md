@@ -103,7 +103,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 ### Beyond the stop
 
 - **The town.** Wal's Cabs takes you to Tallowwood's main street: seeds, camping gear, radios, neon signs, and thirty one-off finds at Bert's. Locals stroll, chat and shelter from the rain.
-- **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
+- **The mailbox and The Tallowwood Times,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
 - **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
 - **Metal.** Take scrap apart, work the furnace, pour copper and bronze by hand, work iron hot at a forge, and sharpen your own tools.
@@ -248,7 +248,7 @@ These came out of the first reviews and still hold for anything new.
 | One friend plays far more than the rest | Everyone earns points for what the stop does, whoever did it, bigger crews need more of them, and the big steps will need several people |
 | You end up waiting for someone | Nothing everyday needs a particular person |
 | Running it turns into chores | Staff take the repeat work, and storage and fields run from the phone |
-| Too much to learn at once | Things open bit by bit, the guide covers the first days, and Smoko tells you what's new |
+| Too much to learn at once | Things open bit by bit, the guide covers the first days, and the paper tells you what's new |
 | Re-selling beats making | The money rules in Part 3 |
 | Later chapters make early ones pointless | Nothing is replaced by force, and each new shop uses what the older ones make |
 | Big stops run slowly on weaker PCs | Measured on one fast PC so far. It needs trying on a friend's old laptop |

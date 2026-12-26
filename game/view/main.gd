@@ -2509,6 +2509,7 @@ func close_roofs() -> void:
 		return
 	tray.show_roof_card(null)
 	_houses.preview = {}
+	hands.roof_shut_at = Time.get_ticks_msec()
 	_sounds.play("shut")
 
 
