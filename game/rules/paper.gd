@@ -19,7 +19,7 @@ extends RefCounted
 # again that day shows the same page.
 
 # The paper's name. It's all that says so.
-const NAME := "Smoko"
+const NAME := "The Tallowwood Times"
 
 # The takings that make the front page, the first time a day goes past each.
 const ROUND := [100, 250, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000]
