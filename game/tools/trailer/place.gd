@@ -106,6 +106,8 @@ static func store(stage, what: String, cell: Vector2i, goods: Dictionary, turn :
 
 static func wild(cell: Vector2i, what: String) -> void:
 	Session.world.change({"do": "wild", "cell": cell, "what": what})
+	# Full grown, as if it's always been there.
+	Session.state.get("sprouted", {}).erase(cell)
 
 
 # No trees, rocks or scrub here, with whatever's low and soft left in.

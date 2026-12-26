@@ -24,8 +24,6 @@ const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
 const THISTLE := Color("a65fb0")
 # These are too thin to have a dark line or a shadow.
 const FINE := ["grass", "weeds", "flowers"]
-# What comes up short and gets longer. Flowers are out from the start, so they never look like grass.
-const GROWS := ["grass", "weeds"]
 # What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
 const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}, "jacaranda": {"low": 2.5, "high": 3.4, "wide": 2.1}}
 const PETALS := Color("a680db")
@@ -56,11 +54,11 @@ static func standing(cell: Vector2i, what: String) -> Dictionary:
 	return {"variant": placed.variant, "transform": Transform3D(Basis(Vector3.UP, placed.turn).scaled(Vector3.ONE * placed.size), foot)}
 
 
-# The same, as it's drawn: grass and weeds are longer in some places than others. grown is how far a new one has come up, from 0 to 1.
+# The same, as it's drawn: grass and weeds are longer in some places than others. grown is how far a new one has come up, as Growing has it.
 # Tall as well as big would be bigger all over, so it's only as wide as it was. See blades.gdshader.
 static func drawn(cell: Vector2i, what: String, grown := 1.0) -> Dictionary:
 	var out := standing(cell, what)
-	if what in GROWS:
+	if what in Growing.GROWS:
 		out.transform.basis.y *= length_at(cell) * grown
 	return out
 

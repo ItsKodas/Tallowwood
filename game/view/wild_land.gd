@@ -26,6 +26,10 @@ var _drawn := {}
 # The same, for the bush around it.
 var _drawn_around := {}
 var _shaking := {}
+# How far what's on a cell of my land has grown, from 0 to 1. Main sets it, from Growing.
+var grown_at := func(_cell: Vector2i) -> float: return 1.0
+# The cells with something still growing on them, {cell: true}.
+var _growing := {}
 
 
 func show_all(wild: Dictionary) -> void:
@@ -33,12 +37,29 @@ func show_all(wild: Dictionary) -> void:
 		piece.queue_free()
 	_pieces.clear()
 	_drawn.clear()
+	_growing.clear()
 	_shaking.clear()
 	_changed.clear()
 	_wild = wild
 	for cell in wild:
 		_changed[_piece_of(cell)] = true
 	_remake()
+
+
+# It's morning, and everything that's still growing is longer.
+func grew() -> void:
+	for cell in _growing.keys():
+		var one: Dictionary = _drawn[cell]
+		var grown: float = grown_at.call(cell)
+		one.stands = WildLook.drawn(cell, one.what, grown).transform
+		one.many.set_instance_transform(one.number, one.stands)
+		if grown >= 1.0:
+			_growing.erase(cell)
+
+
+# Whether there's anything on this cell of the bush around my land.
+func has_around(cell: Vector2i) -> bool:
+	return _drawn_around.has(cell)
 
 
 # The bush around my land, the same for the same number.
@@ -191,10 +212,13 @@ func _remake() -> void:
 		var cells := {}
 		for cell in Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
 			_drawn.erase(cell)
+			_growing.erase(cell)
 			_shaking.erase(cell)
 			if _wild.has(cell):
 				cells[cell] = _wild[cell]
-		_pieces[piece] = _make(cells, _drawn)
+				if _wild[cell] in Growing.GROWS and grown_at.call(cell) < 1.0:
+					_growing[cell] = true
+		_pieces[piece] = _make(cells, _drawn, grown_at)
 		add_child(_pieces[piece])
 	_changed.clear()
 
@@ -203,10 +227,10 @@ static func _piece_of(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / PIECE).floor())
 
 
-static func _make(cells: Dictionary, drawn: Dictionary) -> Node3D:
+static func _make(cells: Dictionary, drawn: Dictionary, grown_at := Callable()) -> Node3D:
 	var alike := {}
 	for cell in cells:
-		var stands := WildLook.drawn(cell, cells[cell])
+		var stands := WildLook.drawn(cell, cells[cell], grown_at.call(cell) if grown_at.is_valid() else 1.0)
 		alike.get_or_add([cells[cell], stands.variant], []).append([cell, stands.transform])
 	var out := Node3D.new()
 	for key in alike:

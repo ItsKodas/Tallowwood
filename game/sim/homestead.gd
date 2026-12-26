@@ -235,7 +235,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		wild.erase(cell)
 	Mailbox.make_room(wild)
 	var fresh := {
-		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
+		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "sprouted": {}, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "in_arms": {}, "pipes": {},
@@ -608,6 +608,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.wild.erase(change.cell)
 			else:
 				to.wild[change.cell] = change.what
+			Growing.came_up(to, change.cell, change.what)
 		"dent":
 			to.dents[change.cell] = change.hits
 		"build":
@@ -1053,6 +1054,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Christmas.close(to, change.report)
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
+			Growing.grew(to)
 			Ages.set_clock(to)
 			Christmas.town_leaves(to)
 			to.report = change.report

@@ -74,6 +74,8 @@ const METAL_PACE := 0.8
 const TOWN_TURN := 4
 # Out of the cab, how quickly my eye glides from where the cab stopped back to me.
 const RIDE_EYE_GLIDES := 10.0
+# What can cover ground or clear it, for Turf.
+const CHANGES_GROUND := ["wild", "soil", "garden", "build", "piece"]
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
 # Seconds that are enough for anything that glides or fades to be done.
@@ -198,6 +200,7 @@ var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
 var _breeze := Breeze.new()
+var _turf := Turf.new()
 var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
@@ -362,7 +365,7 @@ func _ready() -> void:
 	_fireworks.went_up.connect(func() -> void: _sounds.play("rocket", 0.55 * _fireworks_heard()))
 	_fireworks.burst.connect(func(big: float) -> void: _sounds.play("firework", big * _fireworks_heard(), lerpf(1.12, 0.92, big - 0.4)))
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _breeze, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _breeze, _turf, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
@@ -461,6 +464,11 @@ func _ready() -> void:
 	_sounds.on_screen = screen.heard_at
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
+	_wild.grown_at = func(cell: Vector2i) -> float: return Growing.share(Session.state, cell)
+	_turf.is_clear = func(cell: Vector2i) -> bool:
+		var state := Session.state
+		return not state.wild.has(cell) and not state.floors.has(cell) and not state.soil.has(cell) and _builds.on_cell(cell).is_empty()
+	_turf.is_clear_around = func(cell: Vector2i) -> bool: return (cell.y >= 0 or cell.y < -WildLand.THINGS_OFF_THE_ROAD) and WildLand.grows_at(cell) and not _wild.has_around(cell)
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, deeds_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
@@ -655,6 +663,7 @@ func _process(delta: float) -> void:
 		folks.step(delta)
 		if is_here:
 			_wild.step(delta)
+			_turf.step(_middle())
 			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
 		_weather.step(state, delta, _weather_luck)
 		_light_world(delta)
@@ -1082,7 +1091,7 @@ func load_land(words: String, last: Callable) -> void:
 	_is_drawing_land = true
 	# Drawn with the rest of it, with none of it there yet, so the first misty morning doesn't stop for it. empty() puts it away.
 	_mist.visible = true
-	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn, _breeze.leaves), func():
+	loading.run(words, FirstLook.steps(screen, _sky, _wild, _fields, _builds, _houses, _highway, folks, hands, func(): return _wanted_turn, _breeze.leaves, _turf), func():
 		_is_drawing_land = false
 		_has_drawn_land = true
 		empty()
@@ -1158,6 +1167,7 @@ func empty() -> void:
 	_sky.clear()
 	_weather.clear()
 	_breeze.clear()
+	_turf.clear()
 	_darkness = 0.0
 	_out = 0.0
 	_season_of = Vector3i.ZERO
@@ -1557,6 +1567,7 @@ func _draw_stop() -> void:
 	_walls_are_old = false
 	_land_sounds.clear()
 	_houses.show_all(state)
+	_turf.show_all()
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	_move_looks.show_all(state)
@@ -1582,7 +1593,7 @@ func _draw_whole_place() -> void:
 
 # What's only at the stop, hidden while I'm in town or the mine.
 func _stop_parts() -> Array:
-	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking]
+	return [_land, _turf, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking]
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
@@ -2396,6 +2407,10 @@ func _on_changed(change: Dictionary) -> void:
 				_weather.clear()
 				_darkness = 1.0
 				_trip_from.clear()
+	if is_here and change.do in CHANGES_GROUND:
+		_turf.changed()
+	if is_here and change.do == "morning":
+		_wild.grew()
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
 	# Whose crop the road sign says it is can change with these.
@@ -5154,6 +5169,7 @@ func _light_world(seconds: float) -> void:
 	screen.wash(_sky.wash())
 	for ground in [_land, _town, _mine_look]:
 		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
+	Turf.paint().set_shader_parameter("soaked", _weather.ground * _sky.rain_dims())
 
 
 # How far down the place its road's two edges are, in tiles.
