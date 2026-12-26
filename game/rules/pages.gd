@@ -105,8 +105,9 @@ static func pack_of(item: String) -> int:
 	return PACKS.get(item, 1)
 
 
+# Nothing for what they've stopped selling, as an order in an old save may have some.
 static func price(from: String, goods: Dictionary) -> int:
-	return goods.keys().reduce(func(sum, item): return sum + goods[item] / pack_of(item) * BUSINESSES[from].sells[item], 0)
+	return goods.keys().reduce(func(sum, item): return sum + goods[item] / pack_of(item) * BUSINESSES[from].sells.get(item, 0), 0)
 
 
 # How much of a pallet it takes.

@@ -476,6 +476,10 @@ func bring(name: String, id: int) -> String:
 	var sale := {"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}
 	if took != name:
 		sale.took = took
+	# Mine's still in my hands, and staff's isn't.
+	var cost := home.costs.sold(dish, 1, not is_staff)
+	if cost > 0:
+		sale.cost = cost
 	if tip > 0:
 		sale.tip = tip
 	# They paid for goods first, so they're counted already.

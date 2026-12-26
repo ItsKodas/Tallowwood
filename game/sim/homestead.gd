@@ -148,6 +148,8 @@ var state := {}
 # The host's only: what today has come to so far.
 var today := {}
 var traffic: Traffic
+# What bought goods cost, for the books.
+var costs: StockCosts
 # Strangers and staff stepping round each other, and round us.
 var crowd := Crowd.new()
 var carpentry: Carpentry
@@ -276,6 +278,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
@@ -401,6 +404,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
 	Moments.drop_bad(today)
+	Books.fill_in(state, today)
 	Learning.drop_bad(today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
@@ -410,6 +414,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	_luck.randomize()
 	# A new land, or a save from before the town, gets Bert's shelves filled. One that has a town keeps it.
 	TownTrade.fill_in(state, _luck)
+	costs = StockCosts.new(self)
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
@@ -693,6 +698,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.money = change.money
 			if change.has("at_dawn"):
 				to.money_at_dawn = change.at_dawn
+			Books.moved(to, change)
+		# Coins in a donation box, which go in the wallet later.
+		"donated":
+			Books.moved(to, {"got": {Books.DONATIONS: change.many}})
+		# What food that's gone off, burnt or been thrown out had cost.
+		"wasted":
+			Books.wasted(to, change.cents)
 		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
 		"taxi_cab":
 			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi
@@ -773,6 +785,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"sale":
 			# Today's takings so far, for the phone. The host has more in today.
 			var takings: Dictionary = to.get("takings", {})
+			Books.sold(to, change)
 			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
 			# The first-days guide hears of the first money taken, and the first salad sold, for good.
 			if to.get("tutorial") is Dictionary:
@@ -951,6 +964,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.forced_weather = change.forced
 		"morning":
+			Books.close(to, change.report)
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
@@ -966,6 +980,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 
 
 func change(what: Dictionary) -> void:
+	# The goods have gone by now. Whoever sells some that haven't says what they cost.
+	if what.do == "sale" and costs != null and not what.has("cost"):
+		var cost := costs.sold(what.item, what.many)
+		if cost > 0:
+			what = what.merged({"cost": cost})
 	# Long grass and flowers under what goes down are flattened first, so everyone hears of it.
 	for cell in _trampled_by(what):
 		change({"do": "wild", "cell": cell, "what": ""})
@@ -3094,8 +3113,14 @@ func throw_in_bin(name: String, id: int) -> String:
 	if has_some:
 		set_carried(name, carry)
 	if not hands.is_empty():
-		waste[Ages.ROTTEN] += state.people[name].get("plates", []).size() - hands.plates.size()
+		var gone := {}
+		for dish: String in Plates.dishes(state.people[name]):
+			gone[dish] = gone.get(dish, 0) + 1
+		for dish: String in Plates.dishes(hands):
+			gone[dish] -= 1
+		waste[Ages.ROTTEN] += gone.values().reduce(func(sum, many): return sum + many, 0)
 		set_person(name, hands)
+		costs.wasted(gone)
 	throw_away(id, waste)
 	return ""
 
@@ -3157,15 +3182,18 @@ func _bin_plates(name: String, id: int) -> String:
 		return NO_PLATES
 	var rubbish := Bin.rubbish(state.builds[id])
 	var hot := 0
+	var gone := {}
 	for plate: Dictionary in plates:
 		if Dishes.is_hot(plate.dish):
 			hot += 1
+			gone[plate.dish] = gone.get(plate.dish, 0) + 1
 			continue
 		if Bag.put(rubbish, plate.dish, 1, Plates.like(plate)) > 0:
 			return BIN_FULL
 	set_build(id, {"rubbish": rubbish})
 	set_person(name, {"plates": []})
 	if hot > 0:
+		costs.wasted(gone)
 		throw_away(id, {Ages.ROTTEN: hot})
 	return ""
 
@@ -3173,10 +3201,16 @@ func _bin_plates(name: String, id: int) -> String:
 # Every bin, at the end of the day.
 func _empty_bins() -> void:
 	var without := Bin.without_tools(state.people)
+	var gone := {}
 	for id: int in state.builds.keys():
 		var build: Dictionary = state.builds[id]
 		if build.what == Bin.WHAT and not build.get("rubbish", []).is_empty():
+			for slot: Variant in build.rubbish:
+				if slot != null and Books.is_food(slot.item):
+					gone[slot.item] = gone.get(slot.item, 0) + slot.count
 			set_build(id, {"rubbish": Bin.after_emptying(build, without)})
+	# Till now, good food could be taken out again.
+	costs.wasted(gone)
 
 
 # Someone's hands with every hot plate gone cold taken away: {plates} for set_person, or {} when there's none.
@@ -3222,16 +3256,19 @@ func throw_out(name: String, id: int) -> String:
 		return off
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	var waste := {}
+	var dried := {}
 	for item: String in [Ages.ROTTEN, Ages.BURNT]:
 		waste[item] = Bag.take(slots, item, Bag.count(slots, item))
 	if Hot.dried_in(state.builds[id]) > 0:
 		for i in slots.size():
 			if slots[i] != null and Dishes.is_hot(slots[i].item) and not Hot.slot_is_hot(slots[i]):
 				waste[Ages.ROTTEN] += slots[i].count
+				dried[slots[i].item] = dried.get(slots[i].item, 0) + slots[i].count
 				slots[i] = null
 	if waste.values().max() <= 0:
 		return NOTHING_ROTTEN_IN
 	set_build(id, {"slots": slots})
+	costs.wasted(dried)
 	throw_away(bin_near(state, state.builds[id]), waste)
 	return ""
 
@@ -3614,10 +3651,11 @@ func _count_sale(item: String, many: int, paid: int) -> void:
 
 # Paying the town, for Wal's fares and the town's shops: from the shared money, never below nothing, and counted in today's
 # town, not in what orders cost.
-func pay_town(amount: int) -> void:
+# kind is what it was for, in Books.
+func pay_town(amount: int, kind := Books.FARES) -> void:
 	amount = clampi(amount, 0, state.money)
 	today.town = today.get("town", 0) + amount
-	change({"do": "money", "money": state.money - amount})
+	change({"do": "money", "money": state.money - amount, "spent": {kind: amount}})
 
 
 # What's in the honesty and donation boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
@@ -3876,6 +3914,7 @@ func end_day() -> void:
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
 	staff.worth.overnight()
+	costs.overnight()
 	var was_told: bool = state.town.told
 	var at_berts := town_trade.morning()
 	if not was_told:

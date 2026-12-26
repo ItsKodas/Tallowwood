@@ -250,7 +250,7 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 		if Carry.put(carried, item, many) > 0:
 			return FULL
 		land.set_carried(name, carried)
-	land.pay_town(costs)
+	land.pay_town(costs, Books.kind_of(item))
 	var town: Dictionary = state.town.duplicate(true)
 	if TownStock.is_find(item):
 		town.found[item] = {"by": name, "day": state.day}

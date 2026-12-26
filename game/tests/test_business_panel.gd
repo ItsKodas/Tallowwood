@@ -482,19 +482,21 @@ func test_every_tab_fits_the_smallest_window(t):
 	land.state.staff = {"Narelle": hand.call("counter", 7, counter_id), "Stavros": hand.call("counter", 8, counter_id), "Beryl": hand.call("needed", 9), "Cy": hand.call("stocker", 10)}
 	land.state.staff.Beryl.moved_to = moved
 	land.state.money = 1234567
-	land.state.report = {"day": 1, "profit": -1234}
-	land.state.takings = {"day": land.state.day, "paid": 98765}
+	# More days than it keeps, with one far bigger than the rest each way.
+	land.state.books.days = range(1, Books.KEEPS + 1).map(func(day): return Books.blank(day).merged({"sold": {"tomatoes": [40, 200 + day * 10, 1234]}, "spent": {"supplies": 98765 if day == 5 else 90}}, true))
+	land.state.day = Books.KEEPS + 1
+	land.state.books.today = Books.blank(land.state.day).merged({"sold": {"tomatoes": [900, 98765, 0]}}, true)
 	land.request(SAM, "till_orders", {"id": counter_id, "takes_orders": true})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
 	var card: TillCard = panel.card_of(counter_id)
 	for part: Control in card.order_buttons + [card.pays_later]:
 		t.ok(part.size.x > 0.0 and part.size.y > 0.0 and card.get_global_rect().encloses(part.get_global_rect()), "%s is whole in its card" % part)
-	for name in [BusinessPanel.STAFF, BusinessPanel.SIGN, BusinessPanel.TODAY]:
+	for name in [BusinessPanel.STAFF, BusinessPanel.SIGN, BusinessPanel.MONEY]:
 		panel.show_tab(name)
 		for frame in 3:
 			await Engine.get_main_loop().process_frame
 		t.ok(Rect2(Vector2.ZERO, Vector2(UiSize.LEAST_ROOM)).encloses(panel.get_global_rect()), "%s fits: %s" % [name, panel.get_global_rect()])
-	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$192"]], "")
+	t.ok(panel._scroll.size.y >= BusinessPanel.LEAST_LIST, "there's room for the list under the graph: %s" % panel._scroll.size.y)
 	panel.show_tab(BusinessPanel.STAFF)
 	var lines: Array = panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text in [StaffTab.MOVED % "WWWWWWWWWWWW", StaffTab.TAKEN % ["Narelle", "counter"]])
 	t.eq(lines.size(), 2, "the MOVED and TAKEN lines are there")
@@ -682,13 +684,21 @@ func test_the_sign_tab_with_no_name(t):
 	leave_session()
 
 
-func test_the_today_tab(t):
+# Every word the Money tab shows, the pinned part first.
+func money_words(panel: BusinessPanel) -> Array:
+	return (panel.money_tab.pinned.find_children("*", "PixelLabel", true, false) + panel.money_tab.find_children("*", "PixelLabel", true, false)) \
+		.map(func(label: PixelLabel) -> String: return label.text)
+
+
+func test_the_money_tab(t):
 	in_session()
-	land.state.money = 120
-	land.state.report = {"profit": 30}
+	land.state.hour = 10.0
 	land.state.staff = {"Mick": {"look": 901, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
-	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.TODAY, 0))
-	t.eq(panel.today_tab.rows(), [["Money", "$120"], ["Taken today", "$0"], ["Yesterday's profit", "$30"], ["Staff today", "$48"]], "")
+	land.state.books.today.merge({"sold": {"tomatoes": [4, 20, 500]}, "spent": {"stock": 12}}, true)
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.MONEY, 0))
+	var words := money_words(panel)
+	for each: String in [MoneyTab.TODAY, "$20 in, $18 out", "Profit on sales: $15. Everything else: -$13.", "Tomatoes", Books.NOT_USED, "Bought $12, used $5", MoneyTab.WAGES_SO_FAR, "About $48 by tonight"]:
+		t.ok(each in words, "%s is in %s" % [each, words])
 	panel.free()
 	leave_session()
 
@@ -851,16 +861,20 @@ func test_the_wheel_over_y_leaves_the_hotbar(t):
 	await close_main()
 
 
-# A new day redraws Today with yesterday's profit, if Y's still open.
-func test_today_follows_the_morning(t):
+# A new day starts a new bar, if Y's still open, and yesterday can be picked.
+func test_the_money_tab_follows_the_morning(t):
 	in_session()
-	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.TODAY, 0))
-	t.eq(panel.today_tab.rows().size(), 3, "no yesterday yet")
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.MONEY, 0))
+	t.eq(panel.money_tab.graph._days.size(), 1, "no yesterday yet")
+	land.change({"do": "sale", "item": "tomatoes", "many": 11, "paid": 55, "at": Vector2.ZERO})
 	land.change({"do": "morning", "report": {"day": 1, "profit": 55}})
 	for change in land.take_changes():
 		panel.refresh_for(change)
-	var shown_words: Array = panel.today_tab.find_children("*", "PixelLabel", true, false).map(func(label: PixelLabel) -> String: return label.text)
-	t.ok("Yesterday's profit" in shown_words and "$55" in shown_words, "%s" % [shown_words])
+	t.eq(panel.money_tab.graph._days.size(), 2, "yesterday and today")
+	t.ok(not "$55" in money_words(panel), "it's on today")
+	panel.money_tab.graph.picked.emit(1)
+	var shown_words := money_words(panel)
+	t.ok(MoneyTab.DAY % 1 in shown_words and "$55" in shown_words, "%s" % [shown_words])
 	panel.free()
 	leave_session()
 

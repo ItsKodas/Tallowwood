@@ -122,9 +122,11 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 		record.well = 0.0
 		out.hanging = {"item": Ages.BURNT, "count": count, "cold_at": 0.0}
 		home.today.burnt += count
+		home.costs.wasted({food: count}, true)
 		home.today.fried.append(record)
 		return out
 	home.staff.worth.turned({food: count}, dish, count)
+	home.costs.turned({food: count}, dish, count, true)
 	# It's whoever lowered it's, whoever lifts it.
 	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well)
 	var left := count
@@ -184,6 +186,8 @@ func _take(name: String, id: int, fryer: Dictionary) -> Variant:
 func end_of_day() -> Dictionary:
 	var home := _home()
 	var out := {"burnt": 0, "rotted": 0}
+	# {item: many}, for the books.
+	var off := {}
 	for id in home.state.builds.keys():
 		var fryer: Dictionary = home.state.builds[id]
 		if fryer.what != "fryer":
@@ -193,6 +197,7 @@ func end_of_day() -> Dictionary:
 		var fields := {}
 		if hanging.get("count", 0) > 0 and not Ages.is_waste(hanging.item):
 			out.rotted += hanging.count
+			off[hanging.item] = off.get(hanging.item, 0) + hanging.count
 			hanging = {"item": Ages.ROTTEN, "count": hanging.count, "cold_at": 0.0}
 			fields.hanging = hanging
 		var count: int = basket.get("count", 0)
@@ -201,8 +206,10 @@ func end_of_day() -> Dictionary:
 		if count > 0 and hanging.get("count", 0) <= 0:
 			var is_burnt := Frying.is_down(basket)
 			out["burnt" if is_burnt else "rotted"] += count
+			off[basket.food] = off.get(basket.food, 0) + count
 			fields.basket = {}
 			fields.hanging = {"item": Ages.BURNT if is_burnt else Ages.ROTTEN, "count": count, "cold_at": 0.0}
 		if not fields.is_empty():
 			home.set_build(id, fields)
+	home.costs.wasted(off)
 	return out

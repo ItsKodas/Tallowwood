@@ -97,7 +97,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
 | **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps and sprinklers |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
-| **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and the day's takings |
+| **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and a money page: a graph of the last two weeks, and what each thing sold made after what it cost |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |
 
 ### Beyond the stop

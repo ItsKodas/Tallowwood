@@ -145,6 +145,7 @@ func _finish(name: String, job: Dictionary) -> void:
 		return
 	pockets.keep()
 	home.staff.worth.turned(recipe.takes, job.dish, recipe.gives)
+	home.costs.turned(recipe.takes, job.dish, recipe.gives)
 	home.staff.worth.made(name, job.dish, recipe.gives)
 	var left: int = recipe.gives
 	var whose := Trades.mark(home.state, name, Trades.of_item(job.dish), job.get("care", -1.0)) if Trades.of_item(job.dish) != "" else Whose.mark(home.state, name)
@@ -423,10 +424,14 @@ func hand_over(name: String, id: int, plate: Dictionary) -> void:
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid
+	# Staff still have the plate in their hands.
+	var cost := home.costs.sold(dish, 1, state.get("staff", {}).has(name))
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.change({"do": "money", "money": state.money + paid})
 	# Someone who's paid for something already is one customer, not two.
 	var again := {"extra": true} if home.traffic.has_bought(who) else {}
+	if cost > 0:
+		again.cost = cost
 	if tip > 0:
 		again.tip = tip
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name}.merged(again))
@@ -464,6 +469,8 @@ func hand_over_goods(name: String, id: int) -> String:
 func spoil() -> int:
 	var home := _home()
 	var rotted := 0
+	# {item: many}, for the books.
+	var off := {}
 	for id in home.state.builds:
 		var build: Dictionary = home.state.builds[id]
 		if build.has("slots") and build.slots.any(func(slot): return slot != null and Ages.by_nights(slot.item)):
@@ -483,6 +490,7 @@ func spoil() -> int:
 						slots[i] = Bag.with_lots(slot, lots.map(func(lot): return lot.merged({"day": Ages.today})))
 						changed = true
 				if gone > 0:
+					off[slot.item] = off.get(slot.item, 0) + gone
 					rotted += Ageing.rot(slots, i, gone)
 					changed = true
 			if changed:
@@ -497,6 +505,7 @@ func spoil() -> int:
 			var row: Array = carry.get(list, [])
 			for i in row.size():
 				if row[i] != null and Ages.by_nights(row[i].item):
+					off[row[i].item] = off.get(row[i].item, 0) + row[i].count
 					rotted += Ageing.rot(row, i, row[i].count)
 					turned = true
 		if turned:
@@ -506,6 +515,8 @@ func spoil() -> int:
 		if plates.is_empty():
 			continue
 		rotted += plates.size()
+		for dish: String in Plates.dishes(home.state.people[name]):
+			off[dish] = off.get(dish, 0) + 1
 		var carry := home.carried(name)
 		var left := Carry.put(carry, Ages.ROTTEN, plates.size())
 		home.set_carried(name, carry)
@@ -519,6 +530,7 @@ func spoil() -> int:
 		# somewhere on the plot.
 		if left > 0:
 			home.put_down_rotten(left, spot)
+	home.costs.wasted(off)
 	if not home.state.get("prepping", {}).is_empty():
 		for name in home.state.prepping.keys():
 			_stop(name, "")

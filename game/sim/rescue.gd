@@ -185,7 +185,7 @@ func _bring_round(call: Dictionary) -> void:
 	if paid > 0:
 		has_paid.append(call.name)
 		land.today.care = land.today.get("care", 0) + paid
-		land.change({"do": "money", "money": land.state.money - paid})
+		land.change({"do": "money", "money": land.state.money - paid, "spent": {Books.CARE: paid}})
 	land.set_person(call.name, {"out": {}})
 	land.change({"do": "came_round", "by": call.name, "paid": paid, "is_again": is_again, "at": call.at})
 

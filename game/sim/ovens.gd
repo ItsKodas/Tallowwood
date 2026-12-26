@@ -65,6 +65,7 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		item = food
 		many = needs
 		home.staff.worth.turned({food: needs}, Baking.BAKES[food].makes, Baking.BAKES[food].gives)
+		home.costs.turned({food: needs}, Baking.BAKES[food].makes, Baking.BAKES[food].gives)
 	else:
 		item = Baking.comes_out(tray, at)
 		var carry := home.carried(name)
@@ -76,6 +77,7 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		home.set_carried(name, carry)
 		if item == Ages.BURNT:
 			home.today.burnt += many
+			home.costs.wasted({Baking.BAKES[tray.food].makes: many}, true)
 		tray = tray.merged({"count": tray.count - many}, true) if tray.count > many else {}
 	home.set_build(id, {"tray": tray, "acts": oven.get("acts", 0) + 1, "last_by": name})
 	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)})
@@ -118,6 +120,7 @@ func mill(name: String, id: int) -> String:
 	var made: Dictionary = home.today.get_or_add("made", {})
 	made.flour = made.get("flour", 0) + Baking.MILL_GIVES.flour
 	home.staff.worth.turned(Baking.MILL_TAKES, "flour", Baking.MILL_GIVES.flour)
+	home.costs.turned(Baking.MILL_TAKES, "flour", Baking.MILL_GIVES.flour)
 	_milled[name] = clock
 	home.change({"do": "milled", "id": id, "by": name, "at": Plot.middle_of(mill_build)})
 	return ""
@@ -174,5 +177,6 @@ func _make(name: String, table: Dictionary, takes: Dictionary, gives: Dictionary
 		return home.no_room()
 	pockets.keep()
 	home.staff.worth.turned(takes, said.item, said.many)
+	home.costs.turned(takes, said.item, said.many)
 	home.change(said.merged({"at": Plot.middle_of(table)}))
 	return ""

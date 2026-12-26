@@ -3,7 +3,7 @@ extends RefCounted
 
 # What's been ordered from the phone book, and getting it here. The host's only, apart from what's static.
 #
-# state.orders is {id: {from, goods, paid, by, due, is_out}}, numbered along with the builds. It stays there until the moment its
+# state.orders is {id: {from, goods, paid, by, day, due, is_out}}, day being when it was placed, numbered along with the builds. It stays there until the moment its
 # pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road. A town order,
 # from TownTrade.FROM, also has buyers: everyone who's bought something on it, first to last. Only buying in town makes one,
 # and it's never cancelled or counted towards Pages.MOST_ORDERS. One staff placed (SeedOrders) has staff: true and nobody's name. One from
@@ -82,9 +82,9 @@ func order(name: String, from: String, goods: Dictionary, way: String, is_staff 
 	var paid := Pages.price(from, goods) + Pages.fee(from, way)
 	if paid > land.state.money:
 		return TOO_DEAR
-	_pay(-paid)
+	_pay(-paid, {"spent": Books.split(from, goods, paid)})
 	var due := Pages.due(land.state, from, way)
-	var order := {"from": from, "goods": goods.duplicate(), "paid": paid, "by": name, "due": due, "is_out": false}
+	var order := {"from": from, "goods": goods.duplicate(), "paid": paid, "by": name, "day": land.state.day, "due": due, "is_out": false}
 	if is_staff:
 		order.staff = true
 	land.change({"do": "order", "id": land.state.next_id, "order": order})
@@ -107,8 +107,8 @@ func order_water(name: String, many: int) -> String:
 	var paid := Pages.water_price(many)
 	if paid > land.state.money:
 		return TOO_DEAR
-	_pay(-paid)
-	land.change({"do": "order", "id": land.state.next_id, "order": {"from": Pages.WATER, "goods": {}, "water": many, "paid": paid, "by": name, "due": Pages.due(land.state, Pages.WATER, Pages.STANDARD), "is_out": false}})
+	_pay(-paid, {"spent": {Books.WATER: paid}})
+	land.change({"do": "order", "id": land.state.next_id, "order": {"from": Pages.WATER, "goods": {}, "water": many, "paid": paid, "by": name, "day": land.state.day, "due": Pages.due(land.state, Pages.WATER, Pages.STANDARD), "is_out": false}})
 	land.change({"do": "ordered", "by": name, "from": Pages.WATER, "paid": paid, "staff": false})
 	return ""
 
@@ -123,7 +123,7 @@ func cancel(name: String, id: int) -> String:
 		return Homestead.NONSENSE
 	if order.is_out:
 		return ON_ITS_WAY
-	_pay(order.paid)
+	_give_back(order, order.paid)
 	# They'd only place it again.
 	if SeedOrders.is_theirs(order):
 		land.today.no_seed_orders = true
@@ -132,10 +132,23 @@ func cancel(name: String, id: int) -> String:
 	return ""
 
 
-func _pay(more: int) -> void:
+# why says what it was for, for the books: got or spent, by kind.
+func _pay(more: int, why: Dictionary) -> void:
 	var land := _home()
 	land.today.spent = land.today.get("spent", 0) - more
-	land.change({"do": "money", "money": land.state.money + more})
+	land.change({"do": "money", "money": land.state.money + more}.merged(why))
+
+
+# Some or all of what an order cost comes back. On the day it was placed it's as if it was never spent, and after that it's
+# money that came in.
+func _give_back(order: Dictionary, much: int) -> void:
+	var why := {"got": {Books.BACK: much}}
+	if order.get("day", 0) == _home().state.day:
+		var parts := Books.split(order.from, order.goods, much)
+		for kind: String in parts:
+			parts[kind] = -parts[kind]
+		why = {"spent": parts}
+	_pay(much, why)
 
 
 # Getting it here.
@@ -321,6 +334,7 @@ func unload(id: int, x: float) -> void:
 		build.from_town = order.buyers.duplicate()
 		news.buyers = order.buyers.duplicate()
 	land.change({"do": "build", "id": pallet, "build": build})
+	land.costs.bought(order.from, order.goods, order.paid)
 	land.change(news)
 	# Ray, Col and Dot remember a phone order of ours once it's here.
 	var shop := Town.shop_for(order.from)
@@ -339,5 +353,5 @@ func _pour(id: int) -> void:
 		land.watering.pour_in(goes)
 	var back: int = clampi(order.paid - Pages.water_price(goes), 0, order.paid)
 	if back > 0:
-		_pay(back)
+		_give_back(order, back)
 	land.change({"do": "water_came", "id": Water.tank_in(land.state), "many": goes, "back": back})
