@@ -4946,12 +4946,17 @@ func _light_world(seconds: float) -> void:
 	_sky.wet = 0.0 if is_map else maxf(_weather.wet, _weather.cloud)
 	_sky.storm = 0.0 if is_map else _weather.storm
 	_show_season()
-	_mist.lie(_season.mist if folks.place != Mine.IN_MINE and not is_map else 0.0, fposmod(Session.state.hour, 24.0), _sky.wet)
+	_mist.lie(_season.mist if folks.place != Mine.IN_MINE and not is_map else 0.0, fposmod(Session.state.hour, 24.0), _sky.wet, _bitumen(), _land if is_at_stop() else null)
 	_sky.map_turn = map.turn() if is_map else -1
 	_sky.show_hour(BigMap.MIDDAY if is_map else Session.state.hour)
 	_sky.step(seconds)
 	for ground in [_land, _town, _mine_look]:
-		ground.soak(0.0 if is_map else _weather.ground)
+		ground.soak(0.0 if is_map else _weather.ground * _sky.rain_dims())
+
+
+# How far down the place its road's two edges are, in tiles.
+func _bitumen() -> Vector2:
+	return Vector2(Plot.ROAD_FROM, Plot.ROAD_TO) if is_at_stop() else Vector2(Town.BITUMEN.position.y, Town.BITUMEN.end.y)
 
 
 # The land's colours for the time of year. They only change with the day, which turns while everyone's asleep.
@@ -4967,6 +4972,7 @@ func _put_season(look: Dictionary) -> void:
 	SeasonLook.show(look)
 	_sky.haze = look.haze
 	_sky.crisp = look.crisp
+	_sky.rain_lifts = look.rain_lifts
 	_land_sounds.cicadas = look.cicadas
 
 
