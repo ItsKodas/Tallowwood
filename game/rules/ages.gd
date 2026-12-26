@@ -171,6 +171,7 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 		var grade := mini(Trades.grade_of(a), Trades.grade_of(b))
 		if grade > 0:
 			got["grade"] = grade
+	Trades.join_parts(got, a, b)
 	return got
 
 
