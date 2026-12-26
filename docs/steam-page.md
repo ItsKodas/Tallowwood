@@ -1,6 +1,6 @@
 # The Steam page
 
-*Written 25 December 2026, for Tallowwood's early access page (app 5902640). **These words, the 0.17.0 trailer and nine new screenshots were put on the store page on 25 December, with the owner's yes.** The page was still waiting for Valve's review that day, so nobody could see it yet, and they go public with the page.*
+*Written 25 December 2026, for Tallowwood's early access page (app 5902640). **These words and nine new screenshots were put on the store page on 25 December, and the trailer that opens on the highway on 26 December, with the owner's yes.** The page was still waiting for Valve's review that day, so nobody could see it yet, and they go public with the page.*
 
 Everything under "About this game" and "What is the current state" has to be true of the version people can play on Steam. This is true of 0.17.0.
 
@@ -91,7 +91,7 @@ It doesn't say what the game's earnings will be spent on. Steam's early access r
 ## What's on the page that isn't words
 
 - **Pictures** are made by the scripts in `branding/steam/`. The nine screenshots are in `branding/steam/screenshots/`: `steam_shots.gd` there takes the three with the game's own screen on them, and the rest are the trailer's scenes from `website/art/stop.gd`, made three times bigger with no smoothing (kitchen is `rush_kitchen` at 4 seconds, dusk `rush_deck` at 3, garden 2.5, bakery 2.5, mine 3 and town 2.5).
-- **The trailer** is `game/dist/trailer/tallowwood-trailer-2.mp4`, 125 MB, which isn't in the repo.
+- **The trailer** is `game/dist/trailer/tallowwood-trailer-3.mp4`, 130 MB, which isn't in the repo.
 - **The game build** was approved by Valve by 25 December.
 - **Tags, genres and system requirements** haven't been changed since 17 December.
 - **The price** is staged at $5, in whole numbers for every currency, and starts when the game's released.
