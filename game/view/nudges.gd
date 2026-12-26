@@ -1,7 +1,7 @@
 class_name Nudges
 extends RefCounted
 
-# What my perks tell me (Perks): that a dish is running low, and that my basket wants me. Worked out on my own PC from what every PC has,
+# What my perks tell me (Perks): that a dish is running low, that my basket wants me, and that food I made goes off tonight. Worked out on my own PC from what every PC has,
 # and only with the perk. Main says what these give.
 
 # A dish is told at this many plates or fewer, once, and not again till there've been more and this long's gone by.
@@ -15,12 +15,20 @@ const NONE := "Out of %s%s."
 const AT := " at %s"
 const SHAKE := "Your %s want a shake"
 const LIFT := "Your %s are ready to lift"
+# When I'm told what goes off tonight, before the busiest of the road, or as soon as I'm at the stop after it.
+const GOES_OFF_AT := 16.0
+const GOES_OFF := "%s you made will go off tonight if %s not used up."
+# The most kinds it names. The rest are counted.
+const MOST_KINDS := 2
+const KEEPS := " A fridge would keep %s."
 
 var _time := 0.0
 var _until_count := 0.0
 # {[dish, zone]: {told: when it was last told, can_tell}}, and the day they were counted on.
 var _plates := {}
 var _day := -1
+# The day I was last told what goes off that night.
+var _told_off := -1
 # The cook clock when baskets were last looked at, kept steady as the fryer's look is, or -1 before the first.
 var _looked_at := -1.0
 # Whether there was a perk to pick, when last looked.
@@ -30,6 +38,7 @@ var _had_pick := true
 # A different land, or this one loaded again: nothing from before counts.
 func start_again() -> void:
 	_plates = {}
+	_told_off = -1
 	_looked_at = -1.0
 	_had_pick = true
 
@@ -55,6 +64,11 @@ func step(delta: float, is_here: bool, fryers: Array) -> Array:
 		return out
 	_until_count = COUNTS_EVERY
 	_had_pick = Perks.to_pick_in_all(state, me) > 0
+	if is_here and state.hour >= GOES_OFF_AT and _told_off != int(state.day) and Perks.has(state, me, Trades.COOK, Perks.EAR):
+		_told_off = int(state.day)
+		var off := off_words(state, me, Session.me)
+		if off != "":
+			out.append(off)
 	if not Perks.has(state, me, Trades.COOK, Perks.LOW):
 		_plates = {}
 	elif is_here:
@@ -109,6 +123,36 @@ func low_words(state: Dictionary, now: Dictionary) -> String:
 	for at: String in none:
 		out.append(NONE % [Things.names(none[at]), at])
 	return " ".join(out)
+
+
+# What this player (name, and me their id) made that's gone by morning where it is, or "": "3 garden salads and 1 fruit cup you made will
+# go off tonight if they're not used up." As Kitchen.spoil has it, that's what a fridge has from before today, and anything that isn't in
+# one. A fridge would keep only what was made today. It goes by what's put away and what's in their own bar and pack, not plates in hand.
+static func off_words(state: Dictionary, me: String, name := "") -> String:
+	var gone := {}
+	var keeps := 0
+	var rows: Array = state.builds.values().map(func(build): return [build.get("slots", []), build.what == "fridge"])
+	for list in ["bar", "pack"]:
+		rows.append([state.people.get(name, {}).get(list, []), false])
+	for row: Array in rows:
+		for slot: Variant in row[0]:
+			if slot == null or not Ages.by_nights(slot.item) or Dishes.is_hot(slot.item):
+				continue
+			for lot: Dictionary in Bag.lots_of(slot):
+				var is_todays: bool = Ages.day_of(lot) >= Ages.today
+				if Whose.now(state, lot.get("by", "")) == me and not (row[1] and is_todays):
+					gone[slot.item] = gone.get(slot.item, 0) + lot.count
+					keeps += lot.count if is_todays else 0
+	if gone.is_empty() or me == "":
+		return ""
+	var items := gone.keys()
+	items.sort_custom(func(a, b): return gone[a] > gone[b] or gone[a] == gone[b] and a < b)
+	var said := items.slice(0, MOST_KINDS).map(func(item): return Things.some(item, gone[item]))
+	if items.size() > MOST_KINDS:
+		said.append("1 other thing" if items.size() == MOST_KINDS + 1 else "%d other things" % (items.size() - MOST_KINDS))
+	var many: int = gone.values().reduce(func(sum, one): return sum + one, 0)
+	var out := GOES_OFF % [Things.names(said), "it's" if many == 1 else "they're"]
+	return out if keeps == 0 else out + KEEPS % ("it" if many == 1 else "them" if keeps == many else str(keeps) + " of them")
 
 
 # {dish: {zone: how many plates}} for every dish on an open counter or bell, by the shop it's in. Where one of a shop's can fetch more

@@ -171,10 +171,10 @@ Perks help you **notice more, do more at once, or put your name to something**. 
 | **Cook** | First | Then |
 |---|---|---|
 | Kitchen | **What's wanted:** see what everyone in line is after, before they order, from anywhere at the stop. *(Everyone already sees the orders that have been taken)* | **Running low:** a nudge when a dish is down to its last two plates |
-| Fryer | **Good ear:** a nudge when your basket needs shaking or lifting | **Cook's clock:** see exactly how long your basket has left |
+| Fryer | **Good ear:** a nudge when your basket needs shaking or lifting, and at 4 pm if cold food you made will go off that night, so it's some use to a Cook who never fries *(owner, 26 December)* | **Cook's clock:** see exactly how long your basket has left |
 | Name | The same two as the Baker | |
 
-A perk about something your stop hasn't opened yet is a blacked-out shape, as in Research: the Fryer branch before the fryer, or
+A perk about something your stop hasn't opened yet is a blacked-out shape, as in Research: Cook's clock before the fryer, or
 "your signature" before menu boards. Its turn waits until it can be used.
 
 **One small thing goes, to make room for the owner's example.** Hovering over the oven tells everyone the minutes left now. That
