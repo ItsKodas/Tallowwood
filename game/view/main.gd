@@ -2677,7 +2677,7 @@ func _chat_with(far := []) -> int:
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
-	if build_mode.is_on and not id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state), Passerby.waiting_id(Session.state)]:
+	if build_mode.is_on and not id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state), Passerby.waiting_id(Session.state), Nadine.waiting_id(Session.state)]:
 		return 0
 	if id != 0 and not _is_near(person, RestTalk.CHATS_WITHIN):
 		far.append(id)
