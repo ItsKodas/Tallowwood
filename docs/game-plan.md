@@ -97,7 +97,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
 | **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps and sprinklers |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
-| **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and the day's takings |
+| **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and a money page: a graph of the last two weeks, and what each thing sold made after what it cost |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |
 
 ### Beyond the stop
@@ -110,6 +110,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 - **The people.** Locals, farmers, tradies, truckers and travellers, each with their own clothes, walk and talk. You can have a yarn with whoever's resting, and swap numbers with a few.
 - **They know who did it.** Food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 - **They come back.** Some customers return a day to three later in the same vehicle. They get to know each friend separately, say who they are, use your name the third time and have a usual by the fifth. Everyone gets at least one, cook or not. When you join, a card tells you what people had of yours while you were away.
+- **Cooks get better.** Prep and frying come out Plain, Good or Ripper, by how careful you were and your level as a Cook. People tip for Good and Ripper and are likelier to come back, and you learn as they buy, from friends' customers too. At six of the levels you pick a perk in the Trades app on your phone, such as hearing when your basket wants a shake, or your name on a menu board. It's the only trade with levels so far.
 
 ### Playing together
 
@@ -125,7 +126,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its first two steps are built: drivers know who made what they bought, and some of them come back. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to the Trades app are built: drivers know who made what they bought, some of them come back, and Cooks get better and pick perks. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
@@ -183,7 +184,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first two of its steps are built. Next, cooks learn |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Trades app and the Cook's tree are built. Next, the Baker |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |

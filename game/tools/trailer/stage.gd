@@ -25,6 +25,9 @@ const SETTINGS := "user://trailer_view.cfg"
 const UI_SIZE := "user://trailer_ui_size.cfg"
 # How loud the game's own sounds are under the music, 0 to 1 as the Sounds slider has it. The same on every PC.
 const GAME_SOUNDS := 0.5
+# The till and the counter's bell ring over and over in a rush, and cut through the music, so they're this share as loud as in the game.
+const RINGS := ["ca_ching", "bell"]
+const RINGS_LOUD := 0.5
 # How many of the game's frames go by before town or the mine is on screen.
 const PLACE_FRAMES := 60
 # Where the game is told the mouse is: nowhere near anything.
@@ -152,6 +155,13 @@ func settle() -> void:
 		for i in PLACE_FRAMES:
 			main._process(1.0 / 60.0)
 	hide_ui()
+	# Opening a game knocks like a button, and whatever the scene sold or put down as it was set up would sound all at once.
+	var sounds: Sounds = main._sounds
+	for voice: Variant in sounds._voices:
+		if is_instance_valid(voice):
+			voice.stop()
+			voice.queue_free()
+	sounds._voices.clear()
 
 
 # Leaves the game and puts the save folder and the cursor back. Safe to call when nothing's open.
@@ -299,8 +309,20 @@ func _each_frame() -> void:
 	if main == null:
 		return
 	hide_ui()
+	_soften_rings()
 	for name in _poses:
 		Session.player_moved.emit(name, _poses[name])
+
+
+# This runs after the game's own frame, so one that has just started is turned down before any of it is heard.
+func _soften_rings() -> void:
+	var sounds: Sounds = main._sounds
+	for voice: Variant in sounds._voices:
+		if not is_instance_valid(voice) or voice.has_meta("softened"):
+			continue
+		voice.set_meta("softened", true)
+		if RINGS.any(func(ring: String) -> bool: return voice.stream in sounds._streams[ring]):
+			voice.volume_db += linear_to_db(RINGS_LOUD)
 
 
 # The owner's own volumes and night brightness would change how the trailer looks and sounds. These are only set, never

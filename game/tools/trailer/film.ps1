@@ -1,11 +1,12 @@
 # Films the trailer in Godot's movie mode and makes the MP4 for Steam.
 #
-#   .\film.ps1                 the whole trailer: dist\trailer\tallowwood-trailer-2.mp4
-#   .\film.ps1 -From sundown   from the sundown shot to the end: dist\trailer\tallowwood-trailer-2-from-sundown.mp4
-#   .\film.ps1 -Only walls     just the walls shot: dist\trailer\tallowwood-trailer-2-only-walls.mp4
+#   .\film.ps1                 the whole trailer: dist\trailer\tallowwood-trailer-3.mp4
+#   .\film.ps1 -From sundown   from the sundown shot to the end: dist\trailer\tallowwood-trailer-3-from-sundown.mp4
+#   .\film.ps1 -Only walls     just the walls shot: dist\trailer\tallowwood-trailer-3-only-walls.mp4
 #   .\film.ps1 -Name rough     the whole trailer as dist\trailer\rough.mp4
 #
-# The first trailer (December 2026) was tallowwood-trailer.mp4. This one has its own name, so filming never writes over it.
+# The first trailer (December 2026) was tallowwood-trailer.mp4, and tallowwood-trailer-2.mp4 is this one before it had an opening. This
+# has its own name, so filming never writes over them.
 #
 # It needs godot_console, ffmpeg and ffprobe on the PATH (or -Godot, -Ffmpeg and -Ffprobe), and the song's WAV in
 # music\originals beside game\. The window opens on the side monitor (-Screen, counted from 0) and never takes the keyboard,
@@ -25,7 +26,7 @@ param(
 	[string]$Godot = "godot_console",
 	[string]$Ffmpeg = "ffmpeg",
 	[string]$Ffprobe = "ffprobe",
-	[string]$Name = "tallowwood-trailer-2",
+	[string]$Name = "tallowwood-trailer-3",
 	[int]$Screen = 1,
 	# Godot is stopped if it takes longer than this.
 	[int]$Minutes = 40
@@ -38,8 +39,8 @@ if ($From -and $Only) {
 	exit 1
 }
 
-if ($Name -eq "tallowwood-trailer") {
-	Write-Error "tallowwood-trailer is the first trailer's name. Pick another."
+if ($Name -in @("tallowwood-trailer", "tallowwood-trailer-2")) {
+	Write-Error "$Name is an earlier trailer's name. Pick another."
 	exit 1
 }
 # Before anything's filmed, as a missing one would only show at the end.

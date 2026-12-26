@@ -159,6 +159,7 @@ var kitchen: Kitchen
 var service: Service
 var thanks: Thanks
 var comers: Regulars
+var learning: Learning
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -279,6 +280,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StaffWorth.drop_bad(state)
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
+	Trades.drop_bad(state)
+	Perks.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -402,6 +405,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Planting.drop_bad(state, today)
 	Moments.drop_bad(today)
 	Books.fill_in(state, today)
+	Learning.drop_bad(today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)
@@ -418,6 +422,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	service = Service.new(self)
 	thanks = Thanks.new(self)
 	comers = Regulars.new(self)
+	learning = Learning.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -828,6 +833,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("faces", {}).erase(change.id)
 			else:
 				to.get_or_add("faces", {})[change.id] = change.face
+		"trade":
+			to.get_or_add("trades", {}).get_or_add(change.player, {})[change.trade] = change.learnt
+		"perks":
+			to.get_or_add("perks", {}).get_or_add(change.player, {})[change.trade] = change.perks
 		"last_on":
 			to.get_or_add("last_on", {}).merge(change.on, true)
 		"missed":
@@ -1294,6 +1303,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
 			return NONSENSE
 		return progress.chip(name, args.node, args.many) if action == "chip" else progress.unchip(name, args.node, args.many)
+	# What they've got better at is theirs to pick from the same way.
+	if action == "perk":
+		return learning.pick(name, args.trade, args.perk) if _are(args, {"trade": TYPE_STRING, "perk": TYPE_STRING}) else NONSENSE
+	if action == "signature":
+		return learning.sign(name, args.trade, args.dish) if _are(args, {"trade": TYPE_STRING, "dish": TYPE_STRING}) else NONSENSE
 	# While someone's being found, that's all there is.
 	if action == "skip_finding":
 		return finding.skip(name)
@@ -1475,7 +1489,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"stop_prep":
 			return kitchen.stop(name)
 		"prep_done":
-			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
+			if not _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) or not _may_be(args, {"care": TYPE_FLOAT}) or not is_finite(args.get("care", 0.0)):
+				return NONSENSE
+			return kitchen.prep_done(name, args.id, args.dish, args.again, clampf(args.care, 0.0, 1.0) if args.has("care") else -1.0)
 		"bake":
 			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"mill":
@@ -3914,6 +3930,7 @@ func end_day() -> void:
 	report.erase("moments")
 	report.erase("made_here")
 	report.erase("first_faces")
+	report.erase("learnt")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	var unjoined := Pipes.left_out(state).map(func(id: int) -> String: return state.builds[id].what)

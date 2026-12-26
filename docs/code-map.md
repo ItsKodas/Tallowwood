@@ -67,6 +67,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `state.played_as` is the character each player played last, and `state.was_player` leads ids that have changed to the
   ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
   one name.
+- **How good it is.** `Trades` has the levels, and what a player makes in a trade carries `grade` beside `by`: Plain, Good or
+  Ripper, settled as it's made and never after. `state.trades` is what each player's learnt. Care comes from the cuts
+  (`PrepSteps.care`, sent with `prep_done`) or the basket (`Frying.how_well`). Staff's food, bread and crops have none yet.
+- **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
+  their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
+  score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low and when
+  their basket wants them, `OrdersList` shows who's in line, and the overlay draws the clock over a fryer. A name on a menu board is
+  the host's, in `state.promo_lit`, so everyone sees the same one.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
   have one.
@@ -78,6 +86,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   which till a board is for, the words for all of it, and `lit`, which says what's on offer now and why the rest is dim.
   `state.promotes`, `state.promoted_by`, each board's `meal` and `state.promo_lit` hold it. The host's `Traffic` works
   `promo_lit` out once a second and sends it when it changes. Every PC's view only reads it.
+- `Books` is the money page's days: what each thing sold took and cost, and everything else money came in or went out for.
+  `state.books` is today's and the last 13. Every PC adds them up from the same changes (`sale`, `money` with its `got` or
+  `spent`, `donated`, `wasted`, `morning`), so a new way to earn or spend says what kind it is, or it isn't on the page. A
+  day's lines always come to its profit, which is the morning card's and the one at the top of the screen.
 - `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay each player points, the
   stop's tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
   `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `spent`, `chipped`, `share` and `seen` hold it, and each person's
@@ -102,9 +114,13 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
     `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
-    thanks by name, taking turns.
+    thanks by name, taking turns. It passes meals on to `Learning`, which works out what each customer teaches and what they
+    tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
+  - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
+    into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
+    `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
   - The phone and town: `Phone`, `Orders`, `Taxi`, `TownTrade` and `Finding` (whoever's still out at 3 am is found and
     brought home).
   - People: `Staff`, `Idlers`, `Larks` (picking friends up), `Moments`, `Tutorial` and `Progress`.
@@ -159,7 +175,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `AnvilStrip` and `WedgeStrip`, each with a board or steps of its own.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the paper, the tank, `phone/` for the
-  phone and its apps, and `business/` for the Business page on Y), `town/` (the street, its people, Wal's cab and
+  phone and its apps, and `business/` for the Business page on Y, where `MoneyTab` and `MoneyGraph` show the `Books`), `town/` (the street, its people, Wal's cab and
   buying), `mine/`, `title/`, `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on
   new land) and `radio/` (the internet radio, including the AAC decoder under the MPL 2.0).
 - `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
@@ -202,6 +218,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
   `discovered`.
 - `town`, `taxi`, `paper`, and what's been done with the `farmer` and the `passerby`. What's open is under `Unlocks`
   above.
+- `books` (each day's money, for Y's Money page) and `stock_costs` (what the bought goods cost).
 - `fields` (what staff plant where), `used_up` (crops used on each of the last three days) and `orders_seeds`.
 - `mine`: the hill, its layers, and everything that's been found, built and done in it. See The mine below.
 

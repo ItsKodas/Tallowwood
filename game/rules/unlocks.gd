@@ -202,7 +202,7 @@ const WORDS := {
 	"took_self": ["Take %s at shelves and honesty boxes", "Take %s at shelves and honesty boxes"],
 	"took": ["Take %s from sales", "Take %s from sales"],
 	"took_meals": ["Take %s from meals", "Take %s from meals"],
-	"tips": ["Take %s in tips", "Take %s in tips"],
+	"tips": ["Take %s in table tips and donation boxes", "Take %s in table tips and donation boxes"],
 	"best_day": ["Take %s in a day", "Take %s in a day"],
 	"meals": ["Serve a meal", "Serve %s meals"],
 	"served": ["Make a sale", "Serve %s customers"],

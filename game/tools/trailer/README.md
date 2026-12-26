@@ -1,6 +1,6 @@
 # The trailer
 
-Tallowwood's trailer, about 78 seconds long, is made inside the game. A script plays shots of the real game, each with its camera move and
+Tallowwood's trailer, about 84 seconds long, is made inside the game. A script plays shots of the real game, each with its camera move and
 line of text, over a cut of "Busy Roadhouse at Dusk". Godot's movie mode records it, and ffmpeg turns that into the MP4 for Steam.
 Nothing here goes into the game you play: the export leaves `tools/` out.
 
@@ -29,8 +29,10 @@ Edit the shot's line in `shots.gd`:
 - `camera` is where the view starts: `turn` (0 to 7, eighths of a turn round), `zoom` (0 is closest) and `drift`, how many
   tiles the view slides over the shot.
 
-The song changes at set bars, and the shots are timed to it: it stops dead at bar 4 ("bush"), goes round again at bar 11
-("bakery"), takes a breath at bar 19 ("sundown") and is loudest from bar 20 (the rush). If you change a shot's length, take
+The song changes at set bars, and the shots are timed to it. The band's far off over the opening ("highway"), and
+all there at the end of it. Counting from
+the end of that, it stops dead at bar 4 ("bush"), goes round again at bar 11 ("bakery"), takes a breath at bar 19 ("sundown") and
+is loudest from bar 20 (the rush). If you change a shot's length, take
 the same off another in the same part, or move the join in `cut.gd`. The tests check these.
 
 ## Swap or add a shot
@@ -58,7 +60,9 @@ or the game nudges it and the picture jumps. The tests check it.
 
 It's all in `cut.gd`, as named values:
 
-- `FIRST_FROM` and `FIRST_END`: the piece it opens on (bars 35 to 45);
+- `OPENING_BARS`, `FAR_DB` and `FAR_HZ`: the opening, how long it is and how far off the band starts. `muffled_at` and
+  `distance_volume` are how it gets nearer;
+- `FIRST_FROM` and `FIRST_END`: the piece it opens on (bars 32.5 to 45), which reaches bar 35 on the cut to the kitchen;
 - `SECOND_FROM`: where the second piece picks up (bar 42), so four bars are heard twice;
 - `CROSSFADE`: how long the two overlap at the join (a blink, as the music is the same on both sides);
 - `FADE_OUT`: how long the song fades at the end.
@@ -66,6 +70,9 @@ It's all in `cut.gd`, as named values:
 The song is the original WAV, `music/originals/Busy Roadhouse at Dusk.wav`, in the project folder beside `game/`. It isn't in
 any git repository, the public game's or the project's. A new checkout or worktree needs it copied into its own
 `music/originals` folder before the trailer will play, and it's worth keeping a backup of it.
+
+The game's own sounds play under the music. `GAME_SOUNDS` in `stage.gd` is how loud they are, and `RINGS_LOUD` how much of that the
+till and the counter's bell get, as they ring over and over in a rush.
 
 ## Watch it
 
@@ -104,10 +111,10 @@ From PowerShell:
 .\tools\trailer\film.ps1 -Only walls
 ```
 
-The whole trailer comes out at `game/dist/trailer/tallowwood-trailer-2.mp4`: 1920x1080, 60 frames a second, H.264 with AAC
-sound. Part of it comes out as `tallowwood-trailer-2-from-sundown.mp4` or `tallowwood-trailer-2-only-walls.mp4`, and `-Name` calls it something else. At the end it
+The whole trailer comes out at `game/dist/trailer/tallowwood-trailer-3.mp4`: 1920x1080, 60 frames a second, H.264 with AAC
+sound. Part of it comes out as `tallowwood-trailer-3-from-sundown.mp4` or `tallowwood-trailer-3-only-walls.mp4`, and `-Name` calls it something else. At the end it
 prints where the MP4 is and how long it runs. `dist/` isn't kept in git. The first trailer was
-`tallowwood-trailer.mp4`, and nothing here writes over it.
+`tallowwood-trailer.mp4`, and `tallowwood-trailer-2.mp4` is this one before it had an opening. Nothing here writes over them.
 
 Some things to know:
 

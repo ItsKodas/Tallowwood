@@ -11,7 +11,8 @@ extends ChunkyPanel
 signal closed
 
 const HIGH := 190.0
-const WIDE := 1100.0
+# Where there is room (Main._sit_strip).
+const WIDE := 1180.0
 const LIST_WIDE := 250.0
 const PASTRY_WIDE := 150.0
 # Smaller than the dishes' rows, and with no tray count (it's in the tip and the part), so both columns leave the board its
@@ -63,13 +64,15 @@ var _waiting: PrepSteps = null
 var _made := 0
 # Plates that just went in, shown over the fridge till it's 0 again.
 var into_fridge := 0
+# How good they were (Trades), or 0.
+var _grade := 0
 var _counted := 0.0
 var _bump := 0.0
 var _fridge := TextureRect.new()
 # Over everything in the strip, so a serving can fly out of the board.
 var _sky := Control.new()
-# The cook trial's level bar, at the end of the step titles; null when the trial's off (see CookTrial).
-var cook: CookTrial = null
+# How I'm going as a Cook, at the end of the step titles.
+var cook := TradeBar.new(Trades.COOK)
 # The lot's finished, but its last serving is still hopping onto the pile: it's sent off once it lands.
 var _done_waits := false
 
@@ -84,6 +87,8 @@ func _init(build_id: int, play := Callable()) -> void:
 		# A lot that isn't sold, like cut chips, has no price to show.
 		var price: int = Things.ITEMS[dish].get("price", 0)
 		button.tooltip_text = "Takes %s. $%d each." % [_takes(recipe.takes), price] if price > 0 else "Takes %s." % _takes(recipe.takes)
+		if Trades.of_item(dish) == "":
+			button.tooltip_text += " How good they are is up to the fryer."
 		button.size_flags_horizontal = Control.SIZE_FILL
 		# Five lots now, so each button is a little less tall to keep the strip as high as it was.
 		button.pad = LIST_PAD
@@ -110,12 +115,7 @@ func _init(build_id: int, play := Callable()) -> void:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(gap)
-	if CookTrial.is_on():
-		cook = CookTrial.new()
-		titles.add_child(cook)
+	titles.add_child(cook)
 	board.custom_minimum_size = BOARD_SIZE
 	board.happened.connect(_heard)
 	board.landed.connect(_landed)
@@ -283,7 +283,7 @@ func refresh() -> void:
 			_settle.call_deferred()
 	if steps != null and steps.is_done() and _lot > 0 and not _sent_done and not _done_waits:
 		_sent_done = true
-		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true})
+		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true, "care": steps.care()})
 		_is_refreshing = false
 		refresh()
 		return
@@ -315,6 +315,10 @@ func _show() -> void:
 	_words.text = steps.words() if steps != null else "Pick something to make. It goes in the fridge."
 	_plates.text = "%d of %d" % [steps.stacked, steps.plates] if steps != null else ""
 	_stop.visible = steps != null
+	cook.refresh()
+	# How it's made is settled once it's all chopped.
+	cook.lot = Trades.grade(Trades.level(Session.state, Whose.id_of(Session.state, Session.me), Trades.COOK), steps.care()) \
+		if steps != null and steps.step != PrepSteps.CHOP and Trades.of_item(steps.dish) == Trades.COOK else 0
 	for dish in _buttons:
 		_buttons[dish].disabled = steps != null
 		_buttons[dish].modulate.a = 1.0 if steps == null and can_make(dish) else 0.45
@@ -352,8 +356,9 @@ func _process(delta: float) -> void:
 	_sky.queue_redraw()
 
 
-# Main tells me the host made a lot of mine at this table, with how many plates went in.
-func made(dish: String, many: int) -> void:
+# Main tells me the host made a lot of mine at this table, with how many plates went in, and how good they were (Trades), if anything says.
+func made(dish: String, many: int, grade := 0) -> void:
+	_grade = grade
 	if _waiting != null and _waiting.dish == dish:
 		_send_to_fridge(_waiting, many)
 		_waiting = null
@@ -394,7 +399,7 @@ func _draw_sky() -> void:
 		_sky.draw_texture_rect(flight.texture, Rect2((at - big / 2.0).round(), big), false)
 	if into_fridge > 0 and flights.is_empty():
 		var rise := _counted / COUNT_FOR
-		var words := "+%d" % into_fridge
+		var words := "+%d%s" % [into_fridge, Trades.after(_grade)]
 		var font_size := Brush.WORDS + 4
 		var size := Brush.words_size(words, -1.0, font_size) + Vector2.ONE * 8.0
 		# On a dark tag over the fridge's door, rising a little as it fades.
@@ -407,9 +412,6 @@ func _draw_sky() -> void:
 
 
 func _heard(words: Array[String]) -> void:
-	for word in words:
-		if cook != null and CookTrial.XP.has(word) and CookTrial.add(word):
-			cook.shout()
 	# A click's drop, lid and stack are heard when what it sent lands.
 	_play_sounds(words.filter(func(word): return not (board.hush and word in PrepBoard.LANDING)))
 	if "done" in words and board.hush:

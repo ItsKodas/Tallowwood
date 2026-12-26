@@ -1,6 +1,8 @@
 # Builds Tallowwood's Steam store and library pictures from the game's own title scene.
-# The renders come from a picture kit that draws the title scene with no sign at each shape, one small pixel per
+# The renders come from steam_art.gd, which draws the title scene with no sign at each shape, one small pixel per
 # screen pixel. Here they're scaled up by whole numbers (so the pixels stay square) and the name goes on top.
+#   python make_steam_art.py <where the renders are> <where the pictures go> [headers]
+# With "headers" it only makes the two headers.
 import sys
 from PIL import Image
 
@@ -23,11 +25,11 @@ def fit(image, w, h):
     return image.crop((x, 0, x + w, h))
 
 
-def name_picture(k, two_lines):
+def name_picture(k, two_lines, kind="word"):
     if not two_lines:
         return up(load("sign"), k)
-    top, bottom = up(load("word_TALLOW"), k), up(load("word_WOOD"), k)
-    gap = 3 * k
+    top, bottom = up(load(f"{kind}_TALLOW"), k), up(load(f"{kind}_WOOD"), k)
+    gap = (5 if kind == "big_word" else 3) * k
     out = Image.new("RGBA", (max(top.width, bottom.width), top.height + gap + bottom.height), (0, 0, 0, 0))
     out.alpha_composite(top, ((out.width - top.width) // 2, 0))
     out.alpha_composite(bottom, ((out.width - bottom.width) // 2, top.height + gap))
@@ -43,14 +45,23 @@ def with_name(scene, k, rows, name_k, two_lines):
     return scene
 
 
+def in_middle(scene, k, name):
+    # Halfway down, on the scene's own pixels, where the owner asked for the headers' name to be.
+    x, y = [(room - size) // 2 // k * k for room, size in ((scene.width, name.width), (scene.height, name.height))]
+    scene.alpha_composite(name, (x, y))
+    return scene
+
+
 def save(image, file, w, h):
     assert image.size == (w, h), (file, image.size)
     image.convert("RGB").save(f"{OUT}/{file}")
     print(file, image.size)
 
 
-save(with_name(up(load("header"), 2), 2, 215, 2, False), "header_capsule_920x430.png", 920, 430)
-save(with_name(up(load("header"), 2), 2, 215, 2, False), "library_header_920x430.png", 920, 430)
+save(in_middle(up(load("header"), 2), 2, name_picture(2, True, "big_word")), "header_capsule_920x430.png", 920, 430)
+save(in_middle(up(load("header"), 2), 2, name_picture(2, True, "big_word")), "library_header_920x430.png", 920, 430)
+if sys.argv[3:] == ["headers"]:
+    sys.exit()
 small = up(load("small"), 1)
 name = name_picture(2, True)
 small.alpha_composite(name, ((small.width - name.width) // 2, (small.height - name.height) // 2))

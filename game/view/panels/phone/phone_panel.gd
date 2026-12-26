@@ -13,6 +13,7 @@ const STORAGE := "storage"
 const TAXI := "taxi"
 const TREE := "tree"
 const FARMING := "farming"
+const TRADES := "trades"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
@@ -22,9 +23,10 @@ const APPS := {
 	FARMING: {"name": "Farming", "icon": "lettuces"},
 	TAXI: {"name": "Taxi", "icon": "taxi"},
 	TREE: {"name": "Research", "icon": "research"},
+	TRADES: {"name": "Trades", "icon": "trades"},
 }
-# Storage, Farming, Parking and Research turn it sideways, so their maps have room. Every other app has it upright.
-const SIDEWAYS := [PARKING, STORAGE, FARMING, TREE]
+# Storage, Farming, Parking, Research and Trades turn it sideways, so their maps have room. Every other app has it upright.
+const SIDEWAYS := [PARKING, STORAGE, FARMING, TREE, TRADES]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
 const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
@@ -143,6 +145,8 @@ func show_app(which: String) -> void:
 			_shown = TaxiApp.new()
 		TREE:
 			_shown = TreeApp.new()
+		TRADES:
+			_shown = TradesApp.new()
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -203,6 +207,10 @@ func taxi() -> TaxiApp:
 
 func tree() -> TreeApp:
 	return _shown as TreeApp
+
+
+func trades() -> TradesApp:
+	return _shown as TradesApp
 
 
 # An app on the home screen, or null when something else is showing.
@@ -337,6 +345,8 @@ func refresh() -> void:
 		_money.text = money
 	if _shown != null and _shown.has_method("refresh"):
 		_shown.refresh()
+	if app == HOME:
+		app_tile(TRADES).number = Perks.to_pick_in_all(Session.state, Whose.id_of(Session.state, Session.me))
 	_even_ends()
 
 
@@ -361,12 +371,18 @@ class Slot extends Control:
 		Brush.new(self).box(Rect2(Vector2.ZERO, size), PhonePanel.EDGE, PhonePanel.EDGE)
 
 
-# One app on the home screen: a big icon with its name under it.
+# One app on the home screen: a big icon with its name under it, and a number in its corner when it's got something for me.
 class AppTile extends BaseButton:
 	const WIDE := 100.0
 	const PAD := 10.0
 	const ICON_SCALE := 2.0
+	const NUMBER := Brush.WORDS - 2
 
+	var number := 0:
+		set(value):
+			if number != value:
+				number = value
+				queue_redraw()
 	var _name: String
 	var _icon: String
 
@@ -400,6 +416,12 @@ class AppTile extends BaseButton:
 		draw_texture_rect(Icons.texture(_icon), Rect2(corner, big), false)
 		var words := Brush.words_size(_name)
 		Brush.write(self, _name, Vector2((size.x - words.x) / 2.0, PAD + big.y + PAD / 2.0 + Brush.line_up()), Brush.LIGHT)
+		if number > 0:
+			var need := Brush.words_size(str(number), -1.0, NUMBER)
+			var high := Brush.capital(NUMBER) + brush.each * 4.0
+			var box := Rect2(Vector2(size.x - maxf(need.x + brush.each * 4.0, high) - brush.each * 2.0, brush.each * 2.0), Vector2(maxf(need.x + brush.each * 4.0, high), high))
+			brush.box(box, PlainLook.HIGHLIGHT, Brush.DARK)
+			Brush.write(self, str(number), Vector2(box.get_center().x - need.x / 2.0, box.get_center().y + Brush.capital(NUMBER) / 2.0), Brush.DARK, NUMBER)
 
 
 # A small button on the bar, drawn in chunky pixels. The shapes are rows of dots: # is line, o is the inside.

@@ -1,7 +1,6 @@
 extends RefCounted
 
-# The cut quality trial: each chop is rated by how close it lands to its mark, and fake Cook XP fills a bar. Board spots go
-# from (0, 0) at the top left to (1, 1) at the bottom right.
+# Each chop is rated by how close it lands to its mark. Board spots go from (0, 0) at the top left to (1, 1) at the bottom right.
 
 
 func _cut(steps: PrepSteps, i: int, x: float) -> Array:
@@ -73,55 +72,6 @@ func test_board_marks_are_used(t):
 	t.eq(steps.span_of(1), Vector2(steps.food_x(1) - 0.05, steps.food_x(1) + 0.05), "foods the board didn't measure keep the default")
 
 
-func test_levels(t):
-	var at := [0, 49, 50, 124, 125, 224, 225].map(func(total): return CookTrial.level_at(total))
-	t.eq(at, [1, 1, 2, 2, 3, 3, 4], "50, then 75, then 100 more")
-
-
-func test_add_says_when_the_level_goes_up(t):
-	CookTrial.forced = -1
-	CookTrial.reset()
-	CookTrial.reset()
-	var ups := []
-	for k in 5:
-		ups.append(CookTrial.add("spot_on"))
-	t.eq(ups, [false, false, false, false, true], "")
-	t.eq(CookTrial.xp, 50, "")
-	t.eq(CookTrial.level(), 2, "")
-	t.eq([CookTrial.into_level(), CookTrial.needed()], [0, 75], "")
-	CookTrial.add("near_enough")
-	CookTrial.add("bit_off")
-	t.eq(CookTrial.xp, 61, "7 and 4")
-	t.eq(CookTrial.add("cut"), false, "other words give nothing")
-	t.eq(CookTrial.xp, 61, "")
-	CookTrial.reset()
-
-
-func test_xp_outlives_a_bar(t):
-	CookTrial.forced = -1
-	CookTrial.reset()
-	CookTrial.reset()
-	var bar := CookTrial.new()
-	CookTrial.add("spot_on")
-	bar.free()
-	bar = CookTrial.new()
-	t.eq(CookTrial.xp, 10, "")
-	bar.free()
-	CookTrial.reset()
-
-
-func test_the_trial_is_on_from_the_project(t):
-	CookTrial.forced = -1
-	t.ok(CookTrial.is_on(), "tests run from the project folder")
-	t.ok(CookTrial.on_for(false), "")
-	t.ok(not CookTrial.on_for(true), "off in exported builds, debug or not")
-	CookTrial.forced = 0
-	t.ok(not CookTrial.is_on(), "")
-	CookTrial.forced = 1
-	t.ok(CookTrial.is_on(), "")
-	CookTrial.forced = -1
-
-
 # A board out of the tree draws a picture's pixel 6 units across; this is the game's board at that scale.
 func _board(dish: String) -> PrepBoard:
 	var board := PrepBoard.new()
@@ -131,8 +81,6 @@ func _board(dish: String) -> PrepBoard:
 
 
 func test_marks_sit_on_the_food(t):
-	CookTrial.forced = -1
-	CookTrial.reset()
 	for dish in PrepSteps.NEEDS:
 		var board := _board(dish)
 		board.measure_food()
@@ -147,8 +95,6 @@ func test_marks_sit_on_the_food(t):
 
 
 func test_a_rated_cut_pops_up_over_its_food(t):
-	CookTrial.forced = -1
-	CookTrial.reset()
 	var board := _board("garden_salad")
 	board.measure_food()
 	var x: float = board.steps.marks_of(1)[0]
@@ -165,25 +111,12 @@ func test_a_rated_cut_pops_up_over_its_food(t):
 
 
 func test_popups_fade(t):
-	CookTrial.forced = -1
-	CookTrial.reset()
 	var board := _board("fruit_cup")
 	board.measure_food()
 	var x: float = board.steps.marks_of(0)[0]
 	board.feed_press(Vector2(x, 0.6))
 	board._process(PrepBoard.POP + 0.01)
 	t.eq(board.popups, {}, "")
-	board.free()
-
-
-func test_nothing_pops_up_when_the_trial_is_off(t):
-	CookTrial.forced = 0
-	var board := _board("fruit_cup")
-	var x: float = board.steps.marks_of(0)[0]
-	board.feed_press(Vector2(x, 0.6))
-	t.eq(board.popups, {}, "")
-	t.eq([board.steps.marks, board.steps.spans], [[], []], "the board measures nothing")
-	CookTrial.forced = -1
 	board.free()
 
 

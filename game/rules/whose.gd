@@ -11,15 +11,20 @@ extends RefCounted
 const STAFF := "staff:"
 
 # What drivers say to thank someone, {by} being their name. made and grew are about them and the ones with _self are to them, when
-# it's them who handed it over. one is for a single thing that isn't hot, warm for what's hot or just baked, lots for more than one,
+# it's them who handed it over. ripper's for the best there is (Trades), one is for a single thing that isn't hot, warm for what's hot or just baked, lots for more than one,
 # and fresh for a crop just picked. served is to whoever handed it over, and took about whoever took the order. The last are for
 # seats they built, with seat for any of those.
 const LINES := {
 	"made": ["This is {by}'s work, isn't it? Beauty.", "Tell {by} good on 'em.", "{by} made this? Good stuff.", "Compliments to {by}, eh?"],
 	"one": ["Is this one of {by}'s?"],
+	"ripper": ["Ripper feed. Tell {by} from me.", "{by} made this? That's a ripper."],
+	"ripper_self": ["Ripper feed, {by}. Cheers.", "That's a ripper, {by}."],
 	"warm": ["Tell {by} it smells unreal."],
 	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
 	"warm_self": ["That smells unreal, {by}."],
+	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one plate, and "these are" for more or for chips.
+	"signature": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
+	"signature_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
 	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
 	"lots": ["{by} grew this lot? Looks a treat."],
 	"fresh": ["Straight out of {by}'s garden, eh?"],
@@ -116,6 +121,8 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	was.erase(player)
 	to.get_or_add("played_as", {}).erase(from)
 	FamiliarFaces.changed(to, from, player)
+	Trades.changed(to, from, player)
+	Perks.changed(to, from, player)
 
 
 # A broken save's are mended.
@@ -135,11 +142,15 @@ static func drop_bad(state: Dictionary) -> void:
 
 
 # What could be said for one of a customer's thanks (see Thanks.sold), before their name's in it. is_to_them is whether they're the
-# one being spoken to.
-static func lines_for(one: Dictionary, is_to_them: bool) -> Array:
+# one being spoken to, and is_signed whether a menu board has their name to it.
+static func lines_for(one: Dictionary, is_to_them: bool, is_signed := false) -> Array:
 	var kinds: Array = [one.how + "_self" if is_to_them and LINES.has(one.how + "_self") else one.how]
 	match one.how:
 		"made":
+			if Trades.grade_of(one) == Trades.RIPPER:
+				kinds.append("ripper_self" if is_to_them else "ripper")
+			if is_signed:
+				kinds.append("signature_self" if is_to_them else "signature")
 			var is_warm: bool = Dishes.is_hot(one.item) or Baking.is_home(one.item) and one.is_fresh
 			if is_warm:
 				kinds.append("warm_self" if is_to_them else "warm")

@@ -1,6 +1,6 @@
 # Trades, regulars and big nights
 
-**Status: approved by the owner on 25 December 2026** ("I approve it"). Steps 0, 1a and 1b are built. It was written from a talk with the owner, read by
+**Status: approved by the owner on 25 December 2026** ("I approve it"). Steps 0, 1a, 1b, 2a and 2b are built. It was written from a talk with the owner, read by
 a builder check and three reviewers, rewritten, and checked again by two more. *(owner)* marks what the owner said or chose before
 that. *(my call)* marks what I filled in. Every number not marked *(owner)* is my call, to be tuned by playing.
 
@@ -170,7 +170,7 @@ Perks help you **notice more, do more at once, or put your name to something**. 
 
 | **Cook** | First | Then |
 |---|---|---|
-| Kitchen | **What's wanted:** see what waiting drivers have ordered from anywhere at the stop | **Running low:** a nudge when a dish is down to its last two plates |
+| Kitchen | **What's wanted:** see what everyone in line is after, before they order, from anywhere at the stop. *(Everyone already sees the orders that have been taken)* | **Running low:** a nudge when a dish is down to its last two plates |
 | Fryer | **Good ear:** a nudge when your basket needs shaking or lifting | **Cook's clock:** see exactly how long your basket has left |
 | Name | The same two as the Baker | |
 
@@ -240,6 +240,10 @@ They come back one to three game days later in the same vehicle, trucks included
 
 - There's room for 6, and 2 more for each player who's been on in the last 14 real days, up to 24. Nobody's dropped because the
   room shrinks.
+- **One good cook can't have them all.** *(my call, added with step 2a)* With two or more friends playing lately, cooking stops bringing
+  one player more once they have half the room, or 8 if that's more.
+- **Plain food isn't the server's fault.** *(my call, added with step 2a)* Someone who only knows a friend for serving or building keeps
+  coming 75% of the time after Plain.
 - **Everyone gets one, cook or not.** If you have no regular yet, the third person that day who buys what you made or grew, is served
   by you, or sits on something you built becomes one. A place is always found.
 - **Being away doesn't cost you yours.** They can only drift off on a day when the player they know best has been on. If

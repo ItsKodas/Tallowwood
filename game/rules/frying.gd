@@ -13,8 +13,8 @@ extends RefCounted
 
 # In seconds on the cook clock from lowering. A shake of -1 means it never needs one.
 const FOODS := {
-	"cut_chips": {"makes": "hot_chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
-	"wings": {"makes": "chicken_wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
+	"cut_chips": {"makes": "hot_chips", "said": "chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
+	"wings": {"makes": "chicken_wings", "said": "wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
 }
 const BASKET := 4
 # The smoke alarm beeps from this long before the food burns until this long after.
@@ -22,6 +22,11 @@ const ALARM_BEFORE := 10.0
 const ALARM_AFTER := 5.0
 # Smoke rises from overcooked until this long after it burns.
 const SMOKES_AFTER := 20.0
+# How well a batch went: see how_well.
+const JUST_RIGHT := 6.0
+const OVERCOOKED_WELL := 0.25
+const UNSHAKEN := 0.4
+const HELPED_WELL := 0.7
 # How far a hotbox can be, middle to middle, for a lifted batch to tip into it.
 const HOTBOX_WITHIN := 2.5
 
@@ -133,18 +138,69 @@ static func waiting_words(fryer: Dictionary, now: float) -> String:
 	return LIFT_WORDS
 
 
-# How well a batch went, 0 to 1, if it were lifted now: 0.3 off for chips that weren't shaken and 0.4 off overcooked, and 0
-# once burnt.
-static func how_well(basket: Dictionary, now: float) -> float:
-	var at := stage(basket, now)
-	if at == BURNT:
-		return 0.0
-	var well := 1.0
+# Each basket this person lowered that wanted something between was and now, as [[id, "shake" or "lift"]], to be told once.
+static func crossed(state: Dictionary, fryers: Array, name: String, was: float, now: float) -> Array:
+	var out := []
+	for id in fryers:
+		var fryer: Variant = state.builds.get(id)
+		var basket: Dictionary = fryer.get("basket", {}) if fryer is Dictionary else {}
+		if not is_down(basket) or _times(basket).is_empty() or basket.get("down_by", "") != name:
+			continue
+		if stage(basket, now) == COOKED and stage(basket, was) == RAW:
+			out.append([id, "lift"])
+		elif is_shake_due(basket, now) and not is_shake_due(basket, was):
+			out.append([id, "shake"])
+	return out
+
+
+# How long's left to do what a basket wants, for somebody with the Cook's clock: "25s to go", "best for 6s", "overcooks in 14s". "" while
+# there's nothing to do, or once it's burnt.
+static func left_words(basket: Dictionary, now: float) -> String:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket):
+		return ""
+	var s := seconds_in(basket, now)
+	match stage(basket, now):
+		RAW:
+			return "%ds to go" % ceili(times.cooked - s) if is_shake_due(basket, now) else ""
+		COOKED:
+			var best: float = times.cooked + JUST_RIGHT - s
+			return "best for %ds" % ceili(best) if best > 0.0 else "overcooks in %ds" % ceili(times.over - s)
+		OVERCOOKED:
+			return "burns in %ds" % ceili(times.burnt - s)
+	return ""
+
+
+# All of it: "Shake in 12s", "Shake now, 25s to go", "Lift in 24s", "Lift now, best for 6s".
+static func clock_words(basket: Dictionary, now: float) -> String:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket) or stage(basket, now) == BURNT:
+		return ""
+	var s := seconds_in(basket, now)
+	if stage(basket, now) != RAW:
+		return "Lift now, " + left_words(basket, now)
+	if is_shake_due(basket, now):
+		return "Shake now, " + left_words(basket, now)
 	if needs_shake(basket) and not basket.has("shaken_by"):
-		well -= 0.3
-	if at == OVERCOOKED:
-		well -= 0.4
-	return clampf(well, 0.0, 1.0)
+		return "Shake in %ds" % ceili(times.shake - s)
+	return "Lift in %ds" % ceili(times.cooked - s)
+
+
+# How well a batch went, 0 to 1, if it were lifted now. It's as good as it gets for JUST_RIGHT seconds, and down to half that as it
+# overcooks. Overcooked it's never more than OVERCOOKED_WELL, and burnt it's nothing. UNSHAKEN comes off chips that weren't shaken.
+# is_helped is when it's not whoever lowered it, and then it's at least HELPED_WELL till it overcooks, so lifting a friend's can't hurt.
+static func how_well(basket: Dictionary, now: float, is_helped := false) -> float:
+	var at := stage(basket, now)
+	if at == RAW or at == BURNT:
+		return 0.0
+	var well := OVERCOOKED_WELL
+	if at == COOKED:
+		var times := _times(basket)
+		var late := maxf(seconds_in(basket, now) - times.cooked - JUST_RIGHT, 0.0)
+		well = 1.0 - 0.5 * late / (times.over - times.cooked - JUST_RIGHT)
+	if needs_shake(basket) and not basket.has("shaken_by"):
+		well = maxf(well - UNSHAKEN, 0.0)
+	return maxf(well, HELPED_WELL) if is_helped and at == COOKED else well
 
 
 # Whether some of this dish is on its way out of the fryer: in the oil and not burnt yet, or lifted, hanging and still hot.

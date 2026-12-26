@@ -3,11 +3,13 @@ extends RefCounted
 
 # The people who come back, in state.faces: {their number: {kind, visits, knows, own, had, due}}. kind is what they drive, and their
 # look and name are kept in state.known. knows is {player's id (Whose): {n: visits that player was part of, and of those, made, served
-# and built: how many they made or grew something for them, served them, or built where they sat}}. own is whoever was promised them,
-# or "". had is {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them
-# one of these is their first.
-# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said}}: how many
-# people had something of theirs while they were away, and the last few things said about them, as {who, words}.
+# and built: how many they made or grew something for them, served them, or built where they sat}}. Once they've had something of a player's,
+# knows has ate too, {item: visits they had one of theirs on} (Regulars._note_ate). own is whoever was promised them, or "". had is
+# {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them one of these is
+# their first.
+# state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up}}: how many
+# people had something of theirs while they were away, the last few things said about them, as {who, words}, and any levels they got to,
+# as {trade: level}.
 
 # A friend who's played in this long counts as one of who plays here.
 const LATELY := 14.0 * 24.0 * 60.0 * 60.0
@@ -29,6 +31,8 @@ const COMES := Vector2(7.0, 20.0)
 const LOST := 10.0 * 24.0
 const MOST_SAID := 3
 const DID := ["made", "served", "built"]
+# How many of the things they've had of somebody's are named.
+const MOST_ATE := 2
 
 # The real time, in seconds, which checks can set.
 static var clock := func() -> float: return Time.get_unix_time_from_system()
@@ -91,6 +95,41 @@ static func has_one(state: Dictionary, player: String) -> bool:
 	return state.get("faces", {}).values().any(func(face): return not is_lost(state, face) and player in best(state, face))
 
 
+# The number of everyone who's had something this player made or grew and still comes, whoever's due soonest first.
+static func theirs(state: Dictionary, player: String) -> Array:
+	var faces: Dictionary = state.get("faces", {})
+	var ids := faces.keys().filter(func(id): return knows(faces[id], player).made > 0 and not is_lost(state, faces[id]))
+	ids.sort_custom(func(a, b): return faces[a].due < faces[b].due or faces[a].due == faces[b].due and a < b)
+	return ids
+
+
+# What they've had of a player's, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go together.
+# A save from before that was kept only knows how many times.
+static func ate_words(face: Dictionary, player: String) -> String:
+	var known := knows(face, player)
+	var ate: Dictionary = known.get("ate", {})
+	if ate.is_empty():
+		return "Had yours once" if known.made == 1 else "Had yours %d times" % known.made
+	var times := {}
+	for item: String in ate:
+		var called: String = Promotion.one_words(item) if Pastries.is_baked(item) else Things.some(item, 1).trim_prefix("1 ")
+		times[called] = times.get(called, 0) + ate[item]
+	var items := times.keys()
+	items.sort_custom(func(a, b): return times[a] > times[b] or times[a] == times[b] and a < b)
+	var said := items.slice(0, MOST_ATE).map(func(called): return "%s x%d" % [called, times[called]])
+	if items.size() > MOST_ATE:
+		said.append("and %s" % ("1 other thing" if items.size() == MOST_ATE + 1 else "%d other things" % (items.size() - MOST_ATE)))
+	var out := ", ".join(said)
+	return out.left(1).to_upper() + out.substr(1)
+
+
+static func due_words(state: Dictionary, face: Dictionary) -> String:
+	var days := int(face.due / 24.0) - int(state.day)
+	if face.due <= hours(state):
+		return "Any time now"
+	return "Due today" if days <= 0 else "Due tomorrow" if days == 1 else "Due in %d days" % days
+
+
 static func hours(state: Dictionary) -> float:
 	return state.day * 24.0 + state.hour
 
@@ -120,9 +159,12 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 		if face.knows.has(from):
 			var was: Dictionary = face.knows[from]
 			face.knows.erase(from)
-			var now := knows(face, player).duplicate()
-			for field in was:
-				now[field] = now.get(field, 0) + was[field]
+			var now := knows(face, player).duplicate(true)
+			for field: String in ["n"] + DID:
+				now[field] = now.get(field, 0) + was.get(field, 0)
+			for item: String in was.get("ate", {}):
+				var ate: Dictionary = now.get_or_add("ate", {})
+				ate[item] = ate.get(item, 0) + was.ate[item]
 			# No more than they've been here.
 			now.n = mini(now.n, face.visits)
 			face.knows[player] = now
@@ -133,7 +175,12 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	var missed: Dictionary = to.get("missed", {})
 	if missed.has(from):
 		var more: Dictionary = missed.get(player, {"many": 0, "said": []})
+		var up := _ups(missed[from])
+		for trade: String in _ups(more):
+			up[trade] = maxi(more.up[trade], up.get(trade, 0))
 		missed[player] = {"many": more.many + missed[from].many, "said": (missed[from].said + more.said).slice(-MOST_SAID)}
+		if not up.is_empty():
+			missed[player].up = up
 		missed.erase(from)
 
 
@@ -152,6 +199,10 @@ static func drop_bad(state: Dictionary) -> void:
 				var known := {"n": _whole(one.knows[player].get("n"))}
 				for field in DID:
 					known[field] = _whole(one.knows[player].get(field))
+				var ate: Variant = one.knows[player].get("ate")
+				for item in ate if ate is Dictionary else {}:
+					if item is String and Things.ITEMS.has(item) and _whole(ate[item]) > 0:
+						known.get_or_add("ate", {})[item] = _whole(ate[item])
 				face.knows[player] = known
 		for item in one.had:
 			if item is String and (Things.ITEMS.has(item) or Dishes.is_dish(item)):
@@ -170,7 +221,20 @@ static func drop_bad(state: Dictionary) -> void:
 		if player is String and all[player] is Dictionary:
 			var said: Variant = all[player].get("said")
 			missed[player] = {"many": _whole(all[player].get("many")), "said": (said if said is Array else []).filter(func(one): return one is Dictionary and one.get("who") is String and one.get("words") is String).slice(-MOST_SAID)}
+			var up := _ups(all[player])
+			if not up.is_empty():
+				missed[player].up = up
 	state.missed = missed
+
+
+# The levels somebody reached while they were away (Regulars.note_level), {trade: level}, whatever isn't one left out.
+static func _ups(missed: Dictionary) -> Dictionary:
+	var out := {}
+	var up: Variant = missed.get("up")
+	for trade in up if up is Dictionary else {}:
+		if Trades.NAMES.has(trade) and up[trade] is int and up[trade] > 1 and up[trade] <= Trades.MOST:
+			out[trade] = up[trade]
+	return out
 
 
 static func _whole(value: Variant) -> int:

@@ -39,7 +39,9 @@ func _init() -> void:
 # Each order as [dish, where, state], oldest first, at most MealOrders.MOST_LINES of them, then [MealOrders.MORE] for the rest.
 # Over that many, the ones shown are every Out of it order first (the oldest, if there are more than fit), then the oldest of
 # the rest, all shown oldest first.
-static func lines(state: Dictionary) -> Array:
+# line is what those in line are after (MealOrders.in_line), {} for whoever isn't shown it: the most wanted go under the orders, as many as
+# there's room for.
+static func lines(state: Dictionary, line := {}) -> Array:
 	var orders: Dictionary = state.get("meal_orders", {})
 	var ids := MealOrders.in_order(orders)
 	var shown := ids
@@ -50,6 +52,10 @@ static func lines(state: Dictionary) -> Array:
 	var out := shown.map(func(id): return line_of(orders[id]))
 	if shown.size() < ids.size():
 		out.append([MealOrders.MORE % (ids.size() - shown.size())])
+	var wanted := line.keys()
+	wanted.sort_custom(func(a, b): return line[a] > line[b] or line[a] == line[b] and a < b)
+	for dish: String in wanted.slice(0, maxi(MealOrders.MOST_LINES - out.size(), MealOrders.LEAST_IN_LINE)):
+		out.append([MealOrders.dish_words(dish), MealOrders.IN_LINE, "x%d" % line[dish]])
 	return out
 
 
@@ -62,9 +68,9 @@ static func line_of(order: Dictionary) -> Array:
 	return [MealOrders.dish_words(order.dish), order.where, said]
 
 
-# Shown while there are orders and is_shown. Drawn again only when the lines have changed.
-func refresh(state: Dictionary, is_shown: bool) -> void:
-	var now := lines(state) if is_shown else []
+# Shown while there are orders, or anyone in line to show, and is_shown. Drawn again only when the lines have changed.
+func refresh(state: Dictionary, is_shown: bool, line := {}) -> void:
+	var now := lines(state, line) if is_shown else []
 	visible = not now.is_empty()
 	if now == _lines:
 		return

@@ -112,6 +112,9 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var plates: Array = person.get("plates", [])
 	var warm := soonest_plate(person)
 	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0].dish, "count": plates.size()} if not plates.is_empty() else off]
+	# How good each is, when they're all the same dish.
+	if not plates.is_empty() and plates.all(func(plate): return plate.dish == plates[0].dish):
+		shown = [Bag.with_lots(shown[0], plates.map(func(plate): return {"count": 1, "grade": Trades.grade_of(plate)} if Trades.grade_of(plate) > 0 else {"count": 1}))]
 	if off_hand.slots != shown:
 		off_hand.slots = shown
 	if off_hand.warm != warm:

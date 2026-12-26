@@ -12,7 +12,7 @@
 
 ## The page
 
-The Today tab becomes **Money**. The four lines go. The graph and the day under it say all of it, and what today's staff will cost by tonight sits beside the wages so far.
+The Today tab becomes **Money**. The four lines go. The graph and the day under it say all of it, with the wages so far and what they'll be by tonight at the top, where they're seen without scrolling.
 
 - **The graph** stays put at the top. Each day is one bar: what came in goes up in green, what went out goes down in red, and a cream line joins each day's profit across the bars, so you can see how the place is going. (The joined line was the owner's change, 26 December 2026.) Up and down say it as well as the colours do. The last stretch, to today, is dotted.
 - **A day so big it would flatten the rest** (a $1,460 pile of glass) is cut off with a torn end and has its real figure written on it. If its profit is off the graph too, the line goes to the edge and ends in an arrow there, then comes back for the next day.
@@ -53,7 +53,7 @@ The Today tab becomes **Money**. The four lines go. The graph and the day under 
 
 ## How it's built
 
-- **`rules/books.gd`** (`Books`): `state.books` is `{day, today, days}`, with the last 14 finished days. A day is what sold (`{item: [many, taken, cost]}`), what came in and went out by kind, and waste. Costs are kept in whole cents and rounded only to show.
+- **`rules/books.gd`** (`Books`): `state.books` is `{today, days}`, with the last 13 finished days, so the graph is 14 with today's. A day is what sold (`{item: [many, taken, cost]}`), what came in and went out by kind, and waste. Costs are kept in whole cents and rounded only to show.
 - **`sim/stock_costs.gd`** (`StockCosts`), the host's: `state.stock_costs`, `{item: {many, cents}}`, where `many` is how many of them carry a cost. It hears of goods bought (as a pallet lands), things made or crafted, sales, waste and the end of the day. It's called beside `StaffWorth`, which it doesn't change.
   - A share is worked out as if the goods were still there. Sales take them first, so they're counted back in. The count takes in plates in hands, what staff carry, fryers, ovens, benches and bins.
   - A burnt oven tray comes off the baked thing, and a burnt basket off what went in raw, since that's where each cost sits by then.
@@ -75,3 +75,17 @@ One fresh reviewer checked the first draft against the code on 26 December 2026.
 It then checked the fixes and found four smaller things, which are in the design too: orders called off the same day, which goods count as stock, food taken back out of a bin, and "Sales made" reading as takings.
 
 Left as it is: if there isn't enough money for everyone's wages, today's profit jumps up at bedtime, because someone leaves unpaid. The profit at the top of the screen does that already.
+
+### Once it was built
+
+Two fresh reviewers checked the build the same day, one on the sums, co-op and saves, and one on the page itself. Neither found a wrong sum. What they did find, and what changed:
+
+- The page grew and shrank with its list, so the graph moved as you picked days and the next click missed. It's one height now.
+- Two big days weren't both torn off, and a merely good day was. A day is torn if it's over four times the middle day's, with a gap below it, and no more than a third of them are.
+- Small windows ran the numbers together, and side by side figures on torn bars overlapped.
+- Tonight's wages were off the bottom of the list. They're at the top too.
+- Every sale made a long list again from nothing. Rows are kept now.
+- An old order for something its shop has stopped selling lost its cost, and a sold thing that's no longer in the game dropped off the page.
+- Hovering a day says its profit, and hovering a name that's been cut short says all of it.
+
+No new tests cover the sums, as the owner asks for those. The checks were throwaway scripts.
