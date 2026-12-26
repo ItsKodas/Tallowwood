@@ -63,7 +63,7 @@ Over a whole year that's the same rain as now. The share in each season follows 
 | 100 tiles, 60 beds, the corrugated tank | 1 | 0 | 2 | 2 | 1 |
 | 100 tiles, 100 beds, the corrugated tank | 4 | 1 | 9 | 7 | 4 |
 
-**Sprinklers feel it most.** A garden that's all on sprinklers from the old tank would run short on about 11 to 13 days of a winter. So winter's a reason to buy the bigger tank, and it isn't a disaster without one: ponds never run dry for a can, Merv still brings the truck, and a crop only dies after seven days without water.
+**Sprinklers feel it most.** A garden that's all on sprinklers from the old tank would run short on about 11 to 13 days of a winter. **Left alone, that can kill beds:** in more than half of winters some would go seven days dry, against about a quarter of the time in weather like today's. So the morning card says when beds are two days from dying, with a button to ring Merv for water. Winter's a reason to buy the bigger tank, and a crew that looks at the card gets by without one: ponds never run dry for a can, Merv still brings the truck, and a crop only dies after seven days without water.
 
 ## The date on screen
 
@@ -118,14 +118,14 @@ They follow what's grown around here, bent a little so every season has a full g
 - **Fields:** a field set to a crop that's out of season waits for it. If the field has other crops in its list, those fill the space until then. The season's first morning card offers a stand-in for any field with nothing to grow, so a one-crop paddock doesn't just go quiet. Soil that's waiting for its crop doesn't wear away.
 - **Staff** plant what your menu needs out of what can grow, and only order those seeds. They don't order food, so the morning card names any dish they're about to run out of, with a button to order from Kerr's or take it off the menu.
 - **Growers** learn the same way from the new crops, which come out Plain, Good or Ripper like the rest.
-- **Your shelves:** drivers look for what's in season, plus whatever you've got out. Four more crops would otherwise mean a small garden sold a third less.
+- **Your shelves:** drivers look for what's in season, and lean towards whatever you've got out, so each crop sells about as well as it does now. Without that, four more crops would mean a small garden sold a third less, and spring, with the most in season, would be the worst time to sell.
 
 ### Keeping your menu going
 
 Any path has to work all year. Three things see to that:
 
 1. **Every season has at least four dishes you can grow for,** and something for the oven. See below.
-2. **Kerr's still sells you anything, all year,** at twice the sign's price, new crops included. A dish made from bought-in produce about breaks even. So you can keep the dish you're known for on the menu out of season, and it's the tips and the regulars that make it worth it.
+2. **Kerr's still sells you fruit and veg, all year,** at twice the sign's price, new crops included. A dish made from bought-in produce about breaks even. So you can keep the dish you're known for on the menu out of season, and it's the tips and the regulars that make it worth it.
 3. **What you grow in season keeps.** Wheat never goes off, so a bakery can fill a shed before summer. Kerr's gets flour too, at $8 a bag, so nobody has to. A loaf baked from it costs $4, the same as Kerr's asks for one already baked.
 
 ## New dishes
@@ -138,7 +138,7 @@ Any path has to work all year. Three things see to that:
 | Melon cup | 1 watermelon, 1 pineapple | 8 | $9 | 1.9 times |
 | Sweet potato chips | 4 sweet potatoes, cut and fried | 4 | $8 | 2.0 times |
 
-Today's dishes make 1.8 to 2.2 times what's in them, so none of these wins. No new pastry fillings for now: three more would take the game from 864 kinds of pastry to 1,804.
+Today's dishes make 1.8 to 2.2 times what's in them, apart from chicken wings at 1.2, so none of these wins. No new pastry fillings for now: three more would take the game from 864 kinds of pastry to 1,804.
 
 | What you can make from this season's garden | Autumn | Winter | Spring | Summer |
 |---|---|---|---|---|
@@ -146,11 +146,11 @@ Today's dishes make 1.8 to 2.2 times what's in them, so none of these wins. No n
 | **Sandwiches** | Salad | Beetroot | Salad, beetroot | (the wrap, or lettuces from Kerr's) |
 | **Fruit** | (pineapples on the shelf) | Fruit cup | Fruit cup | Melon cup |
 | **Fryer** | Hot chips, sweet potato chips | Hot chips | Hot chips | Sweet potato chips |
-| **Oven** | Bread and pastries | Bread and pastries | Bread and pastries | Pastries, and bread from stored wheat |
+| **Oven** | Bread and pastries | Bread and pastries | Bread and pastries | Bread and pastries, from stored wheat or Kerr's flour |
 
 **What people feel like:** in summer, hungry drivers are half as likely again to have a cold dish in mind, and in winter a hot one. It evens out over the year.
 
-**With eleven dishes instead of six,** a driver still arrives happy with about half of them. A menu of two suits 82 in 100 of them (80 now), and a menu of four 98 (100 now). Each new dish also gets its place in what people want at breakfast, lunch and tea.
+**With eleven dishes instead of six,** a driver arrives happy with six of them, where it's three now. (The game rounds half down today, which would make it five and cost small menus the most, so it has to round up.) A menu of two suits 82 in 100 of them (80 now), and a menu of four 98 (100 now). Each new dish also gets its place in what people want at breakfast, lunch and tea.
 
 ## What it looks like
 
@@ -207,7 +207,7 @@ The sign and the haze come first, on their own. Then the fire gets a rough trial
 - Day 1 was the first of Autumn. A save on day 57 opens on Winter 27, and one on day 130 opens in Year 2, on Autumn 10.
 - Everything in the ground finishes growing. Fields wait or fill as above. Smoko's front page that morning says the seasons have come to the district, and what's in the ground now.
 - Weather changes from the next morning, so rain that's already in the tank stays there.
-- Food, storage and tills don't change. The new dishes are off old menus until somebody ticks them, as with anything new.
+- Food, storage and tills don't change. New dishes are off old menus until somebody ticks them. A till set to Every dish takes them as they're discovered, as it does now, and Every dish comes to mean what's in season or what you have the makings of, so it never nags about the rest.
 
 ## What's ours
 
@@ -221,7 +221,7 @@ The sign and the haze come first, on their own. Then the fire gets a rough trial
 
 | Risk | What we do about it |
 |---|---|
-| **It nags.** Every season takes something away | Each one opens two or three crops as others close. Nothing dies, and Kerr's always has the rest |
+| **It nags.** Every season takes something away | Each one opens two or three crops as others close. Summer's the tightest: five close and two open, but tomatoes, pumpkins and corn carry on through it. Nothing dies, and Kerr's always has the rest |
 | Winter's just worse | It opens strawberries and beetroot, and hot food sells better. Only the tank asks more of you |
 | A stop built on one crop | It can store it, buy it in, or have the next crop lined up in the same field |
 | A year's too long, and nobody sees summer | A crew of friends gets there in about nine three-hour nights. If playtests say that's too slow, 30 days is one number |
@@ -256,11 +256,11 @@ Steps 1, 2a and 2b go out together, since a year that changes nothing you can pl
 
 ## For whoever builds it
 
-- One rule, `can_plant_now(crop, day)`, asked everywhere something's planted or ordered: `paddocks.gd` (which keeps its strips worked out), `seed_orders.gd`, `planting.gd`, `farming.gd`, `field_notes.gd` and `watering.gd`.
-- Weather by season needs the day it began kept in the save (`seasons_from`) and a new `RECIPE` in `weather.gd`, or rain that's already fallen on an old save changes. `RAIN_A_DAY` goes by season.
-- `Dishes.ALL` is the cold list then the hot list, and a dish is sent as its place in it, so it becomes a list of its own with new ones on the end. `SAVE_FORMAT` goes to 10.
+- One rule, `can_plant_now(crop, day)`, asked everywhere something's planted or ordered: `paddocks.gd` (which keeps its strips worked out), `seed_orders.gd`, `planting.gd`, `farming.gd`, `field_notes.gd`, `watering.gd`, and `farmhands.gd`, where staff choose, fetch and plant.
+- Weather by season needs the day it began kept in the save (`seasons_from`) and a new `RECIPE` in `weather.gd`, or rain that's already fallen on an old save changes. `Weather.day_of` and what it remembers only know the save's number and the day, so everything that asks it has to pass that on. `RAIN_A_DAY` goes by season.
+- `Dishes.ALL` is the cold list then the hot list, and a dish is sent as its place in it, so it becomes a list of its own with new ones on the end. `SAVE_FORMAT` goes to 10, and `OPENS` in `session.gd` gets a 10.
 - New goods go on the end of `Things.GOODS`, which has to stay short of 1,000 (`Traffic.DISHES_FROM`). New food needs its rows in `ages.gd`.
-- `Traffic._pick_wants` picks two from all produce today. It should pick from the season's crops and what's on sale.
+- `Traffic._pick_wants` picks two from all produce today, and there's a second pick further down (`_buy` and what's near it, about line 3671). Both should pick from the season's crops, leaning towards what's on sale.
 - The day's also written in the delete question and under the money graph.
 - Look at: how long the game takes to start, whether the farmer who visits has tomatoes in winter, and what Dot's shop shows.
 
@@ -283,4 +283,6 @@ Two fresh critics read the first draft, one as a friend in the crew and one on t
 
 **Where I didn't go as far as they said:** one wanted three dishes, not five. With three, a sandwich shop would have nothing of its own to make in winter, and the game's rule is that any kind of business works all year.
 
-These fixes haven't been back to a critic yet.
+A third reviewer then checked these fixes and ran the numbers again. They found the menu figures were wrong because the game rounds down, that winter could kill beds on sprinklers without warning, and that spring would thin out shelf sales. Those are fixed above, and nobody's checked that last round.
+
+**Something it turned up that isn't about seasons:** pastries with chicken in them already make good money from bought-in food alone. Six butter chicken rolls cost about $52 to buy in and sell for $96. That's true today.
