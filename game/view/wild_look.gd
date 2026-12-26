@@ -16,10 +16,16 @@ const JACARANDA_LEAVES := [Color("7fa65a"), Color("92b668"), Color("6f9650")]
 const JACARANDA_BARK := Color("9a8272")
 const BUSH_LEAVES := [Color("6a9250"), Color("86a85c"), Color("9db866")]
 const GRASS_BLADES := [Color("8fae55"), Color("a9bd62"), Color("74974c"), Color("c0b572")]
+# Greener, as there are three times as many in long grass, and darker down where each comes up.
+const LONG_GRASS := [Color("7c9e4e"), Color("8fae55"), Color("668c49"), Color("a9bd62")]
+const ROOT := Color("5f8748")
+const SEEDS := [Color("98a860"), Color("a9b872")]
 const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
 const THISTLE := Color("a65fb0")
 # These are too thin to have a dark line or a shadow.
 const FINE := ["grass", "weeds", "flowers"]
+# What comes up short and gets longer. Flowers are out from the start, so they never look like grass.
+const GROWS := ["grass", "weeds"]
 # What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
 const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}, "jacaranda": {"low": 2.5, "high": 3.4, "wide": 2.1}}
 # How high the top of each that moves in the wind is. See wind.gdshaderinc.
@@ -33,7 +39,7 @@ const LEAF_LOOSE := [[Vector2.ZERO, Vector2(0.45, 0.0), Vector2(0.45, 0.0)], [Ve
 
 
 static func material(what: String) -> Material:
-	return Blocks.wild_fine() if what in FINE else Blocks.bush() if what == "bush" else Blocks.sapling() if what == "sapling" else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
+	return Blocks.blades() if what in FINE else Blocks.bush() if what == "bush" else Blocks.sapling() if what == "sapling" else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
 
 
 static func mesh(what: String, variant: int) -> Mesh:
@@ -45,6 +51,20 @@ static func standing(cell: Vector2i, what: String) -> Dictionary:
 	var placed := WildBody.placed(cell, what)
 	var foot := Vector3(placed.foot.x, 0.0, placed.foot.y)
 	return {"variant": placed.variant, "transform": Transform3D(Basis(Vector3.UP, placed.turn).scaled(Vector3.ONE * placed.size), foot)}
+
+
+# The same, as it's drawn: grass and weeds are longer in some places than others. grown is how far a new one has come up, from 0 to 1.
+# Tall as well as big would be bigger all over, so it's only as wide as it was. See blades.gdshader.
+static func drawn(cell: Vector2i, what: String, grown := 1.0) -> Dictionary:
+	var out := standing(cell, what)
+	if what in GROWS:
+		out.transform.basis.y *= length_at(cell) * grown
+	return out
+
+
+# How long full-grown grass is here, from 0 to 1.
+static func length_at(cell: Vector2i) -> float:
+	return clampf(0.66 + 0.27 * sin(cell.x * 0.53 + cell.y * 0.31) + 0.22 * sin(cell.y * 0.71 - cell.x * 0.23 + 1.3), 0.35, 1.0)
 
 
 static func _make(what: String, variant: int) -> Mesh:
@@ -77,26 +97,8 @@ static func _make(what: String, variant: int) -> Mesh:
 				var size := Vector3(0.66, 0.48, 0.62) * luck.randf_range(0.8, 1.05)
 				blocks.lump(spot, size, BUSH_LEAVES[i % 3])
 				_hang(blocks, loose, luck, spot, size, BUSH_LEAVES[i % 3], 9, 0.08, 0.12)
-		"grass":
-			for i in 11:
-				_blade(blocks, luck, 0.36, luck.randf_range(0.28, 0.62), GRASS_BLADES[luck.randi() % GRASS_BLADES.size()])
-		"weeds":
-			for i in 7:
-				_blade(blocks, luck, 0.24, luck.randf_range(0.16, 0.34), WEED_LEAVES[i % 2], 0.09)
-			for i in 2:
-				var foot := Vector3(luck.randf_range(-0.2, 0.2), 0.0, luck.randf_range(-0.2, 0.2))
-				blocks.tube(foot, 0.5, 0.025, 0.02, WEED_LEAVES[0], 3)
-				blocks.lump(foot + Vector3.UP * 0.53, Vector3(0.13, 0.15, 0.13), THISTLE, 5)
-		"flowers":
-			for i in 4:
-				_blade(blocks, luck, 0.3, luck.randf_range(0.15, 0.3), GRASS_BLADES[2])
-			var color: Color = Paint.FLOWERS[variant % Paint.FLOWERS.size()]
-			for i in 6:
-				var foot := Vector3(luck.randf_range(-0.34, 0.34), 0.0, luck.randf_range(-0.34, 0.34))
-				var high := luck.randf_range(0.24, 0.42)
-				blocks.tube(foot, high, 0.02, 0.02, Paint.STALK, 3)
-				blocks.box(foot + Vector3.UP * high, Vector3(0.14, 0.06, 0.14), color)
-				blocks.box(foot + Vector3.UP * (high + 0.04), Vector3(0.06, 0.04, 0.06), Color("ef8a2c"))
+		"grass", "weeds", "flowers":
+			return _blades(what, variant, luck)
 		"rock":
 			for i in 4:
 				var wide := luck.randf_range(0.26, 0.44)
@@ -231,6 +233,40 @@ static func _log(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 	blocks.lump(Vector3(-0.08, 0.38, 0.1), Vector3(0.2, 0.08, 0.5), BUSH_LEAVES[2], 5)
 
 
-static func _blade(blocks: Blocks, luck: RandomNumberGenerator, spread: float, high: float, color: Color, wide := 0.055) -> void:
-	var lean := Basis(Vector3(luck.randf() - 0.5, 0.0, luck.randf() - 0.5).normalized(), luck.randf_range(0.05, 0.5))
-	blocks.tube(Vector3(luck.randf_range(-spread, spread), 0.0, luck.randf_range(-spread, spread)), high, wide, 0.01, color, 3, lean)
+static func _blades(what: String, variant: int, luck: RandomNumberGenerator) -> Mesh:
+	var blades := Blades.new()
+	match what:
+		"grass":
+			for i in 34:
+				blades.blade(_foot(luck, 0.6), luck.randf_range(0.36, 0.78), _lean(luck, 0.26), luck.randf_range(0.05, 0.085), ROOT, LONG_GRASS[luck.randi() % 4])
+			for i in 2:
+				var foot := _foot(luck, 0.5)
+				var high := luck.randf_range(0.72, 0.92)
+				var lean := _lean(luck, 0.2)
+				blades.blade(foot, high, lean, 0.03, ROOT, SEEDS[0]).head(foot, 0.78, 1.04, high, lean, 0.07, SEEDS[1])
+		"weeds":
+			for i in 14:
+				blades.blade(_foot(luck, 0.42), luck.randf_range(0.18, 0.42), _lean(luck, 0.24), 0.11, ROOT, WEED_LEAVES[i % 2], 2)
+			for i in 3:
+				var foot := _foot(luck, 0.3)
+				var lean := _lean(luck, 0.1)
+				blades.blade(foot, 0.6, lean, 0.04, ROOT, WEED_LEAVES[0]).head(foot, 0.88, 1.12, 0.6, lean, 0.17, THISTLE)
+		"flowers":
+			for i in 12:
+				blades.blade(_foot(luck, 0.45), luck.randf_range(0.16, 0.36), _lean(luck, 0.16), 0.055, ROOT, GRASS_BLADES[i % 3], 2)
+			var color: Color = Paint.FLOWERS[variant % Paint.FLOWERS.size()]
+			for i in 7:
+				var foot := _foot(luck, 0.4)
+				var high := luck.randf_range(0.28, 0.5)
+				var lean := _lean(luck, 0.1)
+				blades.blade(foot, high, lean, 0.035, ROOT, Paint.STALK, 2)
+				blades.head(foot, 0.84, 1.16, high, lean, 0.17, color).head(foot, 0.97, 1.06, high, lean, 0.06, Color("ef8a2c"))
+	return blades.mesh()
+
+
+static func _foot(luck: RandomNumberGenerator, spread: float) -> Vector2:
+	return Vector2(luck.randf_range(-spread, spread), luck.randf_range(-spread, spread))
+
+
+static func _lean(luck: RandomNumberGenerator, far: float) -> Vector2:
+	return Vector2.from_angle(luck.randf() * TAU) * luck.randf_range(0.2, 1.0) * far

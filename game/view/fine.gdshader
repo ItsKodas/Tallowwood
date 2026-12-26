@@ -5,9 +5,6 @@ render_mode diffuse_lambert, specular_disabled, depth_draw_never, shadows_disabl
 #include "indoors.gdshaderinc"
 #include "cutaway.gdshaderinc"
 #include "night.gdshaderinc"
-#include "season.gdshaderinc"
-// How much of the season its green takes on: all of it for grass.
-uniform float turns = 0.0;
 uniform float lamps = 0.0;
 // Nothing people use is ever quite black, however dark it gets.
 uniform float lift = 0.13;
@@ -15,7 +12,7 @@ uniform float lift = 0.13;
 varying vec3 spot;
 
 void vertex() {
-	COLOR.rgb = pow(in_season(COLOR.rgb, turns), vec3(2.2));
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

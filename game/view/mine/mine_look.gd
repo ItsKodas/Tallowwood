@@ -473,7 +473,7 @@ func _plant() -> void:
 			roll -= GROWS[what]
 			if roll < 0.0:
 				if not WildLook.THINS.has(what) or _is_clear_of_floor(cell):
-					var stands := WildLook.standing(cell, what)
+					var stands := WildLook.drawn(cell, what)
 					alike.get_or_add([what, stands.variant], []).append([cell, stands.transform])
 				break
 	for key: Array in alike:

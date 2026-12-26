@@ -154,7 +154,7 @@ func _grow() -> void:
 		var is_way := WAY_IN.has_point(cell) or cell.y >= Mine.YARD.end.y - 2 and cell.x >= WAY_IN.position.x - 1
 		if luck.randf() < GRASS * (0.12 if is_way else 1.0):
 			var what := "grass" if luck.randf() < 0.85 else "weeds"
-			var stands := WildLook.standing(cell, what)
+			var stands := WildLook.drawn(cell, what)
 			alike.get_or_add([stands.variant, what], []).append(stands.transform)
 	for key: Array in alike:
 		var many := MultiMesh.new()

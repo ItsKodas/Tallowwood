@@ -233,14 +233,14 @@ static func tufts(which: int) -> Mesh:
 	return Blocks.keep("soil tufts %d" % which, func():
 		var dice := RandomNumberGenerator.new()
 		dice.seed = which * 7919 + 77
-		var blocks := Blocks.new()
+		var blades := Blades.new()
 		for i in 3:
-			var foot := Vector3(dice.randf_range(-0.4, 0.4), 0.0, dice.randf_range(-0.4, 0.4))
+			var foot := Vector2(dice.randf_range(-0.4, 0.4), dice.randf_range(-0.4, 0.4))
 			for blade in dice.randi_range(2, 4):
-				var lean := Basis(Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU), dice.randf_range(0.1, 0.5))
-				var at := foot + Vector3(dice.randf_range(-0.05, 0.05), 0.0, dice.randf_range(-0.05, 0.05))
-				blocks.tube(at, dice.randf_range(0.1, 0.24), 0.04, 0.01, WildLook.GRASS_BLADES[dice.randi() % WildLook.GRASS_BLADES.size()], 3, lean)
-		return blocks.mesh(Blocks.wild_fine()))
+				var at := foot + Vector2(dice.randf_range(-0.05, 0.05), dice.randf_range(-0.05, 0.05))
+				var tip: Color = WildLook.GRASS_BLADES[dice.randi() % WildLook.GRASS_BLADES.size()]
+				blades.blade(at, dice.randf_range(0.12, 0.26), Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.01, 0.1), 0.06, WildLook.ROOT, tip, 2)
+		return blades.mesh())
 
 
 # The same rows in wet or dry earth.

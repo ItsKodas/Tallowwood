@@ -21,7 +21,7 @@ var _wild := {}
 var _pieces := {}
 var _around := []
 var _changed := {}
-# Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D}}
+# Where each thing is drawn: {cell: {"many": MultiMesh, "number": int, "stands": Transform3D, "is_fine": bool}}
 var _drawn := {}
 # The same, for the bush around it.
 var _drawn_around := {}
@@ -87,29 +87,29 @@ static func grows_at(cell: Vector2i) -> bool:
 	return not Taxi.BOX.intersects(tile) and not FireDanger.CLEAR.intersects(tile)
 
 
-# What's drawn here, to draw something over it: {mesh, stands}, or {}.
+# What's drawn here, to draw an edge round it: {mesh, stands}, or {}. There's none round a blade of grass.
 func drawn_at(cell: Vector2i) -> Dictionary:
-	if not _drawn.has(cell):
+	if not _drawn.has(cell) or _drawn[cell].is_fine:
 		return {}
 	return {"mesh": _drawn[cell].many.mesh, "stands": _drawn[cell].many.get_instance_transform(_drawn[cell].number)}
 
 
-# What's drawn on any of these, {cell: true}, as [[mesh, transform]].
+# What's drawn on any of these, {cell: true}, as [[mesh, transform]]. Grass is too thin and too low to matter to anyone who asks.
 func shapes_on(cells: Dictionary) -> Array:
 	var out := []
 	for cell in cells:
 		var one: Dictionary = _drawn.get(cell, _drawn_around.get(cell, {}))
-		if not one.is_empty():
+		if not one.is_empty() and not one.is_fine:
 			out.append([one.many.mesh, one.many.get_instance_transform(one.number) if one.has("number") else one.stands])
 	return out
 
 
-# What could cover someone here, for Hiding.
+# What could cover someone here, for Hiding, as it stands with no wind. Grass never does.
 func before(spot: Vector2) -> Array:
 	var out := []
 	for cell in Hiding.cells_before(spot):
 		var one: Dictionary = _drawn.get(cell, _drawn_around.get(cell, {}))
-		if not one.is_empty():
+		if not one.is_empty() and not one.is_fine:
 			out.append([one.many.mesh, one.stands])
 	return out
 
@@ -191,7 +191,7 @@ static func _piece_of(cell: Vector2i) -> Vector2i:
 static func _make(cells: Dictionary, drawn: Dictionary) -> Node3D:
 	var alike := {}
 	for cell in cells:
-		var stands := WildLook.standing(cell, cells[cell])
+		var stands := WildLook.drawn(cell, cells[cell])
 		alike.get_or_add([cells[cell], stands.variant], []).append([cell, stands.transform])
 	var out := Node3D.new()
 	for key in alike:
@@ -201,7 +201,7 @@ static func _make(cells: Dictionary, drawn: Dictionary) -> Node3D:
 		many.instance_count = alike[key].size()
 		for i in alike[key].size():
 			many.set_instance_transform(i, alike[key][i][1])
-			drawn[alike[key][i][0]] = {"many": many, "number": i, "stands": alike[key][i][1]}
+			drawn[alike[key][i][0]] = {"many": many, "number": i, "stands": alike[key][i][1], "is_fine": key[0] in WildLook.FINE}
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		if key[0] in WildLook.FINE:

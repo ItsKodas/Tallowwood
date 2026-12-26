@@ -44,6 +44,7 @@ func step(seconds: float, state: Dictionary) -> void:
 
 func _show() -> void:
 	RenderingServer.global_shader_parameter_set("wind", Vector4(way.x, way.y, force * LOOKS[choice], clock))
+	RenderingServer.global_shader_parameter_set("blades_spared", 0.0 if choice == FULL else 1.0)
 
 
 # How gusty it is somewhere, from 0 to 1. As in wind.gdshaderinc, but for how much of it I've asked to see.

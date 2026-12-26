@@ -553,7 +553,7 @@ func _trees(street: Dictionary) -> void:
 			standing[cell] = "grass" if roll < 0.34 else "weeds"
 	var alike := {}
 	for cell: Vector2i in standing:
-		var stands := WildLook.standing(cell, standing[cell])
+		var stands := WildLook.drawn(cell, standing[cell])
 		alike.get_or_add([standing[cell], stands.variant], []).append([cell, stands.transform])
 	for key in alike:
 		var many := MultiMesh.new()

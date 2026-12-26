@@ -128,13 +128,14 @@ static func fine() -> ShaderMaterial:
 	return keep("fine", _shaded.bind(preload("res://view/fine.gdshader")))
 
 
-# The same two for what grows or lies about on the land, which stops at walls. See indoors.gdshaderinc.
+# For what lies about on the land, which stops at walls. See indoors.gdshaderinc.
 static func wild() -> ShaderMaterial:
 	return keep("wild", _shaded.bind(preload("res://view/block.gdshader")))
 
 
-static func wild_fine() -> ShaderMaterial:
-	return keep("wild fine", _turning.bind(preload("res://view/fine.gdshader"), 1.0))
+# For grass, weeds and flowers, which bend in the wind. See Blades.
+static func blades() -> ShaderMaterial:
+	return keep("blades", _shaded.bind(preload("res://view/blades.gdshader")))
 
 
 # For bushes, whose green goes some of the way with the season. See season.gdshaderinc.
@@ -155,12 +156,6 @@ static func _swaying(tall: float, gives: float, turns: float, lift := MATTE_LIFT
 	var out := _shaded(preload("res://view/tree.gdshader"), lift, lifts_at_night)
 	out.set_shader_parameter("tall", tall)
 	out.set_shader_parameter("gives", gives)
-	out.set_shader_parameter("turns", turns)
-	return out
-
-
-static func _turning(shader: Shader, turns: float) -> ShaderMaterial:
-	var out := _shaded(shader)
 	out.set_shader_parameter("turns", turns)
 	return out
 
@@ -220,7 +215,7 @@ static func bright() -> ShaderMaterial:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), bulbs(), crop()] + growing():
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), blades(), roof(), eaves(), gutters(), roof_water(), bulbs(), crop()] + growing():
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -242,7 +237,7 @@ static func go_thin(people: Array) -> void:
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
 static func cut_away(room: Texture2D, shut: float, bounce := Color.BLACK, beams := {}) -> void:
-	for material in [matte(), falling(), rising(), vivid(), work(), crop(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + growing():
+	for material in [matte(), falling(), rising(), vivid(), work(), crop(), fine(), wild(), blades(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + growing():
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
@@ -264,7 +259,7 @@ static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float)
 
 # floors has a white pixel for every tile that's walled in.
 static func keep_plants_out(floors: Texture2D) -> void:
-	for material in [wild(), wild_fine(), picked()] + growing():
+	for material in [wild(), blades(), picked()] + growing():
 		material.set_shader_parameter("floors", floors)
 
 
