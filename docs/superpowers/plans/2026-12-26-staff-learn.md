@@ -54,7 +54,7 @@ The busier the stop, the nearer each gets to the spec's 20 days.
 - **Something done at their own job counts for up to 3 hours, waits included.** The spec only counts hours in which they got something done. But a Prep hand has nothing to make for most of a quiet day, and would have taken 60 to 80 days to become an Old hand instead of 20. A day with nothing done still teaches nothing. Helping with another job counts for an hour at most.
 - **When there isn't the money for wages,** whoever's learnt the most is paid first, and whoever can't be paid in full leaves, as before. The host works out who that'd be each second from the hours really worked (`state.unpaid`), and the Staff tab and going to bed both say.
 - **`Dishes.STAFF_MAKE_IN` stays at 45 seconds a lot,** the slowest cook's, so nobody's offered a meal they won't wait for.
-- **A part of an hour** at the end of a shift or at bedtime counts as that part. Quitting without going to bed loses less than an hour.
+- **A part of an hour** at the end of a shift or at bedtime counts as that part. Quitting without going to bed loses that part, and for someone who's been waiting for work, up to 3 hours of waiting.
 - **Walking faster** is only while they're carrying stock (the Stock step) or gardening (the Garden step).
 - **Who gets the credit.** `state.showed` is `{dish: [players' ids]}`: everyone who has made a Good one of it, each once. A driver who buys an Old hand's Good one may say "That's how Jo does it", naming whoever of them was named longest ago, so whoever did it first doesn't get it for ever. It's that player's turn, as any thanks is, and it goes on their card if they're away.
 - **Whatever's needed in an old save** starts at Learning at the counter, which is the first thing that job does.
@@ -114,4 +114,4 @@ Changes: `{"do": "staff_skill", "name", "skill", "ups": [areas]}` and `{"do": "s
 
 - [x] Throwaway: a run of each job for a few days, an old save, junk, a fridge of mixed plates, two windows.
 - [x] Touched test files only: `test_staff*`, `test_served_goods`, `test_meal_orders`, `test_known`.
-- [ ] Fresh review, fixes, fixes checked, then merge.
+- [x] Fresh review, fixes, fixes checked, then merge.
