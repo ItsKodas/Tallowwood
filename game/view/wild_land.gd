@@ -132,6 +132,9 @@ func fall(cell: Vector2i, what: String, away: Vector2) -> void:
 	var holder := Node3D.new()
 	var tree := MeshInstance3D.new()
 	tree.mesh = WildLook.mesh(what, stands.variant)
+	# The wind goes by where a tree's foot is, and this one's is on the move.
+	tree.material_override = Blocks.tree(what).duplicate()
+	tree.material_override.set_shader_parameter("tall", 0.0)
 	# It goes over from the top of its stump.
 	holder.position = stands.transform.origin + Vector3.UP * STUMP
 	tree.position.y = -STUMP

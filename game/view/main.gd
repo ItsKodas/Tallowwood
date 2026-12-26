@@ -197,6 +197,7 @@ var steam: SteamApp = null
 var settings_path := ViewSettings.SETTINGS_FILE
 
 var _wild := WildLand.new()
+var _breeze := Breeze.new()
 var _builds := Builds.new()
 var _strings := StringsLook.new()
 var _houses := Houses.new()
@@ -361,7 +362,7 @@ func _ready() -> void:
 	_fireworks.went_up.connect(func() -> void: _sounds.play("rocket", 0.55 * _fireworks_heard()))
 	_fireworks.burst.connect(func(big: float) -> void: _sounds.play("firework", big * _fireworks_heard(), lerpf(1.12, 0.92, big - 0.4)))
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _breeze, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal, _mist, _fireworks] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(_pipes_look)
@@ -442,6 +443,7 @@ func _ready() -> void:
 	deeds_card.is_put_away = not ViewSettings.load_deeds(settings_path)
 	deeds_card.changed = func() -> void: ViewSettings.save_deeds(not deeds_card.is_put_away, settings_path)
 	Console.is_on = ViewSettings.load_console(settings_path)
+	Breeze.choice = ViewSettings.load_breeze(settings_path)
 	Session.locks = true
 	if uses_steam:
 		steam = SteamApp.new()
@@ -733,6 +735,8 @@ func _process(delta: float) -> void:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
+	if not is_held():
+		_step_breeze(delta)
 	_show_cab(moves)
 	_show_finding(moves)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
@@ -826,6 +830,13 @@ func _hold_still(delta: float) -> void:
 	if not is_held():
 		land_clock = fposmod(land_clock + delta, LAND_CLOCK_ROUND)
 		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
+
+
+# The wind goes on behind a panel, as the rain does.
+func _step_breeze(delta: float) -> void:
+	_breeze.step(delta, Session.state)
+	_land_sounds.breeze = _breeze.force
+	_land_sounds.gust = _breeze.gust_at(folks.spot)
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
@@ -1139,6 +1150,7 @@ func empty() -> void:
 	_overlay.clear()
 	_sky.clear()
 	_weather.clear()
+	_breeze.clear()
 	_darkness = 0.0
 	_out = 0.0
 	_season_of = Vector3i.ZERO

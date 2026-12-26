@@ -368,7 +368,7 @@ static func _grow(what: String, stage: int) -> Mesh:
 	for i in PLACES[what].size():
 		var at: Vector2 = PLACES[what][i]
 		_plant(blocks, what, stage, Vector3(at.x, 0.07, at.y), i)
-	return blocks.mesh(Blocks.vivid())
+	return blocks.mesh(Blocks.crop())
 
 
 # Each plant is made as it would be, then squashed down and leant over from its foot, each a different way.
@@ -402,7 +402,7 @@ static func _wilt(what: String, stage: int) -> Mesh:
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	out.surface_set_material(0, Blocks.vivid())
+	out.surface_set_material(0, Blocks.crop())
 	return out
 
 

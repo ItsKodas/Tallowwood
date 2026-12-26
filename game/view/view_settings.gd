@@ -119,6 +119,19 @@ static func save_console(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("console", on, path)
 
 
+# How much the grass and trees move, one of Breeze.CHOICES. All of it unless it's been turned down.
+static func load_breeze(path := SETTINGS_FILE) -> String:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return Breeze.FULL
+	var kept: Variant = file.get_value(PART, "breeze", Breeze.FULL)
+	return kept if kept is String and kept in Breeze.CHOICES else Breeze.FULL
+
+
+static func save_breeze(choice: String, path := SETTINGS_FILE) -> void:
+	_keep("breeze", choice, path)
+
+
 # Whether this PC's been told, the first time down the mine, that Settings has Brighter underground.
 static func load_told_of_dark(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()

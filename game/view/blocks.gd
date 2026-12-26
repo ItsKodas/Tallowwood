@@ -17,6 +17,9 @@ const PEOPLE_SUNLIT := 0.2
 const PEOPLE_DEPTH := 1.3
 # How much of the season a bush takes on, where long grass takes it all.
 const BUSH_TURNS := 0.45
+# How high crops are to the wind, and how much of it they give to.
+const CROP_TALL := 1.3
+const CROP_GIVES := 0.55
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -58,10 +61,12 @@ static func seen_through() -> ShaderMaterial:
 		return out)
 
 
-static func hole() -> ShaderMaterial:
-	return keep("hole", func():
+# tall is from tall_of, so a tree's moves with it.
+static func hole(tall := 0.0) -> ShaderMaterial:
+	return keep("hole %s" % tall, func():
 		var out := ShaderMaterial.new()
 		out.shader = preload("res://view/hole.gdshader")
+		out.set_shader_parameter("tall", tall)
 		return out)
 
 
@@ -108,6 +113,16 @@ static func tree(what: String) -> ShaderMaterial:
 	return keep("tree " + what, _tree.bind(what))
 
 
+# Everything of the land's own that moves in the wind. Crops are ours, so they aren't in it: they grow indoors too.
+static func growing() -> Array:
+	return [bush(), sapling()] + WildLook.THINS.keys().map(tree)
+
+
+# How high the top of what this is made of is, for the wind, or 0 for anything that keeps still.
+static func tall_of(material: Material) -> float:
+	return material.get_shader_parameter("tall") if material is ShaderMaterial and material.get_shader_parameter("tall") != null else 0.0
+
+
 # For grass, wires and bulbs: too thin to have a dark line drawn around them.
 static func fine() -> ShaderMaterial:
 	return keep("fine", _shaded.bind(preload("res://view/fine.gdshader")))
@@ -124,7 +139,24 @@ static func wild_fine() -> ShaderMaterial:
 
 # For bushes, whose green goes some of the way with the season. See season.gdshaderinc.
 static func bush() -> ShaderMaterial:
-	return keep("bush", _turning.bind(preload("res://view/block.gdshader"), BUSH_TURNS))
+	return keep("bush", _swaying.bind(WildLook.TALL.bush, 1.0, BUSH_TURNS))
+
+
+static func sapling() -> ShaderMaterial:
+	return keep("sapling", _swaying.bind(WildLook.TALL.sapling, 1.0, 0.0))
+
+
+# For what's growing in our own soil, which gives less than what's wild. As bright as vivid, so it's easy to see how it's going.
+static func crop() -> ShaderMaterial:
+	return keep("crop", _swaying.bind(CROP_TALL, CROP_GIVES, 0.0, VIVID, 1.0))
+
+
+static func _swaying(tall: float, gives: float, turns: float, lift := MATTE_LIFT, lifts_at_night := 0.0) -> ShaderMaterial:
+	var out := _shaded(preload("res://view/tree.gdshader"), lift, lifts_at_night)
+	out.set_shader_parameter("tall", tall)
+	out.set_shader_parameter("gives", gives)
+	out.set_shader_parameter("turns", turns)
+	return out
 
 
 static func _turning(shader: Shader, turns: float) -> ShaderMaterial:
@@ -188,7 +220,7 @@ static func bright() -> ShaderMaterial:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), bush(), roof(), eaves(), gutters(), roof_water(), bulbs()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), bulbs(), crop()] + growing():
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -202,7 +234,7 @@ static func go_thin(people: Array) -> void:
 	thin = people.duplicate()
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), picked(), wild(), bush(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), crop(), picked(), wild(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), glass(true, true)] + growing():
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
@@ -210,7 +242,7 @@ static func go_thin(people: Array) -> void:
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
 static func cut_away(room: Texture2D, shut: float, bounce := Color.BLACK, beams := {}) -> void:
-	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), bush(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), rising(), vivid(), work(), crop(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + growing():
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
@@ -232,7 +264,7 @@ static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float)
 
 # floors has a white pixel for every tile that's walled in.
 static func keep_plants_out(floors: Texture2D) -> void:
-	for material in [wild(), wild_fine(), bush(), picked()] + WildLook.THINS.keys().map(tree):
+	for material in [wild(), wild_fine(), picked()] + growing():
 		material.set_shader_parameter("floors", floors)
 
 
@@ -249,6 +281,7 @@ static func _tree(what: String) -> ShaderMaterial:
 	for field in WildLook.THINS[what]:
 		out.set_shader_parameter(field, WildLook.THINS[what][field])
 	out.set_shader_parameter("blooms", WildLook.BLOOMS.get(what, 0))
+	out.set_shader_parameter("tall", WildLook.TALL[what])
 	return out
 
 
@@ -342,6 +375,20 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 			_flat([low[i], low[next], high[next], high[i]], outwards.normalized(), color)
 		if ring == 2:
 			_flat(high, Vector3.UP, color)
+	return self
+
+
+# One leaf from where it's held to its tip, seen from both sides: its half by the stem and its half by the tip, then both again from behind.
+func leaf(root: Vector3, tip: Vector3, wide: float, color: Color) -> Blocks:
+	var middle := root.lerp(tip, 0.45)
+	var outwards := Vector3(root.x, 0.0, root.z)
+	var side := (tip - root).cross(outwards).normalized() * wide * 0.5
+	var normal := (outwards + Vector3.UP * 0.6).normalized()
+	for corners: Array in [[root, middle + side, middle - side], [tip, middle - side, middle + side], [root, middle - side, middle + side], [tip, middle + side, middle - side]]:
+		for corner: Vector3 in corners:
+			_points.append(corner)
+			_normals.append(normal)
+			_colors.append(color)
 	return self
 
 

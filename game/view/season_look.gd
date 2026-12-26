@@ -9,24 +9,24 @@ extends RefCounted
 const COMES_ON := 5
 # grass is the ground's four greens, darkest first, and dry the patches that are drying out. blades is what the green of long grass and
 # weeds goes to, and turns how far, with bushes turning less (see Blocks.bush).
-# flowers is how many wildflowers are out. wattle goes from -1, with none of its yellow, through 0, as it is on land with no seasons, to 1,
-# covered in it. jacarandas is how far they've gone from green to purple, and mist how thick it is first thing.
+# flowers is how many wildflowers are out. wattle goes from -1, all green, to 0, covered in gold. jacarandas is how far
+# they've gone from green to purple, and mist how thick it is first thing.
 # crisp and rain_lifts are by day only, so dusk's the same all year: see SkyLight. rain_lifts is how much less rain darkens the day,
 # as grass this deep a green would go black. cicadas is how loud they are in the heat.
 # Every colour's picked for what it comes out as once it's lit and made one of the game's few colours: a little redder and a dry patch is
 # the orange that's kept for what's ripe.
 const TODAY := {"grass": [Color(0.33, 0.48, 0.27), Color(0.43, 0.57, 0.30), Color(0.49, 0.62, 0.31), Color(0.60, 0.68, 0.36)],
-	"dry": Color(0.70, 0.66, 0.42), "blades": Color(0.60, 0.68, 0.36), "turns": 0.0, "flowers": 0.0, "wattle": 0.0, "jacarandas": 0.0,
+	"dry": Color(0.70, 0.66, 0.42), "blades": Color(0.60, 0.68, 0.36), "turns": 0.0, "flowers": 0.0, "wattle": -1.0, "jacarandas": 0.0,
 	"mist": 0.0, "crisp": 0.0, "rain_lifts": 0.0, "cicadas": 1.0}
 const AUTUMN := {"grass": [Color(0.33, 0.48, 0.27), Color(0.43, 0.57, 0.30), Color(0.50, 0.62, 0.31), Color(0.61, 0.68, 0.42)],
 	"dry": Color(0.68, 0.67, 0.53), "cicadas": 0.5}
 # The end of it, with the gold coming in from the edges of every patch.
 const LATE_AUTUMN := {"grass": [Color(0.34, 0.47, 0.26), Color(0.47, 0.56, 0.29), Color(0.55, 0.62, 0.32), Color(0.76, 0.72, 0.57)],
-	"dry": Color(0.76, 0.72, 0.57), "blades": Color(0.76, 0.72, 0.55), "turns": 0.35, "wattle": 0.1, "cicadas": 0.2}
+	"dry": Color(0.76, 0.72, 0.57), "blades": Color(0.76, 0.72, 0.55), "turns": 0.35, "wattle": -0.45, "cicadas": 0.2}
 const WINTER := {"grass": [Color(0.52, 0.53, 0.40), Color(0.62, 0.62, 0.47), Color(0.69, 0.68, 0.52), Color(0.76, 0.74, 0.58)],
-	"dry": Color(0.78, 0.76, 0.62), "blades": Color(0.84, 0.80, 0.60), "turns": 0.85, "wattle": 1.0, "mist": 1.0, "crisp": 1.0, "cicadas": 0.0}
+	"dry": Color(0.78, 0.76, 0.62), "blades": Color(0.84, 0.80, 0.60), "turns": 0.85, "wattle": 0.0, "mist": 1.0, "crisp": 1.0, "cicadas": 0.0}
 const SPRING := {"grass": [Color(0.33, 0.50, 0.27), Color(0.44, 0.60, 0.30), Color(0.52, 0.66, 0.32), Color(0.62, 0.70, 0.46)],
-	"dry": Color(0.65, 0.68, 0.51), "flowers": 1.0, "wattle": -0.6, "jacarandas": 1.0, "cicadas": 0.5}
+	"dry": Color(0.65, 0.68, 0.51), "flowers": 1.0, "wattle": -0.8, "jacarandas": 1.0, "cicadas": 0.5}
 const SUMMER := {"grass": [Color(0.54, 0.62, 0.36), Color(0.61, 0.68, 0.42), Color(0.68, 0.67, 0.51), Color(0.72, 0.71, 0.59)],
 	"dry": Color(0.77, 0.75, 0.60), "blades": Color(0.80, 0.80, 0.57), "turns": 0.6, "wattle": -1.0, "cicadas": 1.25}
 const THE_WET := {"grass": [Color(0.33, 0.48, 0.28), Color(0.37, 0.52, 0.29), Color(0.42, 0.60, 0.30), Color(0.53, 0.65, 0.33)],
