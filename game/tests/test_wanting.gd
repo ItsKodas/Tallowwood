@@ -8,7 +8,7 @@ const COLD := Dishes.COLD
 
 func test_how_many(t) -> void:
 	t.eq(Wanting.how_many(6), 3, "half of six")
-	t.eq(Wanting.how_many(11), 5, "half of eleven, rounded down")
+	t.eq(Wanting.how_many(11), 6, "half of eleven, rounded up")
 	t.eq(Wanting.how_many(1), 1, "never none")
 
 

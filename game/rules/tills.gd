@@ -212,15 +212,19 @@ static func dishes_kept(state: Dictionary, zone: int) -> Array:
 # Those of them worth asking for today, which is what Every dish sells: what's in them is all in season, or there's some of it here, or some made.
 # So Every dish follows the seasons by itself.
 static func dishes_now(state: Dictionary, zone: int) -> Array:
-	var has := {}
-	return dishes_kept(state, zone).filter(func(dish: String) -> bool:
+	var kept := dishes_kept(state, zone)
+	if kept.all(func(dish: String) -> bool: return _in_season(state, dish)):
+		return kept
+	var has := _all_stored(state)
+	return kept.filter(func(dish: String) -> bool:
 		var waits: Array = Dishes.takes(dish).keys().filter(func(item: String) -> bool: return Seasons.is_waiting(state, item))
 		if waits.is_empty():
 			return true
-		if has.is_empty():
-			has.merge(_all_stored(state))
-			has[""] = 1
 		return has.has(dish) or has.has(Dishes.fried_from(dish)) or waits.all(func(item: String) -> bool: return has.get(item, 0) >= Dishes.takes(dish)[item]))
+
+
+static func _in_season(state: Dictionary, dish: String) -> bool:
+	return not Dishes.takes(dish).keys().any(func(item: String) -> bool: return Seasons.is_waiting(state, item))
 
 
 # {item: how many} in all our storage.
