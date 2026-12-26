@@ -112,7 +112,8 @@ func test_a_regular_is_remembered(t):
 	t.eq(land.state.known.get(id), {"kind": Kinds.of(id, "ute"), "look": Kinds.look_of(id, Kinds.of(id, "ute")), "name": _name_of(id)}, "remembered")
 	land.traffic.shoppers.clear()
 	land.traffic.vehicles.clear()
-	land.state.day += 1
+	# Long enough for whatever they've got to tell next.
+	land.state.day += 10
 	var back := {"id": -1, "kind": "car"}
 	land.traffic._bring_back(back)
 	t.eq(back.id, id, "back again")

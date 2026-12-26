@@ -2618,12 +2618,12 @@ func queue_rings() -> Dictionary:
 	return _highway.rings
 
 
-# Where to write over a visitor, or a friend by name, or null once they've gone.
 # What one of the town's own says, which is only ever heard there.
 func _is_town_talk(change: Dictionary) -> bool:
 	return change.do == "says" and change.id is String and change.id.begins_with("town:")
 
 
+# Where to write over a visitor, or a friend by name, or null once they've gone.
 func above_speaker(who: Variant) -> Variant:
 	if who is int:
 		return _highway.above(who) if is_at_stop() else null

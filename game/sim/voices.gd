@@ -27,6 +27,8 @@ const DOINGS := {"in": "arriving", "shopping": "shopping", "to_queue": "queueing
 # Standing or sitting still for long enough to have a chat.
 const SETTLED := ["queued", "awaiting", "sitting"]
 const FOLK := "town:folk%d"
+# What each pair in Townsfolk.PAIRS is to each other, by the one who leads.
+const PAIR_ARE := {0: "couple", 2: "mates"}
 
 var _land: WeakRef
 var _luck := RandomNumberGenerator.new()
@@ -75,7 +77,17 @@ func say(who: Variant, words: String) -> void:
 # What's true for a customer, later game hours from now.
 func facts_of(shopper: Dictionary, later := 0.0) -> Dictionary:
 	var home := _home()
-	return TrueNow.facts(home.state, shopper.at, _how_busy() + [home.traffic.kind_of(shopper), home.traffic.car_kind(shopper), _doing(shopper), "back" if _has_been(shopper.id) else "first"], Town.STOP, later)
+	return TrueNow.facts(home.state, shopper.at, how_busy() + [home.traffic.kind_of(shopper), home.traffic.car_kind(shopper), _doing(shopper), "back" if _has_been(shopper.id) else "first"] \
+		+ _more_about(shopper), Town.STOP, later)
+
+
+func _more_about(shopper: Dictionary) -> Array:
+	var out := []
+	if Kinds.is_old(shopper.id, _home().traffic.kind_of(shopper)):
+		out.append("old")
+	if shopper.has("awaits") or shopper.get("ordered", "") != "" or Dishes.is_dish(shopper.get("item", "")):
+		out.append("food")
+	return out
 
 
 func _has_been(id: int) -> bool:
@@ -90,7 +102,7 @@ func talk_facts(shopper: Dictionary) -> Array:
 
 # What's true at a spot at the stop, for nobody in particular.
 func facts_at(at: Variant) -> Dictionary:
-	return TrueNow.facts(_home().state, at, _how_busy())
+	return TrueNow.facts(_home().state, at, how_busy())
 
 
 func step(seconds: float) -> void:
@@ -108,10 +120,10 @@ func step(seconds: float) -> void:
 		_until.town = _wait(IN_TOWN) if _in_town() else LOOKS_EVERY
 
 
-# What Wal says as his cab sets off. to is Town.IN_TOWN, Mine.IN_MINE or "" for home.
-func from_wal(to: String) -> String:
+# What Wal says as his cab sets off with this many of us in it. to is Town.IN_TOWN, Mine.IN_MINE or "" for home.
+func from_wal(to: String, riders: int) -> String:
 	var where: String = {Town.IN_TOWN: "to_town", Mine.IN_MINE: "to_mine"}.get(to, "to_home")
-	return one_of(CabLines.WAL, TrueNow.facts(_home().state, null, [where], "cab"))
+	return one_of(CabLines.WAL, TrueNow.facts(_home().state, null, [where, "crew" if riders > 1 else "alone"], "cab"))
 
 
 # Someone near one of us, with a word about whatever comes to mind.
@@ -138,7 +150,7 @@ func _facts_of_staff(walker: Dictionary) -> Dictionary:
 	var state := _home().state
 	var doing := Doings._busy_with(state, state.staff.get(walker.name, {}), walker)
 	doing = "cooking" if doing.begins_with("make ") else {"bringing": "serving", "telling": "serving", "seeds": "planting", "storing": "picking", "filling": "watering", "table": "nothing", "": "nothing"}.get(doing, doing)
-	return TrueNow.facts(state, walker.at, _how_busy() + [doing])
+	return TrueNow.facts(state, walker.at, how_busy() + [doing])
 
 
 # Two people beside each other get talking: customers, or else staff.
@@ -210,12 +222,12 @@ func _in_town() -> bool:
 	for who in Townsfolk.HOW_MANY:
 		var pose := Townsfolk.pose(who, _day_of(Townsfolk.lead_of(who)), fposmod(state.hour, 24.0))
 		if not pose.is_away and _may_speak(FOLK % who) and here.any(func(at): return at.distance_to(pose.at) <= HEARS_IN_TOWN and Town.shop_at(at) == Town.shop_at(pose.at)):
-			near.append({"who": who, "at": pose.at, "is_walking": pose.is_walking})
+			near.append({"who": who, "at": pose.at, "is_walking": pose.is_walking, "is_sitting": pose.high >= 0.0})
 	if near.is_empty():
 		return false
 	var one: Dictionary = near[_luck.randi() % near.size()]
-	var are := TrueNow.facts(state, one.at, [], Town.IN_TOWN)
 	var lead := Townsfolk.lead_of(one.who)
+	var are := TrueNow.facts(state, one.at, [Townsfolk.kind_of(one.who), PAIR_ARE.get(lead, ""), "sitting" if one.is_sitting else ""], Town.IN_TOWN)
 	if Townsfolk.PAIRS.has(lead) and not one.is_walking and _luck.randf() < 0.7:
 		return _begin([FOLK % lead, FOLK % Townsfolk.PAIRS[lead]], pick(TownTalk.CHATS, are))
 	say(FOLK % one.who, one_of(TownTalk.FOLK, are))
@@ -236,7 +248,7 @@ func _day_of(lead: int) -> Array:
 # Customers at one of these who one of us would hear, but for anyone going off without what they came for.
 func _customers(doings: Array) -> Array:
 	return _home().traffic.shoppers.filter(func(one):
-		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.get("put_off", false) and _may_speak(one.id) and _is_heard(one.at))
+		return one.doing in doings and one.get("chatting", "") == "" and not one.get("farmer", false) and not one.has("passerby") and not one.get("put_off", false) and not one.get("is_let_down", false) and _may_speak(one.id) and _is_heard(one.at))
 
 
 func _doing(shopper: Dictionary) -> String:
@@ -245,7 +257,8 @@ func _doing(shopper: Dictionary) -> String:
 	return DOINGS.get(shopper.doing, "")
 
 
-func _how_busy() -> Array:
+# "busy" or "quiet", in an Array, or neither.
+func how_busy() -> Array:
 	var many := _home().traffic.shoppers.filter(func(one): return one.doing != "gone").size()
 	return ["busy"] if many >= BUSY else ["quiet"] if many <= QUIET else []
 

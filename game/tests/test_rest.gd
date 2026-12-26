@@ -209,7 +209,7 @@ func test_a_picnic_table_seats_two_each_side_facing_in(t):
 
 func test_someone_comes_back_with_more(t):
 	var one := sat_visitor()
-	land.state.regulars = {one.id: {"topic": "t_story_wedding", "day": land.state.day - 1, "kind": "car"}}
+	land.state.regulars = {one.id: {"topic": "t_story_wedding", "day": land.state.day - 10, "kind": "car"}}
 	land._changes.clear()
 	t.eq(land.request(SAM, "chat", {"id": one.id}), "", "")
 	var said: Dictionary = land._changes.filter(func(change): return change.do == "chat")[0]
@@ -219,7 +219,7 @@ func test_someone_comes_back_with_more(t):
 
 func test_who_comes_back(t):
 	start()
-	land.state.regulars = {77: {"topic": "t_story_wedding", "day": land.state.day - 1, "kind": "caravan"}}
+	land.state.regulars = {77: {"topic": "t_story_wedding", "day": land.state.day - 10, "kind": "caravan"}}
 	var car := {"id": 5, "kind": "car"}
 	land.traffic._bring_back(car)
 	t.eq(car, {"id": 77, "kind": "caravan"}, "same face, same car")
@@ -297,11 +297,13 @@ func test_everyone_has_something_to_say(t):
 		for kind: String in Kinds.IN[vehicle_kind]:
 			for hour in [2.0, 7.0, 13.0, 21.0]:
 				land.state.hour = hour
-				var are := TrueNow.facts(land.state, at, [vehicle_kind, kind])
-				var fit := func(piece: Dictionary) -> bool: return TrueNow.fits(piece.when, are)
-				var lists := {"OPENINGS": TalkLines.OPENINGS, "TOPICS": TalkLines.TOPICS, "GOODBYES": TalkLines.GOODBYES}
-				for list: String in lists:
-					t.ok(lists[list].any(fit), "%s off a %s at %d: %s" % [kind, vehicle_kind, hour, list])
+				for met: String in ["first", "back"]:
+					for doing: String in ["sitting", "waiting", "eating"]:
+						var are := TrueNow.facts(land.state, at, [vehicle_kind, kind, met, doing])
+						var fit := func(piece: Dictionary) -> bool: return TrueNow.fits(piece.when, are)
+						var lists := {"OPENINGS": TalkLines.OPENINGS, "TOPICS": TalkLines.TOPICS, "GOODBYES": TalkLines.GOODBYES}
+						for list: String in lists:
+							t.ok(lists[list].any(fit), "%s off a %s at %d, %s and %s: %s" % [kind, vehicle_kind, hour, met, doing, list])
 
 
 # A line only says who it's for so it fits; that never makes it come up more often.

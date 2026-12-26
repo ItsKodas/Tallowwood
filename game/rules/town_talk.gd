@@ -22,9 +22,8 @@ const FOLK := {
 		"Nice to hear a different voice. I know all the others.",
 		"My shed's got a shed.",
 		"I took up painting. The dog took up hiding.",
-		"I've seen you before. Or your hat.",
+		"I've seen you before. Or someone standing just like you.",
 		"You're not from the council, are you? Good.",
-		"I'm off to return a pie dish. It's a long story. There's no pie in it.",
 		"Everybody waves here. It's good for the shoulders.",
 		"I can still touch my toes. If I sit down first.",
 		"I've got a tune stuck in my head and nobody to blame.",
@@ -40,13 +39,7 @@ const FOLK := {
 		"Dot gave me a cutting. It's taken over the laundry.",
 		"Col talked me into a tent. I've never been camping.",
 		"Wal drove me home once and told me about every tree.",
-		"Good to see young ones about. Well. Anyone about.",
-		"I'd stop and chat, but I'd never get home.",
-		"I'm on my second lap. Doctor's orders.",
-		"There's nothing on the telly, so I came to look at you lot.",
-		"I know everyone in this town. All both of them. I'm joking.",
 		"You'll want to try the bench. It's a good bench.",
-		"I like your boots. They've seen some things.",
 		"I've got a jar of buttons at home older than you are.",
 		"Mind the step. Everyone finds that step.",
 		"I never lock the door. The cat won't let anyone in.",
@@ -63,7 +56,6 @@ const FOLK := {
 		"I swapped a pumpkin for a haircut once. Good deal both ways.",
 		"I've knitted a jumper for the letterbox. It gets cold.",
 		"Bert's got a lamp in there that winks. Go and look.",
-		"I'm off home. I've been off home for an hour.",
 	],
 	"farmer": [
 		"I came in for wire and I've bought a teapot.",
@@ -78,28 +70,21 @@ const FOLK := {
 	],
 	"15.5-17": [
 		"They shut at five, you know. On the dot. Not Dot. Well, Dot too.",
-		"I'd get a wriggle on if you want the shops.",
-		"The light goes lovely on the shopfronts about now.",
 	],
 	"sunny": [
 		"Lovely day for a wander.",
 		"I hung the washing out and it was dry before I got inside.",
-		"Look at that blue. You could paint a boat that blue.",
-		"I've got my good hat on for this.",
 	],
 	"hot": [
 		"Keep to the verandahs. That's what they're for.",
-		"It's a bit warm for a cardigan, but I've committed.",
-		"I'm walking from shade to shade.",
+		"I'm overdressed for this, but I've committed.",
 	],
 	"rain": [
-		"I'll wait under here till it's done.",
 		"I left my umbrella at Bert's. It's probably been sold by now.",
 		"The tanks'll be happy.",
 		"I don't mind the rain. It's the puddles that get personal.",
 		"Good soaking rain, this. You can hear the gardens cheering.",
 		"The gutters are singing. Hear them?",
-		"You're wet, love. Come in under the verandah.",
 	],
 	"storm": [
 		"That one rattled my teeth.",
@@ -121,6 +106,7 @@ const FOLK := {
 	"crew": [
 		"You're a proper little gang, you lot.",
 		"How many of you are there now? I lose count.",
+		"There's nothing on the telly, so I came to look at you lot.",
 	],
 	"indoors": [
 		"I'm only looking. I've been only looking since Easter.",
@@ -131,25 +117,38 @@ const FOLK := {
 	"open": [
 		"I love a quiet street.",
 	],
+	"!sitting": [
+		"I'd stop and chat, but I'd never get home.",
+		"I'm on my second lap. Doctor's orders.",
+		"I'm off to return a pie dish. It's a long story. There's no pie in it.",
+		"I'm off home. I've been off home for an hour.",
+	],
+	"hot !sitting !indoors": [
+		"I'm walking from shade to shade.",
+	],
+	"15.5-17 clear": [
+		"The light goes lovely on the shopfronts about now.",
+	],
+	"15.5-17 !indoors": [
+		"I'd get a wriggle on if you want the shops.",
+	],
+	"rain covered !indoors": [
+		"I'll wait under here till it's done.",
+		"You're wet, love. Come in under the verandah.",
+	],
+	"sunny !indoors": [
+		"Look at that blue. You could paint a boat that blue.",
+	],
 }
 
 # A pair who've stopped for a chat, or sat down together.
 const CHATS := {
 	"": [
-		["Did you lock the back door?", "We don't have a lock.", "Did you shut it, then?"],
-		["What's for tea?", "What do you want for tea?", "I asked first."],
 		["That's a new sign.", "It's been there two years.", "Well, I've only just looked up."],
-		["Remember when we went dancing?", "You stood on my foot.", "It was a good foot."],
 		["Who's that over there?", "That's them from the stop.", "They look nice.", "Stop pointing."],
 		["I had a dream you were a horse.", "Was I a good horse?", "You were a very good horse."],
 		["Bert's got a new old thing in.", "What is it?", "He doesn't know either."],
-		["You walked right past me yesterday.", "I didn't have my glasses on.", "You were wearing them."],
-		["Do you want to sit down?", "I'm not tired.", "I am. Sit with me."],
-		["I made too much soup.", "You always make too much soup.", "So you'll come round, then?", "I'll bring bread."],
-		["Your letterbox is crooked.", "It's leaning on purpose.", "What for?", "So the postie can reach."],
 		["How's your knee?", "Which one?", "The one you go on about.", "Better than the other one."],
-		["I've got your ladder, you know.", "I know. I've got your drill."],
-		["Say something nice.", "Your lawn's not as bad as it was."],
 		["What day is it?", "Bin day.", "Again?"],
 	],
 	"sunny": [
@@ -158,7 +157,6 @@ const CHATS := {
 	],
 	"rain": [
 		["It's easing.", "It isn't.", "It's thinking about easing."],
-		["You said it wouldn't rain.", "I said it might not.", "You put the washing out!"],
 		["Shall we make a run for it?", "At our age?", "A walk for it, then."],
 	],
 	"after_rain": [
@@ -166,6 +164,32 @@ const CHATS := {
 	],
 	"15.5-17": [
 		["We should head home.", "One more lap?", "Go on, then."],
+	],
+	"couple": [
+		["Did you lock the back door?", "We don't have a lock.", "Did you shut it, then?"],
+		["What's for tea?", "What do you want for tea?", "I asked first."],
+		["Remember when we went dancing?", "You stood on my foot.", "It was a good foot."],
+		["Say something nice.", "You've got good ears.", "I'll take it."],
+		["You're humming again.", "I'm not.", "It's nice. Keep going."],
+		["Did we have breakfast?", "You had mine."],
+		["Where are my glasses?", "Which pair?", "The pair I use to find the other pair."],
+		["What are you thinking about?", "Potatoes.", "Same."],
+	],
+	"mates": [
+		["You walked right past me yesterday.", "I didn't have my glasses on.", "You were wearing them."],
+		["I made too much soup.", "You always make too much soup.", "So you'll come round, then?", "I'll bring bread."],
+		["Your letterbox is crooked.", "It's leaning on purpose.", "What for?", "So the postie can reach."],
+		["I've got your ladder, you know.", "I know. I've got your drill."],
+		["Your lawn's not as bad as it was.", "Thanks. I've stopped looking at it."],
+		["You still owe me a chess game.", "You still owe me a knight."],
+		["I'm thinking of getting a boat.", "There's no water.", "I'm only thinking."],
+		["Did you get my postcard?", "You live next door.", "I know. I was proud of it."],
+	],
+	"rain couple": [
+		["You said it wouldn't rain.", "I said it might not.", "You put the washing out!"],
+	],
+	"!sitting": [
+		["Do you want to sit down?", "I'm not tired.", "I am. Sit with me."],
 	],
 }
 
@@ -189,7 +213,7 @@ const HELLOS := {
 		"rain": ["Come in, you're dripping. Not on the hats.", "There's a bucket by the door. It's for sale."],
 		"hot": ["It's cooler down the back. Darker, too."],
 		"9-10.5": ["Morning. I've only just found the counter."],
-		"16-17": ["We shut at five. Things have been known to jump out at people before then."],
+		"16-17": ["We shut at five. Plenty of time to find something you don't need."],
 		"after_rain": ["Stopped, has it? Only one leak today. New record."],
 	},
 	"rays": {

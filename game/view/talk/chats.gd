@@ -22,11 +22,13 @@ const FREE := "No charge for this one."
 const ON_US := "Second time today, so this one's on us."
 
 
-# are is what's true where they came round (TrueNow.facts), and which counts up each time, so every one's heard before any comes again.
+# are is what's true where they came round (TrueNow.facts), and which counts up each time: it's that one, or the next that's true.
 static func call_out(which: int, paid: int, is_again: bool, are: Dictionary) -> Array:
 	var bill := PAID % paid if paid > 0 else ON_US if is_again else FREE
-	var fitting := CallOuts.LINES.filter(func(one): return TrueNow.fits(one.when, are))
-	return fitting[which % fitting.size()].lines.map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
+	var many := CallOuts.LINES.size()
+	while not TrueNow.fits(CallOuts.LINES[which % many].when, are):
+		which += 1
+	return CallOuts.LINES[which % many].lines.map(func(line): return line.merged({"says": line.says.replace("{paid}", bill)}, true))
 
 
 # One for each on the wheel. I start it, looking like that.
@@ -36,8 +38,8 @@ const BY_MOOD := {
 		{"who": "Kev", "mood": "surprised", "says": "Strewth. Last time I came through here it was all tree."},
 		{"who": "Kev", "mood": "happy", "says": "Name's Kev. I do Gympie and back, most nights. What are you selling?"},
 		{"who": ME, "choices": [
-			{"mood": "happy", "says": "Firewood. Cut it myself.", "then": [
-				{"who": "Kev", "mood": "cheeky", "says": "Yourself! So it'll burn by about Christmas."},
+			{"mood": "happy", "says": "Firewood. Only just cut it.", "then": [
+				{"who": "Kev", "mood": "cheeky", "says": "Only just! So it'll burn by about Christmas."},
 				{"who": "Kev", "mood": "laugh", "says": "I'm having a lend. Chuck us a bundle."},
 			]},
 			{"mood": "cheeky", "says": "The view. First look's free.", "then": [

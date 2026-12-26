@@ -87,6 +87,12 @@ static func again(state: Dictionary, facts: Array, id: int, me: String, after: S
 	return _whole(state, [follows[0], _one_of(state, TalkLines.GOODBYES, facts, luck)], id, me).merged({"topic": follows[0].id, "is_story": false})
 
 
+# Whether enough days have gone by for someone (state.regulars) to have the rest of it to tell.
+static func is_ready(regular: Dictionary, day: int) -> bool:
+	var follows := StoryLines.AGAIN.filter(func(one): return one.after == regular.get("topic", ""))
+	return day >= regular.day + (follows[0].get("days", 1) if not follows.is_empty() else 1)
+
+
 # These pieces, one after another: {lines, said}.
 static func _whole(state: Dictionary, pieces: Array, id: int, me: String) -> Dictionary:
 	pieces = pieces.filter(func(one): return one != null)

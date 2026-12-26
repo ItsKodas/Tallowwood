@@ -323,13 +323,13 @@ static func _fresh(in_state: Dictionary) -> void:
 
 # What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's
 # missing, never about something that isn't, or once those have all been said lately, anything at all. turn, when it's given, says whether whoever built it may be named now (see
-# Thanks.builder_turn): it's asked last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of).
-static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable(), pick := Callable()) -> String:
+# Thanks.builder_turn): it's asked last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of), and more is anything else that's true (Voices.how_busy).
+static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable(), pick := Callable(), more := []) -> String:
 	if not pick.is_valid():
 		pick = func(lines: Variant, are: Dictionary, or_else: Variant) -> String:
 			var line: Variant = Said.choose({}, 0.0, lines, [are], luck, or_else)
 			return "" if line == null else line
-	var are := TrueNow.facts(in_state, at, [], Town.STOP, hour - in_state.hour)
+	var are := TrueNow.facts(in_state, at, more, Town.STOP, hour - in_state.hour)
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
 	if worth >= GOOD:

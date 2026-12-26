@@ -744,7 +744,7 @@ func _queues(seconds: float) -> void:
 				one.patience -= minf(seconds, one.get("moved", 0.0) / WALK)
 			one.moved = 0.0
 			if one.patience <= 0.0:
-				_give_up(one, _home().voices.one_of(CustomerLines.GIVES_UP))
+				_give_up(one, _home().voices.one_of(CustomerLines.GIVES_UP, _home().voices.facts_of(one)))
 				continue
 			var goal := Vector2i(spots[mini(i, spots.size() - 1)].floor())
 			if one.goal != goal:
@@ -873,6 +873,8 @@ func choose_again(id: int, till: int, out: Array) -> String:
 # counted.
 func _leave_politely(shopper: Dictionary, words: String) -> void:
 	_off_the_line(shopper)
+	# So they don't say how good it was on the way out (Voices).
+	shopper.is_let_down = true
 	_home().voices.say(shopper.id, words)
 	_head_back(shopper)
 
@@ -1225,7 +1227,7 @@ func chat(name: String, id: int) -> String:
 	var kind: String = _car_of(shopper).kind
 	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
 	# Only to whoever heard the first part.
-	var is_new: bool = regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name])
+	var is_new: bool = regular.is_empty() or not RestTalk.is_ready(regular, home.state.day) or not name in regular.get("heard_by", [name])
 	var facts := home.voices.talk_facts(shopper)
 	var said := {} if is_new else RestTalk.again(home.state, facts, id, name, regular.topic, _luck)
 	var is_back := not said.is_empty()
@@ -1381,7 +1383,7 @@ func call_in(id: int, kind: String, by := "") -> Dictionary:
 func _bring_back(vehicle: Dictionary) -> void:
 	var home := _home()
 	var regulars: Dictionary = home.state.get("regulars", {})
-	var ready := regulars.keys().filter(func(id): return regulars[id].day < home.state.day and not vehicles.any(func(one): return one.id == id))
+	var ready := regulars.keys().filter(func(id): return RestTalk.is_ready(regulars[id], home.state.day) and not vehicles.any(func(one): return one.id == id))
 	if ready.is_empty():
 		return
 	var id: int = ready.pick_random()
@@ -3147,7 +3149,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 	if shopper.has("awaits"):
 		shopper.patience -= seconds
 		if shopper.patience <= 0.0:
-			_give_up(shopper, _home().voices.one_of(CustomerLines.GIVES_UP))
+			_give_up(shopper, _home().voices.one_of(CustomerLines.GIVES_UP, _home().voices.facts_of(shopper)))
 			return
 	# Stepping out of a car's way, they go now, whatever they're waiting for.
 	var is_stepping_aside: bool = shopper.has("steps_aside") and not shopper.way.is_empty()
@@ -3647,7 +3649,7 @@ func _get_up(shopper: Dictionary) -> void:
 	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
 		if words == "":
-			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of)
+			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of, _home().voices.how_busy())
 		# A good spot's remark is praise.
 		if is_good and words != "":
 			# Whoever built the seat, if that's who they thanked.

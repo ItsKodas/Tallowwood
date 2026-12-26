@@ -6,11 +6,11 @@ extends RefCounted
 
 # Of a seat that isn't a good spot, by what it could do with.
 const HINTS := {
-	"dark": {"": ["Bit dark out here, isn't it?", "I couldn't see my own feet. A lantern'd help.", "Could do with a bit of light on this seat.", "I sat down by feel.", "I had a chat to that post for five minutes. Thought it was a person.", "Bring a torch, I'll tell the next one."]},
-	"fire": {"dry": ["Cold one tonight. A fire'd go down well.", "You know what this spot wants? A fire.", "Good spot for a campfire, right there.", "I'd have stayed longer if there was a fire going.", "All that wood out there, and no fire.", "I kept holding my hands out to nothing."]},
+	"dark": {"!indoors": ["Bit dark out here, isn't it?", "I couldn't see my own feet. A lantern'd help.", "Could do with a bit of light on this seat.", "I sat down by feel.", "I said g'day to a tree. Thought it was a person.", "I'll tell the next one to bring a torch."]},
+	"fire": {"dry !indoors": ["Cold one tonight. A fire'd go down well.", "You know what this spot wants? A fire.", "Good spot for a campfire, right there.", "I'd have stayed longer if there was a fire going.", "All that wood out there, and no fire.", "I kept holding my hands out to nothing."]},
 	"colour": {"": ["Nice enough spot. Could do with a bit of colour.", "Some flowers'd brighten this up.", "A planter would look lovely just there.", "It's a bit bare. Nothing a few flowers wouldn't fix.", "Pop a few flowers in, and I'd never leave.", "It wants something to look at. Something pink."]},
-	"sun": {"sunny 9-16.5": ["Sun's a bit fierce on this seat.", "A bit of shade over this seat and it'd be perfect.", "My neck's cooked. Could do with a tree there.", "Good seat. Shame there's no shade.", "I had to keep turning, like a sausage.", "I've got one brown arm now."]},
-	"water": {"": ["Bit of water about would be nice. For the birds.", "You know what'd be lovely here? A birdbath.", "I'd put a pond in, if it were mine.", "Give the birds a drink and they'll sing for you.", "Not much for the birds here, is there?", "I like to look at a bit of water when I sit."]},
+	"sun": {"sunny 9-16.5 open": ["Sun's a bit fierce on this seat.", "A bit of shade over this seat and it'd be perfect.", "My neck's cooked. Could do with a tree there.", "Good seat. Shame there's no shade.", "I had to keep turning, like a sausage.", "I've got one brown arm now."]},
+	"water": {"!indoors": ["Bit of water about would be nice. For the birds.", "You know what'd be lovely here? A birdbath.", "I'd put a pond in, if it were mine.", "Give the birds a drink and they'll sing for you.", "Not much for the birds here, is there?", "I like to look at a bit of water when I sit."]},
 }
 
 # Of what's best about a good one.
@@ -46,8 +46,7 @@ const PRAISE := {
 		"": ["All the wildflowers out. Pretty spot.", "You left the wildflowers. Good on you.", "I like that you haven't mown the lot.", "Those wildflowers are worth the drive.", "I counted six kinds of flower from one seat."],
 	},
 	"shade": {
-		"day": ["Good bit of shade under that tree."],
-		"sunny": ["Lovely and cool under the gums.", "That tree's earned its keep today.", "Best shade I've sat in all week.", "Ten degrees cooler under that tree. Easy."],
+		"sunny": ["Good bit of shade under that tree.", "Lovely and cool under that tree.", "That tree's earned its keep today.", "Best shade I've sat in all week.", "Ten degrees cooler under that tree. Easy."],
 		"day rain": ["That tree kept most of the rain off me."],
 	},
 }
@@ -62,7 +61,7 @@ const PRAISE_BY := {
 }
 
 # About a find nearby: {the} and {a} are what it is, and {by} who found it.
-const FINDS := ["Who found {the}?", "Haven't seen {a} like that since I was a kid.", "Where'd you dig up {the}?", "My pop had {a} just like that.", "You don't see one of those every day."]
+const FINDS := ["Who found {the}?", "Haven't seen {a} like that since I was a kid.", "Where'd you dig up {the}?", "You don't see one of those every day."]
 const FINDS_BY := ["{by} found {the}? Good eye.", "Did {by} find {the}? Ripper."]
 
 # Anything they might say as they go, once what there is to say about a seat has all been said lately.
@@ -71,16 +70,17 @@ const ANY := {
 		"I've left it nice and warm for you.", "I nearly nodded off.", "Well, I'm a new person.", "I solved three problems just then. Forgotten two.", "I needed that more than I knew.", "My foot's gone to sleep. Give me a sec.", "That's the ticket.",
 		"Thanks for the seat.", "I've had a good think. No answers, but a good think.", "Back to the real world.", "I'll be thinking about that seat in an hour.", "That's my sitting done for the day.", "I'm ready for anything now. Nearly anything.",
 		"I should do that more often.", "I got up too fast. Everything's sparkly.", "Look after that seat for me.", "I didn't look at my phone once.", "All good things have to stand up in the end."],
-	"day dry": ["I had a magpie for company. Good listener.", "An ant and I shared a biscuit."],
-	"sunny": ["I've had my sun for the day.", "Beautiful spot on a day like this."],
+	"day dry !indoors": ["I had a magpie for company. Good listener.", "An ant and I shared a biscuit."],
+	"sunny open": ["I've had my sun for the day.", "Beautiful spot on a day like this."],
 	"rain covered": ["Nice and dry there. Shame I've got to go back out in it.", "That's a good spot to wait out the rain."],
 	"rain open": ["I'm soaked, and I don't care.", "Well, that seat's clean now. So am I."],
-	"after_rain": ["I've got a wet bum. Worth it.", "Everything's dripping. I like it."],
+	"after_rain open": ["I've got a wet bum. Worth it."],
+	"after_rain !indoors": ["Everything's dripping. I like it."],
 	"night": ["I'll sleep well tonight.", "Good place to break up the dark."],
 	"stars": ["I've got a crick in my neck from looking up.", "I counted eleven satellites. Or one, eleven times."],
-	"night dry": ["I fed every mozzie in the district."],
+	"night dry !indoors": ["I fed every mozzie in the district."],
 	"6-10": ["Now I'm awake.", "What a way to start the day."],
-	"dusk clear": ["That's one good sunset in the bag."],
+	"18.4-19.5 clear !indoors": ["That's one good sunset in the bag."],
 	"busy": ["Good spot to watch the world go by."],
 	"quiet": ["Peace and quiet. You can't buy that."],
 }

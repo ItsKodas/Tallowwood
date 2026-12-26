@@ -8,18 +8,16 @@ const WORKING := {
 	"": [
 		"I've written a poem about this place. It rhymes, mostly.",
 		"Somebody asked me for directions, and I got it right. I'm still buzzing.",
-		"My flatmate thinks I work in an office. I haven't corrected it.",
+		"My flatmate thinks I work in an office. I haven't said otherwise.",
 		"I'm on my best behaviour. This is it. This is the best.",
 		"If I win the lotto, I'm still coming in. For a week.",
 		"I can tell what someone'll buy by their shoes.",
 		"A customer told me I had a kind face. I've been doing the face ever since.",
 		"I've got a system. Nobody else understands it. Nor do I.",
 		"Who whistles that tune? It's catching.",
-		"I had toast for breakfast. And second breakfast.",
 		"You ever stop and think, someone built all this?",
 		"I'm not slow. I'm careful. Slowly.",
-		"I got a new pen. That's my news.",
-		"I was told there'd be a hat.",
+		"I got a new pen. It's been a big week.",
 		"My phone counts how many times I laugh here. It's a lot. I made that up.",
 		"Every day's a bit different here. I like that.",
 		"I've started a list of good dog names from the customers.",
@@ -30,7 +28,6 @@ const WORKING := {
 		"I've told my mum all about this place.",
 		"My feet have opinions about today.",
 		"I've got that song stuck in my head again. You know the one.",
-		"Do we get a hat? I'd wear a hat.",
 		"I had a dream about this place. Everything was made of bread.",
 		"You're all right to work for, you know.",
 		"I've started saying g'day in my sleep.",
@@ -40,7 +37,6 @@ const WORKING := {
 		"If I start humming, tell me to stop.",
 		"I brought lunch from home and I've already eaten it.",
 		"I never knew how many kinds of truck there were.",
-		"Somebody asked if I was the owner. I didn't say no.",
 		"I like the regulars. They're odd, but they're our odd.",
 		"My nan thinks I run this place. Don't tell her.",
 		"I'm saving up for a kayak. I can't swim. One thing at a time.",
@@ -77,8 +73,6 @@ const WORKING := {
 	],
 	"tidying|binning": [
 		"How does it get like this?",
-		"Whoever left this here, I forgive you. Just.",
-		"That one's past it. Don't smell it. I smelled it.",
 		"A place for everything. That's what I keep telling everything.",
 	],
 	"watering": [
@@ -142,28 +136,25 @@ const WORKING := {
 	],
 	"hot": [
 		"I'm melting. I'll be a puddle by knock-off.",
-		"I walked past the fridge and just stood there a minute.",
 		"Somebody turn the sun down.",
 	],
 	"sunny": [
-		"Too nice to be inside, today.",
 		"What a day. I'd be at the beach if I didn't like it here.",
 	],
 	"rain": [
 		"I've got one dry sock left and I'm looking after it.",
-		"They all come in dripping. I should hand out towels.",
-		"Good day for the tank.",
 		"At least the garden's getting a drink.",
-		"I mopped. Then it rained. Then everyone came in.",
 	],
 	"rain indoors": [
 		"Listen to that on the roof. I could fall asleep standing up.",
+		"They all come in dripping. I should hand out towels.",
+		"I mopped. Then it rained. Then everyone came in.",
 	],
 	"storm": [
 		"I'm not scared of thunder. I just like standing near people.",
-		"Whoa. Did the floor shake or was that me?",
+		"Whoa. Did the ground shake or was that me?",
 	],
-	"grey|rain_soon day": [
+	"rain_soon day": [
 		"I don't like the look of that sky.",
 		"I reckon we'll get wet before the day's out.",
 	],
@@ -177,14 +168,12 @@ const WORKING := {
 		"Morning! I've already had two cups of tea.",
 	],
 	"11.5-14": [
-		"Here comes the lunch lot.",
 		"I've been smelling other people's lunches all day.",
 	],
 	"14-17": [
-		"That slow bit of the arvo. I could nod off in the lettuce.",
 		"Is it knock-off yet? Just asking.",
 	],
-	"dusk": [
+	"dusk !quiet": [
 		"Here they come. Everyone wants their tea at once.",
 		"This is the busy bit. I like the busy bit.",
 	],
@@ -193,7 +182,6 @@ const WORKING := {
 	],
 	"night": [
 		"It's nice here at night. Everyone's a bit softer.",
-		"The moths have found us again.",
 		"I'm on my second wind. It might be my third.",
 	],
 	"stars": [
@@ -205,12 +193,36 @@ const WORKING := {
 	"pond night": [
 		"I've named the loud frog Trevor.",
 	],
-	"birdbath day dry": [
-		"The magpie in the birdbath looked me right in the eye.",
+	"6-10 dry birdbath": [
+		"The noisy miner in the birdbath looked me right in the eye.",
 	],
 	"grows:pumpkins": ["The pumpkins are plotting something. I can tell."],
 	"grows:strawberries": ["I've not eaten a single strawberry. That's my story."],
 	"grows:tomatoes": ["The tomatoes are doing better than I am."],
+	"hot has:fridge": [
+		"I walked past the fridge and just stood there a minute.",
+	],
+	"binning": [
+		"That one's past it. Don't smell it. I smelled it.",
+	],
+	"tidying": [
+		"Whoever left this here, I forgive you. Just.",
+	],
+	"sunny indoors": [
+		"Too nice to be inside, today.",
+	],
+	"rain has:tank": [
+		"Good rain for the tank.",
+	],
+	"11.5-14 !quiet": [
+		"Here comes the lunch lot.",
+	],
+	"night dry": [
+		"The moths have found us again.",
+	],
+	"14-17 grows:lettuces": [
+		"That slow bit of the arvo. I could nod off in the lettuce.",
+	],
 }
 
 # Two of them beside each other.
@@ -218,7 +230,7 @@ const CHATS := {
 	"": [
 		["Did you do the thing?", "Which thing?", "The thing.", "Oh. Yes. No."],
 		["Swap you jobs.", "What's wrong with yours?", "Nothing. I just want to see your face."],
-		["You've got flour on your nose.", "How long's that been there?", "Since Monday."],
+		["You've got mud on your nose.", "How long's that been there?", "Since Monday."],
 		["What are you doing on your day off?", "Coming here, probably."],
 		["I'm faster than you.", "Quieter too, if you try."],
 		["Did you see that hat?", "I saw it before I saw the person."],
@@ -253,11 +265,11 @@ const CHATS := {
 
 # Getting by one of us who's standing in the way.
 const SQUEEZING_PAST := ["'Scuse me!", "Just squeezing past!", "Coming through!", "Mind if I get in there?", "Beep beep!", "Behind you!", "Sorry, just need that spot.", "Only me!", "Budge up a bit?", "Watch your toes!",
-	"Hands full, coming past!", "Pardon me. Big hips.", "In and out. Won't be a sec.", "You're in my office!"]
+	"Sorry! Little gap, big hurry.", "Pardon me.", "In and out. Won't be a sec.", "You're in my office!"]
 
 # By the Help Wanted sign, the first thing they say when one of us comes over, and how it ends.
 const ASKS := ["Any work going?", "Saw the sign. Is the job still going?", "I'm after some work, if you've got it.", "Who do I talk to about a job?", "I can start whenever you like.", "Still looking for someone?"]
 const APPLIES := ["G'day. Saw your sign. I'm {name}.", "I'm {name}. I'm here about the work.", "Hi, I'm {name}. The sign said help wanted, and here I am.", "G'day, {name}. I'm good with people and all right with mornings.",
-	"I'm {name}. I drove past your sign twice before I stopped."]
+	"I'm {name}. I've been working up to asking."]
 const HIRED := ["Too right. Show me where.", "You beauty! Where do I start?", "I was hoping you'd say that. Point me at it.", "Right now's good. Lead the way."]
 const NOT_HIRED := ["No worries. Good luck with the place.", "Fair enough. You know where I am.", "All good. Worth asking.", "No stress. Lovely spot you've got here."]

@@ -5,7 +5,7 @@ extends RefCounted
 # Everyone in one is made up, and none of them is about the town or the mine.
 
 const STORIES := [
-	{"id": "t_story_wedding", "when": "car", "lines": [
+	{"id": "t_story_wedding", "when": "car !hot !local", "lines": [
 		{"who": "them", "mood": "happy", "says": "Our Jess is getting married in Rocky on Saturday. I've got the cake on the back seat."},
 		{"who": "me", "mood": "surprised", "says": "The whole wedding cake? In the car?"},
 		{"who": "them", "mood": "unsure", "says": "Three tiers, forty sugar roses. Every pothole since Brisbane, I've held my breath."},
@@ -59,7 +59,7 @@ const STORIES := [
 			]},
 		]},
 	]},
-	{"id": "t_story_servo", "when": "caravan has:sign", "lines": [
+	{"id": "t_story_servo", "when": "caravan has:sign old", "lines": [
 		{"who": "them", "mood": "thinking", "says": "I worked on this road, you know. A servo about ten k north. Pumped petrol there at sixteen."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "What was it like back then?", "then": [
@@ -89,8 +89,8 @@ const STORIES := [
 			]},
 		]},
 	]},
-	{"id": "t_story_navigator", "when": "day car|caravan", "lines": [
-		{"who": "them", "mood": "plain", "says": "This is the first long drive I've done on my own. For forty years, Pat did the map."},
+	{"id": "t_story_navigator", "when": "day car !local old", "lines": [
+		{"who": "them", "mood": "plain", "says": "This is the first long drive I've done on my own. For thirty years, Pat did the map."},
 		{"who": "them", "mood": "laugh", "says": "Pat was hopeless at it. We went looking for the beach once and found Kingaroy."},
 		{"who": "me", "choices": [
 			{"mood": "unsure", "says": "Pat's not with you now?", "then": [
@@ -177,9 +177,9 @@ const STORIES := [
 	{"id": "t_story_goat", "when": "car|ute", "lines": [
 		{"who": "them", "mood": "unsure", "says": "Have you ever been in the paper? I have. \"Local steals goat.\" I didn't steal it."},
 		{"who": "me", "mood": "laugh", "says": "What happened?"},
-		{"who": "them", "mood": "plain", "says": "I stopped for a stretch. Left the door open. Drove off. Forty k later something ate my hat."},
+		{"who": "them", "mood": "plain", "says": "I stopped for a stretch. Left the door open. Drove off. Twenty k later something ate my map."},
 		{"who": "me", "choices": [
-			{"mood": "laugh", "says": "You drove forty k with a goat?", "then": [
+			{"mood": "laugh", "says": "You drove twenty k with a goat?", "then": [
 				{"who": "them", "mood": "laugh", "says": "It was being very good! It had its seat belt on. No, it didn't. But it was sitting like it did."},
 				{"who": "them", "mood": "happy", "says": "I took it straight back. The owner said, \"Keep it another week, will you? It's been so peaceful.\""},
 			]},
@@ -188,11 +188,11 @@ const STORIES := [
 				{"who": "them", "mood": "laugh", "says": "The paper never printed that. I wrote them a letter. The goat signed it. Well. Ate a corner."},
 			]},
 			{"mood": "thinking", "says": "Do you still see it?", "then": [
-				{"who": "them", "mood": "happy", "says": "Every Easter. It gets a new hat. It doesn't wear it. It's lunch."},
+				{"who": "them", "mood": "happy", "says": "Every Easter. I bring it a road map. It doesn't read it. It's lunch."},
 			]},
 		]},
 	]},
-	{"id": "t_story_dance", "when": "car|caravan", "lines": [
+	{"id": "t_story_dance", "when": "car|caravan old", "lines": [
 		{"who": "them", "mood": "happy", "says": "I met my husband on this road, you know. Flat tyre. Pouring rain. 1981."},
 		{"who": "them", "mood": "laugh", "says": "He stopped to help and he'd never changed a tyre in his life. Neither had I. We stood there and read the book."},
 		{"who": "me", "choices": [
@@ -208,13 +208,13 @@ const STORIES := [
 			]},
 		]},
 	]},
-	{"id": "t_story_bus", "when": "car|caravan|ute", "lines": [
-		{"who": "them", "mood": "plain", "says": "I drove the school bus out here for thirty-one years. Same loop. Same forty kids, only they kept changing."},
+	{"id": "t_story_bus", "when": "car|caravan !farmer !tradie old", "lines": [
+		{"who": "them", "mood": "plain", "says": "I drove a school bus out west for thirty-one years. Same loop. Same kids, only they kept changing."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "You must remember some of them.", "then": [
 				{"who": "them", "mood": "happy", "says": "All of them. Where they sat, who was sick on hills. One used to bring me a lemon every Monday."},
 				{"who": "me", "mood": "thinking", "says": "Why a lemon?"},
-				{"who": "them", "mood": "laugh", "says": "Never found out! I had four hundred lemons. I got very good at cordial."},
+				{"who": "them", "mood": "laugh", "says": "Never found out! I had two hundred lemons. I got very good at cordial."},
 			]},
 			{"mood": "thinking", "says": "What was the last day like?", "then": [
 				{"who": "them", "mood": "sad", "says": "I did the loop, dropped the last one off, and turned the engine off at the gate. It was that quiet."},
@@ -233,7 +233,7 @@ const STORIES := [
 		{"who": "them", "mood": "cheeky", "says": "\"Who left the light on?\" Every night. The moment you turn a light on."},
 		{"who": "me", "choices": [
 			{"mood": "laugh", "says": "That would scare me to death.", "then": [
-				{"who": "them", "mood": "laugh", "says": "The first night, my husband stood to attention. In his undies. Sixty-six years old."},
+				{"who": "them", "mood": "laugh", "says": "The first night, my husband stood to attention. In his undies. Holding a slipper."},
 				{"who": "them", "mood": "happy", "says": "Now we say, \"Sorry, Dad,\" and turn it off. The power bill's never been lower."},
 			]},
 			{"mood": "thinking", "says": "Is it nice to hear the voice?", "then": [
@@ -249,11 +249,11 @@ const STORIES := [
 		{"who": "them", "mood": "happy", "says": "I ran a marathon last year. Came dead last. I beat nobody, and they'd packed up the finish line."},
 		{"who": "me", "choices": [
 			{"mood": "surprised", "says": "Dead last? But you finished?", "then": [
-				{"who": "them", "mood": "happy", "says": "Seven hours and eleven minutes. A bloke folding up chairs unfolded one for me. That was my medal."},
+				{"who": "them", "mood": "happy", "says": "Seven hours and two minutes. A bloke folding up chairs unfolded one for me. That was my medal."},
 				{"who": "them", "mood": "laugh", "says": "Then he looked at his list and said, \"You're not on here.\" I'd run the wrong day. The race was Saturday."},
 			]},
 			{"mood": "thinking", "says": "What made you do it?", "then": [
-				{"who": "them", "mood": "thinking", "says": "I told my granddaughter I'd do one before she could walk. She was getting very good at crawling."},
+				{"who": "them", "mood": "thinking", "says": "I told my little niece I'd do one before she could walk. She was getting very good at crawling."},
 				{"who": "them", "mood": "happy", "says": "She took her first steps the week after. I like to think she was waiting for me."},
 			]},
 			{"mood": "cheeky", "says": "Would you do it again?", "then": [
@@ -307,7 +307,7 @@ const STORIES := [
 				{"who": "them", "mood": "laugh", "says": "\"So am I.\" I wasn't. I had to sit on the step with my head between my knees."},
 			]},
 			{"mood": "thinking", "says": "Do you still hear from them?", "then": [
-				{"who": "them", "mood": "happy", "says": "There's a photo every birthday. Twelve this year. Wants to drive trucks. I've said nothing. I'm very proud."},
+				{"who": "them", "mood": "happy", "says": "There's a photo every birthday. Six this year. Wants to drive trucks. I've said nothing. I'm very proud."},
 			]},
 		]},
 	]},
@@ -346,8 +346,9 @@ const STORIES := [
 ]
 
 # What someone says when we meet them again (they come back another day), carrying on from the piece in after.
+# days is how many have to go by first, for what's happened since, and 1 with none.
 const AGAIN := [
-	{"id": "a_wedding", "after": "t_story_wedding", "lines": [
+	{"id": "a_wedding", "days": 5, "after": "t_story_wedding", "lines": [
 		{"who": "them", "mood": "happy", "says": "It's me again! The cake! You'll want to know about the cake."},
 		{"who": "me", "mood": "surprised", "says": "I really do. Did it make it?"},
 		{"who": "them", "mood": "laugh", "says": "All three tiers. One rose fell off near Gin Gin, and I ate the evidence."},
@@ -361,9 +362,9 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_navigator", "after": "t_story_navigator", "lines": [
+	{"id": "a_navigator", "days": 8, "after": "t_story_navigator", "lines": [
 		{"who": "them", "mood": "happy", "says": "You're the one I told about Pat, aren't you? Thought I'd stop in again."},
-		{"who": "them", "mood": "thinking", "says": "Went to Kingaroy last month. On purpose. Felt strange, getting there first go."},
+		{"who": "them", "mood": "thinking", "says": "Went to Kingaroy last week. On purpose. Felt strange, getting there first go."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "How was it?", "then": [
 				{"who": "them", "mood": "laugh", "says": "Peanuts everywhere and not a beach in sight. Pat was right. Very scenic."},
@@ -387,7 +388,7 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_windscreen", "after": "t_windscreen", "lines": [
+	{"id": "a_windscreen", "days": 2, "after": "t_windscreen", "lines": [
 		{"who": "them", "mood": "sad", "says": "Remember Gary, the crack in my windscreen? New windscreen. Gary's gone."},
 		{"who": "them", "mood": "unsure", "says": "I kept a photo. Is that strange?"},
 		{"who": "me", "choices": [
@@ -399,7 +400,7 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_lap", "after": "t_lap", "lines": [
+	{"id": "a_lap", "days": 2, "after": "t_lap", "lines": [
 		{"who": "them", "mood": "laugh", "says": "Remember us? The big lap? Good news. We made it all the way to Gympie."},
 		{"who": "me", "mood": "surprised", "says": "That's about an hour from here."},
 		{"who": "them", "mood": "cheeky", "says": "Seventy-two minutes. Lorraine timed it. Gympie's slice was an eight, by the way."},
@@ -412,7 +413,7 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_bull", "after": "t_story_bull", "lines": [
+	{"id": "a_bull", "days": 8, "after": "t_story_bull", "lines": [
 		{"who": "them", "mood": "cheeky", "says": "Remember Big Red, the bull? The fence held. For six days."},
 		{"who": "me", "mood": "laugh", "says": "Only six?"},
 		{"who": "them", "mood": "laugh", "says": "Day seven, Big Red got into the neighbour's mangoes. Ate like a king. Wouldn't come home for molasses."},
@@ -425,7 +426,7 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_letter", "after": "t_story_letter", "lines": [
+	{"id": "a_letter", "days": 8, "after": "t_story_letter", "lines": [
 		{"who": "them", "mood": "happy", "says": "You! I was hoping you'd be here. The letter. I found Dell."},
 		{"who": "me", "mood": "surprised", "says": "You found Dell!"},
 		{"who": "them", "mood": "happy", "says": "Green gate, just like the bakery said. Eighty-four, and sharp as a tack. I handed it over and couldn't speak."},
@@ -439,21 +440,21 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_goat", "after": "t_story_goat", "lines": [
+	{"id": "a_goat", "days": 10, "after": "t_story_goat", "lines": [
 		{"who": "them", "mood": "laugh", "says": "It's the goat person again. I have to tell someone. It had kids. Two of them."},
 		{"who": "me", "mood": "happy", "says": "Congratulations!"},
-		{"who": "them", "mood": "cheeky", "says": "One's named after me. The other one's called Hat."},
+		{"who": "them", "mood": "cheeky", "says": "One's named after me. The other one's called Atlas."},
 		{"who": "me", "choices": [
 			{"mood": "laugh", "says": "Have they got in a car yet?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Give them time. Hat's already worked out the door handle."},
+				{"who": "them", "mood": "laugh", "says": "Give them time. Atlas has already worked out the door handle."},
 			]},
 			{"mood": "thinking", "says": "Did the paper run it?", "then": [
-				{"who": "them", "mood": "happy", "says": "Front page! \"Goat thief a proud grandparent.\" I'm having it framed."},
+				{"who": "them", "mood": "happy", "says": "Front page! \"Goat thief a proud godparent.\" I'm having it framed."},
 			]},
 		]},
 	]},
 	{"id": "a_parrot", "after": "t_story_parrot", "lines": [
-		{"who": "them", "mood": "happy", "says": "Remember our parrot? It's got a third one now. We think it's learnt it from us."},
+		{"who": "them", "mood": "happy", "says": "Remember our parrot? It's learnt a new one. We think it got it from us."},
 		{"who": "me", "mood": "thinking", "says": "What does it say?"},
 		{"who": "them", "mood": "laugh", "says": "\"Sorry, Dad.\" It asks who left the light on, and then it says sorry to itself."},
 		{"who": "me", "choices": [
@@ -465,21 +466,21 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_marathon", "after": "t_story_marathon", "lines": [
+	{"id": "a_marathon", "days": 2, "after": "t_story_marathon", "lines": [
 		{"who": "them", "mood": "cheeky", "says": "You won't believe what I've gone and done. I've signed up again."},
 		{"who": "me", "mood": "surprised", "says": "The marathon? After last time?"},
-		{"who": "them", "mood": "happy", "says": "On the right day, this time. I've written it on both hands."},
+		{"who": "them", "mood": "happy", "says": "I ran the last one on the wrong day. I've written this one on both hands."},
 		{"who": "me", "choices": [
-			{"mood": "cheeky", "says": "What about your toenails?", "then": [
+			{"mood": "cheeky", "says": "How are your feet?", "then": [
 				{"who": "them", "mood": "laugh", "says": "They haven't been told. Don't say anything near my shoes."},
 			]},
-			{"mood": "happy", "says": "Will your granddaughter be there?", "then": [
-				{"who": "them", "mood": "happy", "says": "At the finish line, holding a chair. It was her idea."},
+			{"mood": "happy", "says": "Will anyone be cheering you on?", "then": [
+				{"who": "them", "mood": "happy", "says": "My niece. At the finish line, holding a chair. It was her idea."},
 			]},
 		]},
 	]},
-	{"id": "a_treehouse", "after": "t_story_tradie_treehouse", "lines": [
-		{"who": "them", "mood": "happy", "says": "G'day, it's the treehouse builder. I've had to learn how to do a tiger."},
+	{"id": "a_treehouse", "days": 8, "after": "t_story_tradie_treehouse", "lines": [
+		{"who": "them", "mood": "happy", "says": "G'day, it's the treehouse builder. The kids always wanted a room for a tiger. I've had to learn how."},
 		{"who": "me", "mood": "laugh", "says": "You built the tiger room!"},
 		{"who": "them", "mood": "happy", "says": "Plywood, orange paint and a door the right height for a tiger. The plans were very clear."},
 		{"who": "me", "choices": [
@@ -487,12 +488,12 @@ const AGAIN := [
 				{"who": "them", "mood": "cheeky", "says": "There's a cat called Tiger. So yes. Legally, yes."},
 			]},
 			{"mood": "happy", "says": "What did you get paid?", "then": [
-				{"who": "them", "mood": "happy", "says": "Eleven drawings. My hands have got bigger."},
+				{"who": "them", "mood": "happy", "says": "Nine drawings. My hands have got bigger."},
 			]},
 		]},
 	]},
-	{"id": "a_bus", "after": "t_story_bus", "lines": [
-		{"who": "them", "mood": "laugh", "says": "Me again, the bus driver. You'll never guess. I found out about the lemons."},
+	{"id": "a_bus", "days": 3, "after": "t_story_bus", "lines": [
+		{"who": "them", "mood": "laugh", "says": "Me again, the bus driver. One of my kids gave me a lemon every Monday, and I never knew why. I found out."},
 		{"who": "me", "mood": "surprised", "says": "After all this time?"},
 		{"who": "them", "mood": "happy", "says": "Got a card in the mail. \"You looked tired, and Mum said lemons help.\" That was it. Every Monday, for six years."},
 		{"who": "me", "choices": [
@@ -504,10 +505,10 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_semi_baby", "after": "t_story_semi_baby", "lines": [
+	{"id": "a_semi_baby", "days": 4, "after": "t_story_semi_baby", "lines": [
 		{"who": "them", "mood": "happy", "says": "Got a new photo for you. Remember the baby from the side of the road? Look. In my truck."},
 		{"who": "me", "mood": "happy", "says": "In the driver's seat!"},
-		{"who": "them", "mood": "laugh", "says": "Couldn't reach the pedals. Did the horn, but. Eleven times. My ears are still going."},
+		{"who": "them", "mood": "laugh", "says": "Couldn't reach the pedals. Did the horn, but. Twenty times. My ears are still going."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "You must be proud.", "then": [
 				{"who": "them", "mood": "happy", "says": "I am. I said, \"You're doing great.\" And I got told, \"So are you.\" Well. That was me done."},
@@ -517,7 +518,7 @@ const AGAIN := [
 			]},
 		]},
 	]},
-	{"id": "a_lighthouse", "after": "t_story_lighthouse", "lines": [
+	{"id": "a_lighthouse", "days": 4, "after": "t_story_lighthouse", "lines": [
 		{"who": "them", "mood": "thinking", "says": "I went back, you know. To the lighthouse. After I told you about it, I couldn't stop thinking."},
 		{"who": "me", "mood": "happy", "says": "How was it?"},
 		{"who": "them", "mood": "happy", "says": "Smaller. The light's automatic now. But they let me stay a night. I slept like a baby."},
@@ -525,8 +526,8 @@ const AGAIN := [
 			{"mood": "thinking", "says": "Did you see any ships?", "then": [
 				{"who": "them", "mood": "happy", "says": "One. I waved a torch at it, like we used to. And do you know, it flashed back."},
 			]},
-			{"mood": "cheeky", "says": "Any tinned peaches?", "then": [
-				{"who": "them", "mood": "laugh", "says": "One tin, at the back of the cupboard. I didn't look at the date. I didn't open it, either."},
+			{"mood": "cheeky", "says": "Find anything of yours?", "then": [
+				{"who": "them", "mood": "laugh", "says": "One tin of peaches, at the back of the cupboard. We lived on those. I didn't look at the date."},
 			]},
 		]},
 	]},

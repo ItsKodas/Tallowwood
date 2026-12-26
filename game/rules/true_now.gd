@@ -5,7 +5,7 @@ extends RefCounted
 # true written beside it, as a few words from KNOWS: "night clear campfire". fits is the one check, whoever's speaking.
 #
 # Every word has to be true. "!rain" is when it isn't raining, "car|ute" is either, and "9-16" is between those hours of the
-# day, round midnight too. "has:pond" is one that's finished anywhere at the stop, "grows:pumpkins" is in the ground now, and
+# day, round midnight too. "has:pond" is one that's finished anywhere at the stop, "grows:pumpkins" is in the ground and at least half grown, and
 # "sells:loaves" is on a till's list. "" is always true, for a line about nothing in particular.
 #
 # Something new to go by, such as a season, is a word in KNOWS and a line in facts.
@@ -23,21 +23,21 @@ const KNOWS := {
 	"stop": "at the stop", "town": "in Tallowwood", "cab": "in Wal's cab", "indoors": "shut in by walls", "covered": "the rain can't reach them",
 	"open": "nothing over them",
 	# How many are here, us and customers.
-	"alone": "one player's on", "crew": "more than one is", "quiet": "two customers or fewer", "busy": "six customers or more", "named": "the stop has a name",
+	"alone": "only one of us is in this place", "crew": "more than one is", "quiet": "two customers or fewer", "busy": "six customers or more", "named": "the stop has a name",
 	# Near them, and made by one of us (Rest.around).
 	"campfire": "", "lantern": "", "string_lights": "", "planter": "", "birdbath": "", "pond": "", "bbq": "", "flowers": "", "shade": "",
 	# Who they are, and what they came in.
 	"local": "", "farmer": "", "tradie": "", "trucker": "", "traveller": "", "car": "", "ute": "", "caravan": "", "semi": "",
-	"first": "nobody here's met them", "back": "they've been before",
+	"first": "nobody here's met them", "back": "they've been before", "old": "they look it", "couple": "in town, with each other", "mates": "the same",
 	# What they're up to.
-	"arriving": "", "shopping": "", "queueing": "", "waiting": "for food", "sitting": "", "eating": "", "leaving": "",
+	"arriving": "", "shopping": "", "queueing": "", "waiting": "for food", "sitting": "", "eating": "", "leaving": "", "food": "it's food they're here for",
 	# And staff, by Doings.
 	"serving": "", "till": "", "restocking": "", "tidying": "", "binning": "", "watering": "", "picking": "", "planting": "", "digging": "", "cooking": "", "nothing": "",
 	# Where Wal's going.
 	"to_town": "", "to_home": "", "to_mine": "",
 }
 # About who's speaking, not about now, so a line with only these comes up no more often for it.
-const WHO := ["local", "farmer", "tradie", "trucker", "traveller", "car", "ute", "caravan", "semi", "stop", "town", "cab", "alone", "crew", "named", "first", "back"]
+const WHO := ["local", "farmer", "tradie", "trucker", "traveller", "car", "ute", "caravan", "semi", "stop", "town", "cab", "alone", "crew", "named", "first", "back", "old", "couple", "mates", "food"]
 # Words with a thing after them.
 const OF := ["has", "grows", "sells"]
 const HOUR := "hour"
@@ -70,17 +70,19 @@ static func facts(state: Dictionary, at: Variant, more := [], place := Town.STOP
 		out.indoors = Town.shop_at(at) != ""
 	elif place == Town.STOP and at != null:
 		var cell := Vector2i(at.floor())
-		out.indoors = not Roofs.building(state, cell).is_empty()
+		var building := Roofs.building(state, cell)
+		out.indoors = not building.is_empty()
 		is_covered = out.indoors or state.get("roofs", {}).has(cell) or Rest.is_under_awning(state, at)
-		for one in Rest.around(state, at, hour):
+		for one in Rest.around(state, at, hour, null, building):
 			# Someone made it, so it's never a town thing.
 			if not Rest.is_from_town(state, one):
 				out[one.kind] = true
 	out.covered = is_covered
 	out.open = not is_covered
 	out.stars = out.clear and not is_covered and (out[HOUR] >= 19.5 or out[HOUR] < 5.0)
-	var here: int = state.people.values().filter(func(one): return one.get("here", false)).size()
-	out["crew" if here > 1 else "alone"] = true
+	if not out.has("crew") and not out.has("alone"):
+		var here: int = state.people.keys().filter(func(one): return state.people[one].get("here", false) and Homestead.where_of(state, one) == place).size()
+		out["crew" if here > 1 else "alone"] = true
 	out.named = state.get("place_name", "") != ""
 	return out
 
@@ -171,7 +173,7 @@ static func _all_of(of: String, state: Dictionary) -> Dictionary:
 				out[string.what] = true
 		"grows":
 			for soil: Dictionary in state.soil.values():
-				if Garden.is_growing(soil, state.day) or Garden.is_ripe(soil, state.day):
+				if Garden.is_ripe(soil, state.day) or Garden.is_growing(soil, state.day) and (soil.ready - state.day) * 2 <= Things.CROPS[soil.what].days:
 					out[soil.what] = true
 		"sells":
 			for id: int in state.builds:
