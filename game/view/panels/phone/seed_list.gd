@@ -41,6 +41,8 @@ var _sum := Chunky.label(" ")
 var _why := PhonePanel.words(" ", WORDS, Chunky.FAINT, INNER)
 var _staff_how := PhonePanel.words(STAFF_HOW, WORDS, Chunky.FAINT, INNER)
 var _buying := Chunky.stack([], 8)
+# Between them and the tick for staff, while there's something to buy.
+var _room := Control.new()
 # {seed: what says how long it'll last}
 var _lasts := {}
 var _is_ticked: Variant = null
@@ -70,11 +72,11 @@ func _init() -> void:
 	for part in [_sum, _why, order_button, not_today_button]:
 		_buying.add_child(part)
 	var staff := Chunky.stack([staff_button, _staff_how], 6)
-	var room := Control.new()
-	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var side := ChunkyPanel.new([_buying, room, staff], StorageApp.PAD, 8)
+	_room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var side := ChunkyPanel.new([_buying, _room, staff], StorageApp.PAD, 8)
 	side.custom_minimum_size.x = StorageApp.WIDE
+	side.line = PhonePanel.EDGE
 	add_child(side)
 
 
@@ -110,6 +112,7 @@ func refresh() -> void:
 		_title.text = title
 	_how.visible = now.is_empty()
 	_buying.visible = not now.is_empty()
+	_room.visible = not now.is_empty()
 	for seed: String in now:
 		var words: String = LASTS % [now[seed].have, lasts(now[seed])] if now[seed].have > 0 else "None left"
 		if _lasts[seed].text != words:
@@ -170,7 +173,7 @@ func goods() -> Dictionary:
 
 func _show_sum(state: Dictionary) -> void:
 	for how: String in way_buttons:
-		var words := "%s $%d" % [DeliveryApp._upper(Pages.when(state, Pages.due(state, "seeds", how)).replace("about ", "")), Pages.fee("seeds", how)]
+		var words := "%s, $%d" % [DeliveryApp._upper(Pages.when(state, Pages.due(state, "seeds", how)).replace("about ", "")), Pages.fee("seeds", how)]
 		var button: ChunkyButton = way_buttons[how]
 		if button.parts != [{"words": words, "size": WORDS}]:
 			button.parts = [{"words": words, "size": WORDS}]

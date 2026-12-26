@@ -10,8 +10,9 @@ signal back
 const SEEDS := "Seeds"
 const FIELDS := "Fields"
 const ALL_GOOD := "Your phone buzzes when a field's seeds are running low."
-const STAFF_DO := "Staff order them from Dot's when they run low."
+const STAFF_DO := "Staff order seeds from Dot's when they run low."
 const LOW := "Running low: %s."
+const PICKED := "About a week's worth of each is picked. Change what you like."
 const COMING := "Seeds are on their way: %s."
 # As many as are named along the top.
 const MOST_NAMED := 3
@@ -112,6 +113,8 @@ func _show_top() -> void:
 # How the seeds are, in a line.
 func _words(state: Dictionary) -> String:
 	var low := _low().keys().map(func(seed: String) -> String: return Things.ITEMS[seed].name.to_lower())
+	if is_on_seeds and not SeedList.low().is_empty():
+		return PICKED
 	if not low.is_empty():
 		return LOW % FieldNotes.listed(low if low.size() <= MOST_NAMED else low.slice(0, MOST_NAMED - 1) + ["%d more" % (low.size() - MOST_NAMED + 1)])
 	var coming: Array = state.orders.values().filter(func(order: Dictionary) -> bool: return order.from == "seeds")

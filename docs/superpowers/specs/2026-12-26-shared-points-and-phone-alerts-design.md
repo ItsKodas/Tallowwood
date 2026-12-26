@@ -1,7 +1,7 @@
 # Shared research points, and a phone that says when there's something new
 
-Approved by the owner on 26 December 2026. The research screen, the shared points, the red number and the pickup totals are built.
-The seed list is still to build, on top of the seasons work.
+Approved by the owner on 26 December 2026. The research screen, the shared points, the red number, the pickup totals and
+the seed list are built.
 
 ## What the owner asked for
 
@@ -47,7 +47,7 @@ letting staff do it without asking, off to start.
 - Research's is the points paid since you last looked at it, while they're there to spend. Farming's will be how many kinds of seed are
   running low. The button adds the two. What's there as you come into a game shows, but doesn't buzz.
 
-## The seed list (still to build)
+## The seed list (built 27 December 2026)
 
 - The phone buzzes once when a seed's down to about two days' worth. Farming lists what's low, how many are here, how long they'll
   last and about a week's worth, with − and + to change it, tomorrow at 8 am or express, the total, and an order button.
