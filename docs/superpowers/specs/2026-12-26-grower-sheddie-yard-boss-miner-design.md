@@ -1,6 +1,6 @@
 # Grower, Miner, Sheddie and Yard Boss
 
-26 December 2026. **Not approved yet, and nothing here is built.** These are the trades left in the first chapter, The Stall. It builds on
+26 December 2026. **Approved by the owner on 26 December 2026 ("Yes, Grower next"), and nothing here is built yet.** These are the trades left in the first chapter, The Stall. It builds on
 [trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December, and keeps its rules: ten
 levels, six perks each, a dearer second trade, and nobody ever needing a friend to go on.
 
