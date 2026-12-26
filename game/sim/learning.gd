@@ -3,7 +3,7 @@ extends RefCounted
 
 # How friends get better at their trades (Trades), on the host. Each customer who has something somebody made teaches them a bit, more
 # the better it was, whether they're here or not. They also learn from their friends' customers: my third today goes with the third of
-# everyone in the same trade, so two sharing the work both learn as much as one doing all of it. It's here that what's good is tipped for.
+# everyone in the same trade, so two sharing the work both learn as much as one doing all of it. Miners are the exception (mined). It's here that what's good is tipped for.
 
 # What a customer teaches, by how good it was, to go with Trades.to_reach. With nothing to say how good, it's as if it were GOOD.
 const TEACHES := {Trades.PLAIN: 2.0, Trades.GOOD: 3.0, Trades.RIPPER: 4.0}
@@ -123,6 +123,14 @@ func _teach(by: String, trade: String, worth: float) -> void:
 		gets[friend] = worth * (FROM_AHEAD if level - theirs >= AHEAD else 1.0)
 	for player: String in gets:
 		_learn(player, trade, gets[player])
+
+
+# Something they dug has been used (Miners). They learn from only their own, but it counts for more with a friend who's well ahead on here too.
+func mined(player: String, worth: float) -> void:
+	var home := _home()
+	var level := Trades.level(home.state, player, Trades.MINER)
+	var is_shown: bool = home.comers.connected().any(func(friend): return friend != player and Trades.level(home.state, friend, Trades.MINER) - level >= AHEAD)
+	_learn(player, Trades.MINER, worth * (FROM_AHEAD if is_shown else 1.0))
 
 
 func _learn(player: String, trade: String, more: float) -> void:

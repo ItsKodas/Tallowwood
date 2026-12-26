@@ -8,6 +8,8 @@ extends RefCounted
 # With one that's about as long as a day at the mine.
 const GROWS_IN := 240.0
 const GROWS_IN_WITH_LIGHT := 480.0
+# How many times as long for a Miner with Eyes for the dark.
+const LASTS := 2.0
 # And to get over all of it, by a light that stays where it is.
 const CLEARS_IN := 8.0
 # How bad it is before there's anything to feel, before they stumble, and at the last warning.
@@ -83,9 +85,10 @@ static func pace(level: float) -> float:
 	return lerpf(1.0, SLOWEST, felt(level))
 
 
-# How bad it is after this many seconds more. has_light is for one in someone's hands.
-static func after(level: float, seconds: float, is_in_light: bool, has_light: bool) -> float:
-	var goes := -1.0 / CLEARS_IN if is_in_light else 1.0 / (GROWS_IN_WITH_LIGHT if has_light else GROWS_IN)
+# How bad it is after this many seconds more. has_light is for one in someone's hands, and lasts how many
+# times as long the dark takes to get to them (Perks.DARK_EYES).
+static func after(level: float, seconds: float, is_in_light: bool, has_light: bool, lasts := 1.0) -> float:
+	var goes := -1.0 / CLEARS_IN if is_in_light else 1.0 / ((GROWS_IN_WITH_LIGHT if has_light else GROWS_IN) * lasts)
 	return clampf(level + goes * seconds, 0.0, 1.0)
 
 

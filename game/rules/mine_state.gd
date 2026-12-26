@@ -43,9 +43,10 @@ static func has_heard(state: Dictionary) -> bool:
 	return mine.get("heard", false) or mine.get("opened", false)
 
 
-# Whose lumps someone's are: their player's, or for whoever has none, their name's.
+# Whose lumps someone's are: their player's, or for whoever nobody knows, their name's. By what their work goes by (Whose), as friends who've
+# each hosted share the first host's points.
 static func taker(state: Dictionary, name: String) -> String:
-	var player := Unlocks.player_of(state, name)
+	var player := Whose.id_of(state, name)
 	return player if player != "" else name
 
 

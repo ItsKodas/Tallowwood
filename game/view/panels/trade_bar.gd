@@ -9,8 +9,9 @@ const LEAST := 124.0
 # With less room than this for the bar itself, there's only the words.
 const LEAST_BAR := 12.0
 const SIZE := Brush.WORDS - 2
-const TIP := "%d of %d to level %d. You learn when people buy %s."
-const MAKES := {Trades.COOK: "meals you've made", Trades.BAKER: "bread and pastries you've made", Trades.GROWER: "crops you've planted"}
+const TIP := "%d of %d to level %d. You learn when %s."
+const MAKES := {Trades.COOK: "people buy meals you've made", Trades.BAKER: "people buy bread and pastries you've made", Trades.GROWER: "people buy crops you've planted",
+	Trades.MINER: "ore you've brought up is poured, whoever pours it"}
 const WAITS := "Taking it past level %d is up to you, in Trades on your phone."
 const TOP := "As good as it gets."
 

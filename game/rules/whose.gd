@@ -43,6 +43,9 @@ const LINES := {
 	"baked_in_self": ["Is that your bread, {by}? Beauty.", "Good bread, this, {by}."],
 	"ripper_baked_in": ["Ripper bread, this. Tell {by} from me."],
 	"ripper_baked_in_self": ["Ripper bread, this, {by}."],
+	# A thunder egg out of the mine.
+	"dug": ["{by} crack this one open? Beauty.", "{by} found this down the mine? Good on 'em."],
+	"dug_self": ["You crack this one open, {by}? Beauty.", "Found this down the mine, did you, {by}? Good on you."],
 	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}."],
 	"took": ["{by} took my order. Tell {by} thanks.", "Say thanks to {by} for taking my order."],
 	"seat": ["Good spot for a feed. Tell {by} thanks.", "Good seat, this. Cheers to {by}."],
@@ -142,6 +145,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	Trades.changed(to, from, player)
 	Perks.changed(to, from, player)
 	Ingredients.changed(to, from, player)
+	Miners.changed(to, from, player)
 
 
 # A broken save's are mended.

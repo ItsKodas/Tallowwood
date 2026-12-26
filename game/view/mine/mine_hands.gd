@@ -18,7 +18,7 @@ signal cheered(text: String)
 # A swing of mine's landed on a tile of rock, or bounced off one that's too hard: {"cell", "side"}, as DigHands has it.
 signal struck(what: Dictionary, is_hard: bool)
 # What the host's just put in my hands out of a deposit, and where it was.
-signal got(gives: Dictionary, at: Vector2)
+signal got(gives: Dictionary, at: Vector2, grade: int)
 
 const HOP_IN := "Hop in, to go home"
 const NEEDS_PICKAXE := "You need your pickaxe"
@@ -234,7 +234,7 @@ func _ride_words() -> String:
 	var stops := Landings.stops(state)
 	if stops.size() < 2:
 		return Landings.LOOKS
-	return Landings.RIDES % Landings.called(state, stops[0] if from == stops[1] else stops[1]) if stops.size() == 2 else Landings.RIDE_TO
+	return Landings.RIDES % Landings.called(state, stops[0] if from == stops[1] else stops[1]) if stops.size() == 2 and not CartPanel.can_send(state, from) else Landings.RIDE_TO
 
 
 # Uses it. Whether it was one of them.
@@ -742,7 +742,8 @@ func heard(change: Dictionary) -> void:
 		var gives: Dictionary = change.paid.get(Session.me, {})
 		if is_in() and gives.values().any(func(many: int) -> bool: return many > 0):
 			got.emit(_only_some(gives), Rect2(Deposits.tiles(change.gone, change.was)).get_center() if change.has("gone")
-				else Rect2(Mine.CART).get_center() if change.field == "has_cart" else Vector2(change.value.at) + Vector2.ONE * 0.5 if change.field == "coal" else Vector2(change.key) + Vector2.ONE * 0.5)
+				else Rect2(Mine.CART).get_center() if change.field == "has_cart" else Vector2(change.value.at) + Vector2.ONE * 0.5 if change.field == "coal" else Vector2(change.key) + Vector2.ONE * 0.5,
+				change.get("grades", {}).get(Session.me, 0))
 		if change.get("was", Hill.FLOOR) == Hill.FALLEN and not gives.is_empty() and gives != Digging.ROCK_GIVES:
 			said.emit(STONE_LOST)
 	elif change.field == "deposits" and change.get("did", "") == "seen":

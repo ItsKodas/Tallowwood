@@ -55,6 +55,8 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var state := _home().state
 	# Its wheat comes off the count whoever they are.
 	var wheat := _home().ingredients.sheaves_sold(item, took)
+	# And so does a thunder egg.
+	var egg := _home().miners.egg_sold(item) if Miners.counts(item) else {}
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty():
 		return
@@ -87,6 +89,8 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			_note_part(had, part + "_in", Trades.part_of(record, part))
 	if not wheat.is_empty():
 		_note_part(had, "grew_in", wheat)
+	if not egg.is_empty():
+		_note_part(had, "dug", egg)
 	_home().learning.sold(who, item, took, wheat)
 	shopper.handed_by = Whose.now(state, Whose.id_of(state, servers[0])) if not servers.is_empty() else ""
 	for i in servers.size():

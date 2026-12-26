@@ -76,6 +76,8 @@ var work := {}
 var shape := {}
 var number := 0
 var is_lit := false
+# Whether each wedge says how many more light taps it wants (Perks.COUNTS).
+var counts := false
 var stage := ""
 # What was wrong with the last blow, if anything: see Splitting.trouble.
 var _trouble := ""
@@ -379,6 +381,8 @@ func _draw() -> void:
 	for one in _ripples:
 		_draw_ripple(one)
 	_draw_dust()
+	for one in work.wedges if counts else []:
+		_draw_count(one)
 	for name in _friends:
 		var one: Dictionary = _friends[name]
 		if not _wedge(one.spot).is_empty():
@@ -572,6 +576,18 @@ func _draw_wedge(one: Dictionary, shake: Vector2) -> void:
 	px(at.x - 4, top - 2, 9, 2, STEEL_LIGHT)
 	# The rock it's gone into, over its foot.
 	px(at.x - 5, at.y + 1, 11, 1, LIP)
+
+
+# How many more light taps it wants, under it, where no hammer's in the way. None for one that's in, or stuck.
+func _draw_count(one: Dictionary) -> void:
+	var left: int = shape.spots[one.spot].needs - one.driven
+	if left <= 0 or one.jam > 0 or one.is_over:
+		return
+	var words := str(left)
+	var wide := Brush.words_size(words, -1.0, Brush.WORDS).x
+	var at := corner() + (spot_at(one.spot) + Vector2(0.5, 7.0)) * dot() + Vector2(-wide / 2.0, Brush.capital(Brush.WORDS))
+	draw_rect(Rect2(at - Vector2(5.0, Brush.capital(Brush.WORDS) + 4.0), Vector2(wide + 10.0, Brush.capital(Brush.WORDS) + 8.0)), DEEP)
+	Brush.write(self, words, at, CHALK, Brush.WORDS)
 
 
 # Between one wedge and a next that it's a long way ahead of, the rock's under strain: one hairline, then two before it groans.
