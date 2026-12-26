@@ -1,7 +1,8 @@
 class_name RestTalk
 extends RefCounted
 
-# Chatting with travellers at the rest area: who they are, and what they say, put together from the pieces in TalkLines.
+# Chatting with travellers at the rest area: who they are, and what they say, put together from the pieces in TalkLines
+# and StoryLines.
 
 # What travellers were called before Names. Anyone met back then keeps this name, so it must never change.
 const NAMES := {
@@ -65,75 +66,42 @@ static func old_name_of(id: int) -> String:
 	return names[(id * 7 + 3) % names.size()]
 
 
-# Whether a piece fits here and now. at is where they're sitting, kind what they drive and who what kind of person they are.
-# A piece can be only for some kinds of person, or keep away from what someone drives.
-static func fits(when: Dictionary, state: Dictionary, at: Vector2, kind: String, who := "") -> bool:
-	var hour := fposmod(state.hour, 24.0)
-	if when.has("night") and Rest.is_night(hour) != when.night:
-		return false
-	if when.has("kind") and not kind in when.kind:
-		return false
-	if when.has("not_kind") and kind in when.not_kind:
-		return false
-	if when.has("who") and not who in when.who:
-		return false
-	if when.has("hour") and (hour < when.hour[0] or hour >= when.hour[1]):
-		return false
-	if when.has("has"):
-		# Talk keyed on a kind is about something someone made, so never a town thing.
-		var here := Rest.around(state, at, state.hour).filter(func(one): return not Rest.is_from_town(state, one)).map(func(one): return one.kind)
-		if not when.has.all(func(what): return what in here):
-			return false
-	return true
+# A whole chat: {lines, topic, is_story, said}. facts are Voices.talk_facts: every piece has to be true now and for as long as we're talking.
+# heard is every topic anyone listening has heard already, and said is Said.key_of for what's in it.
+static func chat(state: Dictionary, facts: Array, id: int, me: String, heard: Array, tells_story: bool, luck: RandomNumberGenerator) -> Dictionary:
+	var story: Variant = _one_of(state, StoryLines.STORIES.filter(func(one): return not one.id in heard), facts, luck) if tells_story else null
+	var topic: Variant = story
+	if topic == null:
+		topic = _one_of(state, TalkLines.TOPICS.filter(func(one): return not one.id in heard), facts, luck)
+	# They've heard it all, so it's whatever was longest ago. A story never comes back just to fill a gap.
+	if topic == null:
+		topic = _one_of(state, TalkLines.TOPICS, facts, luck)
+	return _whole(state, [_one_of(state, TalkLines.OPENINGS, facts, luck), topic, _one_of(state, TalkLines.GOODBYES, facts, luck)], id, me).merged({"topic": topic.id if topic != null else "", "is_story": story != null})
 
 
-# A whole chat: {lines, topic}. heard is every topic anyone listening has heard already.
-static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: String, heard: Array, tells_story: bool, luck: RandomNumberGenerator, who := "") -> Dictionary:
-	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind, who)
-	var topics := TalkLines.TOPICS.filter(fit)
-	var fresh := topics.filter(func(one): return not one.id in heard)
-	var stories := fresh.filter(func(one): return one.story)
-	var small := fresh.filter(func(one): return not one.story)
-	# A story never comes back just to fill a gap.
-	if small.is_empty():
-		small = topics.filter(func(one): return not one.story)
-	var topic: Dictionary = stories.pick_random() if tells_story and not stories.is_empty() else small.pick_random() if not small.is_empty() else {}
-	var lines: Array = _one_of(TalkLines.OPENINGS.filter(fit), luck).lines + topic.get("lines", []) + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
-	var place: String = state.get("place_name", "")
-	return {"lines": fill(lines, {"{me}": me, "{name}": Names.first_of(name_of(state, id)), "{place}": place if place != "" else "this place"}, name_of(state, id)), "topic": topic.get("id", ""), "is_story": topic.get("story", false)}
-
-
-# Picking up where we left off with someone who's been before: {lines, topic}, or {} if there's nothing to pick up.
-static func again(state: Dictionary, at: Vector2, kind: String, id: int, me: String, after: String, luck: RandomNumberGenerator, who := "") -> Dictionary:
-	var follows := TalkLines.AGAIN.filter(func(one): return one.after == after)
+# Picking up where we left off with someone who's been before: as chat, or {} if there's nothing to pick up.
+static func again(state: Dictionary, facts: Array, id: int, me: String, after: String, luck: RandomNumberGenerator) -> Dictionary:
+	var follows := StoryLines.AGAIN.filter(func(one): return one.after == after)
 	if follows.is_empty():
 		return {}
-	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind, who)
-	var lines: Array = follows[0].lines + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
+	return _whole(state, [follows[0], _one_of(state, TalkLines.GOODBYES, facts, luck)], id, me).merged({"topic": follows[0].id, "is_story": false})
+
+
+# These pieces, one after another: {lines, said}.
+static func _whole(state: Dictionary, pieces: Array, id: int, me: String) -> Dictionary:
+	pieces = pieces.filter(func(one): return one != null)
 	var place: String = state.get("place_name", "")
-	return {"lines": fill(lines, {"{me}": me, "{name}": Names.first_of(name_of(state, id)), "{place}": place if place != "" else "this place"}, name_of(state, id)), "topic": follows[0].id, "is_story": false}
+	var words := {"{me}": me, "{name}": Names.first_of(name_of(state, id)), "{place}": place if place != "" else "this place"}
+	return {"lines": fill(pieces.reduce(func(all, one): return all + one.lines, []), words, name_of(state, id)), "said": pieces.map(Said.key_of)}
+
+
+static func _one_of(state: Dictionary, pieces: Array, facts: Array, luck: RandomNumberGenerator) -> Variant:
+	return Said.choose(state.get("said", {}), Said.now(state), pieces, facts, luck)
 
 
 # Whether a topic has more to it next time.
 static func goes_on(topic: String) -> bool:
-	return TalkLines.AGAIN.any(func(one): return one.after == topic)
-
-
-# Something to say to someone sitting nearby, or "".
-static func remark(state: Dictionary, at: Vector2, kind: String, luck: RandomNumberGenerator, who := "") -> String:
-	var fitting := TalkLines.REMARKS.filter(func(one): return fits(one.get("when", {}), state, at, kind, who))
-	return "" if fitting.is_empty() else fitting[luck.randi() % fitting.size()].says
-
-
-# Pieces that say when they fit count twice, so a fire gets talked about when there is one. Saying who they're for, or what
-# they keep away from, is only so they fit, and doesn't count.
-static func _one_of(pieces: Array, luck: RandomNumberGenerator) -> Dictionary:
-	var weighted := []
-	for piece in pieces:
-		weighted.append(piece)
-		if piece.get("when", {}).keys().any(func(field): return not field in ["who", "not_kind"]):
-			weighted.append(piece)
-	return {"lines": []} if weighted.is_empty() else weighted[luck.randi() % weighted.size()]
+	return StoryLines.AGAIN.any(func(one): return one.after == topic)
 
 
 # The lines with names put in, and "them" turned into who they are.

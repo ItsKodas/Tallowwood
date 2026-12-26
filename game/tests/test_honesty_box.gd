@@ -102,7 +102,7 @@ func test_a_friend_taking_the_last_means_oh_youre_out(t):
 	land.set_build(crate, {"slots": Bag.empty(4)})
 	land.take_changes()
 	drive(30.0)
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == Traffic.OUT), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.OUT), "")
 	t.eq([land.today.get("gave_up", 0), land.today.sold.get("wood")], [0, null], "not giving up, nothing sold")
 
 
@@ -161,8 +161,7 @@ func test_the_box_is_swept_into_the_wallet_before_wages(t):
 
 
 func test_box_notes_have_no_pronouns(t):
-	t.ok(Traffic.BOX_NOTES.size() >= 5 and Traffic.BOX_NOTES.size() <= 8, "five to eight")
-	for line: String in Traffic.BOX_NOTES:
+	for line: String in CustomerLines.BOX_NOTES + CustomerLines.BOX_NOTES_SHORT:
 		for word in [" he ", " she ", " they ", " his ", " her ", " their "]:
 			t.ok(not word in " %s " % line.to_lower(), line)
 

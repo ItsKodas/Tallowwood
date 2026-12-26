@@ -189,7 +189,7 @@ func test_phone_back_after_a_call(t):
 	main._on_joined(Plot.START, 0.0)
 	for frame in 2:
 		await tree.process_frame
-	var call := {"do": "call", "by": SAM, "id": 500, "lines": Phone.call_lines(land.state, "yes", 500)}
+	var call := {"do": "call", "by": SAM, "id": 500, "lines": land.phone.call_lines("yes", 500)}
 	Session.changed.emit(call)
 	await tree.process_frame
 	t.ok(main.talk != null, "the call shows")

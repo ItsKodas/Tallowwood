@@ -224,7 +224,7 @@ func test_a_friends_flowers_come_first(t):
 	for i in 40:
 		said[Rest.remark(land.state, seat, 21.0, luck)] = true
 	t.ok(said.keys().any(func(words): return "Jo" in words), "the praise names JO: %s" % [said.keys()])
-	t.ok(said.keys().all(func(words): return "Jo" in words or Rest.PRAISE.values().any(func(lines): return words in lines)), "%s" % [said.keys()])
+	t.ok(said.keys().all(func(words): return "Jo" in words or SeatLines.PRAISE.values().any(func(lines): return lines.values().any(func(some): return words in some))), "%s" % [said.keys()])
 
 
 func test_town_things_alone_never_make_a_good_spot(t):
@@ -341,7 +341,7 @@ func test_setting_one_down_gives_no_credit(t):
 	land.set_build(star, {"by": SAM})
 	for i in 40:
 		var words := Rest.remark(land.state, at, 21.0, luck)
-		t.ok(not "Sam" in words and not words in Rest.PRAISE.string_lights, "not about the star: %s" % words)
+		t.ok(not "Sam" in words and not SeatLines.PRAISE.string_lights.values().any(func(some): return words in some), "not about the star: %s" % words)
 
 
 func test_a_till_never_sells_one(t):
@@ -389,14 +389,14 @@ func test_talk_about_lights_is_never_about_neon(t):
 	land.state.hour = 21.0
 	put_town("neon_kookaburra", Vector2i(25, 6))
 	t.eq(Rest.town_counts(land.state, seat, 21.0).kind, "string_lights", "the neon counts")
-	var when := {"night": true, "has": ["string_lights"]}
-	t.ok(not RestTalk.fits(when, land.state, seat, "ute", "tradie"), "nobody hung lights")
+	var when := "night string_lights"
+	t.ok(not TrueNow.fits(when, TrueNow.facts(land.state, seat)), "nobody hung lights")
 	var a: int = land.state.next_id
 	land.change({"do": "build", "id": a, "build": Plot.anywhere(Strings.POST, Vector2(20.5, 4.5), 0).merged({"left": 0, "by": JO})})
 	var b: int = land.state.next_id
 	land.change({"do": "build", "id": b, "build": Plot.anywhere(Strings.POST, Vector2(24.5, 4.5), 0).merged({"left": 0, "by": JO})})
 	land.change({"do": "string", "id": land.state.next_id, "string": {"what": "string_lights", "from": a, "to": b, "by": JO}})
-	t.ok(RestTalk.fits(when, land.state, seat, "ute", "tradie"), "JO hung some")
+	t.ok(TrueNow.fits(when, TrueNow.facts(land.state, seat)), "JO hung some")
 
 
 func test_an_indoor_lantern_still_comes_first(t):

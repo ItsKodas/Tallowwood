@@ -167,13 +167,23 @@ func calls() -> Array:
 	return land._changes.filter(func(change): return change.do == "call")
 
 
+# Every line in one of the lists people speak from, whatever has to be true for it.
+func every(lines: Variant) -> Array:
+	return Said._with_when(lines).map(func(one): return one[1])
+
+
+# Whether they gave this answer.
+func says(call: Dictionary, answer: String) -> bool:
+	return call.lines.size() == 2 and call.lines[1].says in every(PhoneLines.ANSWERS[answer])
+
+
 func test_ringing_brings_them_back(t):
 	with_numbers()
 	land.phone.says_yes = 1.0
 	t.eq(land.request(SAM, "ring", {"id": DEB}), "", "")
 	t.eq(calls().size(), 1, "a call")
 	t.eq([calls()[0].by, calls()[0].id], [SAM, DEB], "between Sam and Deb")
-	t.eq(calls()[0].lines, Phone.call_lines(land.state, "yes", DEB), "and a yes")
+	t.ok(says(calls()[0], "yes"), "and a yes")
 	t.ok(land.state.phone.coming.has(DEB), "on the way")
 	t.eq(on_road(DEB), [], "not straight away")
 	step_phone(Phone.COMES_WITHIN.y)
@@ -186,7 +196,7 @@ func test_a_no_uses_the_call(t):
 	with_numbers()
 	land.phone.says_yes = 0.0
 	t.eq(land.request(SAM, "ring", {"id": DEB}), "", "")
-	t.eq(calls()[0].lines, Phone.call_lines(land.state, "no", DEB), "")
+	t.ok(says(calls()[0], "no"), "")
 	t.ok(not land.state.phone.coming.has(DEB), "")
 	t.eq(land.request(SAM, "ring", {"id": COL}), Phone.RANG, "")
 
@@ -255,7 +265,7 @@ func test_offering_work(t):
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), Phone.NO_SIGN, "")
 	var sign := put("help_wanted", Vector2i(18, 7))
 	t.eq(land.request(SAM, "offer_work", {"id": DEB}), "", "")
-	t.eq(calls()[0].lines, Phone.call_lines(land.state, "work", DEB), "")
+	t.ok(says(calls()[0], "work"), "")
 	t.eq([on_road(DEB).size(), on_road(DEB)[0].get("applying", 0), on_road(DEB)[0].kind], [1, sign, "ute"], "on the way to the sign")
 	t.eq(land.request(SAM, "ring", {"id": COL}), "", "it doesn't use up the day's call")
 	for i in 600:
@@ -317,7 +327,8 @@ func test_no_they_or_them(t):
 		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.DROVE_BY_PARK, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
 		StaffTab.NOBODY, StaffTab.WAGES]
 	for answer in ["yes", "later", "no", "work"]:
-		said.append_array(Phone.call_lines(land.state, answer, DEB).map(func(line): return line.get("says", "")))
+		said.append_array(every(PhoneLines.ANSWERS[answer]))
+	said.append_array(every(PhoneLines.ASKS) + PhoneLines.WORK)
 	var bad := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs|they're|they'll|they've)\\b")
 	for words in said:
 		t.ok(bad.search(words) == null, "no he, she, they or them in: " + words)
@@ -335,7 +346,7 @@ func test_a_yes_comes_after_the_rush(t):
 		var due: float = land.state.phone.coming[DEB]
 		spread.append(fposmod(due, 24.0))
 		t.ok(due >= Pages.now(land.state) and fposmod(due, 24.0) >= Traffic.BUSY.y, "after the rush: %s" % fposmod(due, 24.0))
-		t.eq(calls()[0].lines, Phone.call_lines(land.state, "later", DEB), "and says so")
+		t.ok(says(calls()[0], "later"), "and says so")
 	t.ok(spread.max() - spread.min() > 1.0, "spread out, not a new rush at eight: %s to %s" % [spread.min(), spread.max()])
 	with_numbers()
 	land.state.hour = 10.0
@@ -348,7 +359,7 @@ func test_a_yes_comes_after_the_rush(t):
 	land.phone._luck.seed = 3
 	land.request(SAM, "ring", {"id": DEB})
 	if fposmod(land.state.phone.coming[DEB], 24.0) >= Traffic.BUSY.y:
-		t.eq(calls().back().lines, Phone.call_lines(land.state, "yes", DEB), "after eight anyway, so a plain yes")
+		t.ok(says(calls().back(), "yes"), "after eight anyway, so a plain yes")
 
 
 # Someone rung only sits down if there's still a good seat left for a traveller.

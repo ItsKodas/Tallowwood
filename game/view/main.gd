@@ -76,6 +76,8 @@ const RIDE_EYE_GLIDES := 10.0
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
+# How long what Wal says on the way stays up: about as long as the ride.
+const WAL_FOR := 9.0
 const LIGHT_HINT := "Click to turn the flashlight %s"
 const NEEDS_LIGHT := "It's pitch black in there. Make a flashlight at a workbench, or bring lanterns"
 const LIGHT_IN_BAG := "Drag your flashlight into the Off hand box to light it"
@@ -1955,7 +1957,7 @@ func _on_changed(change: Dictionary) -> void:
 		mine_hands.heard(change)
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
-	if is_here or not change.do in STOP_DRAWN:
+	if is_here or not change.do in STOP_DRAWN or _is_town_talk(change):
 		match change.do:
 			"wild":
 				_wild.change(change.cell)
@@ -2029,7 +2031,7 @@ func _on_changed(change: Dictionary) -> void:
 					_overlay.float_up("coin", "-$%d" % change.paid, change.at)
 				if change.by == Session.me:
 					_call_outs += 1
-					start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false)), false)
+					start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false), TrueNow.facts(Session.state, change.at)), false)
 				elif change.paid > 0:
 					around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 			"delivered":
@@ -2334,6 +2336,8 @@ func _heard_taxi(change: Dictionary) -> void:
 		around.news.say(words, 6.0, News.INFO)
 	if Session.me in change.get("tells", []):
 		around.news.say(TownWords.OF_MINE, 9.0, News.INFO)
+	elif change.get("wal", "") != "" and Session.me in change.riders:
+		around.news.say(TownWords.WAL % change.wal, WAL_FOR, News.INFO)
 	match change.what:
 		"in_town":
 			for name in change.riders:
@@ -2615,6 +2619,11 @@ func queue_rings() -> Dictionary:
 
 
 # Where to write over a visitor, or a friend by name, or null once they've gone.
+# What one of the town's own says, which is only ever heard there.
+func _is_town_talk(change: Dictionary) -> bool:
+	return change.do == "says" and change.id is String and change.id.begins_with("town:")
+
+
 func above_speaker(who: Variant) -> Variant:
 	if who is int:
 		return _highway.above(who) if is_at_stop() else null

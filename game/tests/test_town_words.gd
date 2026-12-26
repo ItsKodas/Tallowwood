@@ -8,7 +8,6 @@ const LONG := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWW
 # Three kinds with the longest names, each way, for the widest back lines.
 const THREE_CARRIED := {"strawberry_runners": 20, "find_tractor_seat": 20, "find_water_bag": 20}
 const THREE_COMING := {"board_roos": 1, "find_enamel_sign": 1, "pot_frangipani": 1}
-const FIND_LINES := ["Who found the old bowser?", "Sam found the old bowser? Good eye.", "Haven't seen an old bowser like that since I was a kid."]
 
 
 func test_names_read_naturally(t):
@@ -125,36 +124,47 @@ func seat_of(id: int) -> Vector2:
 	return Vector2.INF
 
 
+# What's said about SAM's old bowser, or when nobody's known to have found it.
+func find_lines(is_known := true) -> Array:
+	return (SeatLines.FINDS + (SeatLines.FINDS_BY if is_known else [])).map(func(line): return line.replace("{the}", "the old bowser").replace("{a}", "an old bowser").replace("{by}", "Sam"))
+
+
+# Every line in one of the lists people speak from, whatever has to be true for it.
+func every(lines: Variant) -> Array:
+	return Said._with_when(lines).map(func(one): return one[1])
+
+
 func test_drivers_ask_who_found_it(t):
-	# A finished find_bowser found by SAM beside a bench: find_remark is one of the three, with "the old bowser" and "Sam".
+	# A finished find_bowser found by SAM beside a bench: find_remark is one of them, with "the old bowser" and "Sam".
 	start([SAM, JO])
 	clear_land()
 	var seat := seat_of(made("bench", Vector2i(22, 6), JO))
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 5
-	t.eq(Rest.find_remark(land.state, seat, luck), "", "no find nearby")
+	var choose := func(lines: Array) -> String: return lines[luck.randi() % lines.size()]
+	t.eq(Rest.find_remark(land.state, seat, choose), "", "no find nearby")
 	var bowser := put_town("find_bowser", Vector2i(25, 6))
 	found("find_bowser", SAM)
 	var said := {}
-	for i in 60:
-		said[Rest.find_remark(land.state, seat, luck)] = true
-	t.eq(said.keys().filter(func(words): return not words in FIND_LINES), [], "only the three")
-	t.eq(said.size(), 3, "each of them now and then: %s" % [said.keys()])
+	for i in 300:
+		said[Rest.find_remark(land.state, seat, choose)] = true
+	t.eq(said.keys().filter(func(words): return not words in find_lines()), [], "only those")
+	t.eq(said.size(), find_lines().size(), "each of them now and then: %s" % [said.keys()])
 	# Found by someone who isn't known here any more: who found it is the question.
 	found("find_bowser", "Zed")
 	for i in 20:
-		t.eq(Rest.find_remark(land.state, seat, luck) in [FIND_LINES[0], FIND_LINES[2]], true, "never names someone unknown")
-	t.ok(range(20).map(func(_i): return Rest.find_remark(land.state, seat, luck)).all(func(words): return not "Zed" in words), "")
+		t.eq(Rest.find_remark(land.state, seat, choose) in find_lines(false), true, "never names someone unknown")
+	t.ok(range(20).map(func(_i): return Rest.find_remark(land.state, seat, choose)).all(func(words): return not "Zed" in words), "")
 	# Too far, or still being set up: nothing.
 	land.change({"do": "build", "id": bowser, "build": null})
 	put_town("find_bowser", Vector2i(22 + int(Rest.WITHIN) + 4, 6))
-	t.eq(Rest.find_remark(land.state, seat, luck), "", "too far")
+	t.eq(Rest.find_remark(land.state, seat, choose), "", "too far")
 	put_town("find_cream_can", Vector2i(24, 6), 1)
-	t.eq(Rest.find_remark(land.state, seat, luck), "", "not finished")
+	t.eq(Rest.find_remark(land.state, seat, choose), "", "not finished")
 	# Lorna's things and ordinary pieces aren't finds.
 	put_town("neon_star", Vector2i(24, 8))
 	put_town("old_milk_crate", Vector2i(20, 8))
-	t.eq(Rest.find_remark(land.state, seat, luck), "", "only finds")
+	t.eq(Rest.find_remark(land.state, seat, choose), "", "only finds")
 
 
 # A road sign, SAM's bench and SAM's bowser beside it, at noon, with nobody coming.
@@ -209,13 +219,13 @@ func test_find_remarks_never_replace_praise(t):
 	if shopper.is_empty():
 		return
 	var said := get_up_often(shopper, 200)
-	var is_praise := func(words: String) -> bool: return "Jo" in words or Rest.PRAISE.planter.any(func(line): return words.begins_with(line)) \
-		or Rest.PRAISE.birdbath.any(func(line): return words.begins_with(line))
+	var is_praise := func(words: String) -> bool: return "Jo" in words or every(SeatLines.PRAISE.planter).any(func(line): return words.begins_with(line)) \
+		or every(SeatLines.ANY).any(func(line): return words.begins_with(line)) or every(SeatLines.PRAISE.birdbath).any(func(line): return words.begins_with(line))
 	var praise := said.filter(is_praise)
 	t.ok(praise.size() > 20, "praise still comes: %d" % praise.size())
-	var noticed := said.filter(func(words: String) -> bool: return FIND_LINES.any(func(line): return words.ends_with(line)))
+	var noticed := said.filter(func(words: String) -> bool: return find_lines().any(func(line): return words.ends_with(line)))
 	t.eq(noticed.size(), 1, "noticed once: %s" % [noticed])
-	t.eq(said.filter(func(words): return not is_praise.call(words) and not words in FIND_LINES), [], "anything else is praise")
+	t.eq(said.filter(func(words): return not is_praise.call(words) and not words in find_lines()), [], "anything else is praise")
 	t.eq(land.today.get("praised", {}), {JO: praise.size()}, "each praise is JO's, and the find adds none")
 	t.eq(land.today.finds_noticed, ["find_bowser"], "")
 	# A new day forgets what was noticed, so it can be noticed again, and the card never mentions it.
@@ -239,10 +249,10 @@ func test_finds_add_no_praise(t):
 	land.state.hour = 12.0
 	var said := get_up_often(shopper, 200)
 	t.eq(land.today.get("praised", {}), {}, "no praise")
-	var asked := said.filter(func(words: String) -> bool: return FIND_LINES.any(func(line): return words.ends_with(line)))
+	var asked := said.filter(func(words: String) -> bool: return find_lines().any(func(line): return words.ends_with(line)))
 	t.eq(asked.size(), 1, "someone says something about the bowser, once: %s" % [said])
 	t.ok(said.size() > 1, "and other things besides: %d" % said.size())
-	t.ok(said.all(func(words): return FIND_LINES.any(func(line): return words.ends_with(line)) or not "bowser" in words), "")
+	t.ok(said.all(func(words): return find_lines().any(func(line): return words.ends_with(line)) or not "bowser" in words), "")
 
 
 # Every line, with ten 16-letter names, fits News on the smallest window: no wider than a note goes, and
@@ -275,7 +285,7 @@ func test_every_town_line_fits(t):
 		TownWords.found_by({"town": {"found": {"find_bowser": {"by": long}}}}, "find_bowser"),
 	]
 	lines.append(TownWords.home_lines(LONG, {})[0])
-	for words in FIND_LINES:
+	for words in find_lines():
 		lines.append(words.replace("Sam", long))
 	var one_line := Brush.words_size("W").y
 	for line: String in lines:
@@ -309,14 +319,16 @@ func test_the_longest_joined_bubble_fits(t):
 	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
 	var by: String = LONG[0]
 	var remarks := []
-	for kind in Rest.PRAISE:
-		remarks.append_array(Rest.PRAISE[kind])
-	for kind in Rest.PRAISE_BY:
-		remarks.append_array(Rest.PRAISE_BY[kind].map(func(line): return line.replace("{by}", by)))
-	remarks.append_array(Rest.HINTS.values())
+	for kind in SeatLines.PRAISE:
+		remarks.append_array(every(SeatLines.PRAISE[kind]))
+	for kind in SeatLines.PRAISE_BY:
+		remarks.append_array(every(SeatLines.PRAISE_BY[kind]).map(func(line): return line.replace("{by}", by)))
+	for kind in SeatLines.HINTS:
+		remarks.append_array(every(SeatLines.HINTS[kind]))
+	remarks.append_array(every(SeatLines.ANY))
 	var finds := []
 	for item in TownStock.FINDS:
-		for line in Rest.FIND_LINES:
+		for line in SeatLines.FINDS + SeatLines.FINDS_BY:
 			finds.append(line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by))
 	var longest := ""
 	var most := 0.0

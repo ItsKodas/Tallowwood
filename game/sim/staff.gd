@@ -19,7 +19,6 @@ const JOBS := ["needed", "counter", "prep", "stocker", "farmhand"]
 # What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot). A Stocker has no post: they go
 # where the stock is. Nor does Whatever's needed: they go where they're needed. Nor a Farmhand: they go where the gardens are.
 const POSTS := {"needed": [], "counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": [], "farmhand": []}
-const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
 const WAITS := 120.0
@@ -1122,7 +1121,7 @@ func _applicants(seconds: float) -> void:
 			_until_ask -= seconds
 			if _until_ask <= 0.0:
 				_until_ask = ASKS_EVERY
-				home.change({"do": "says", "id": app.id, "words": ASKS})
+				home.voices.say(app.id, home.voices.one_of(StaffLines.ASKS))
 		return
 	var sign := _sign()
 	if sign == 0 or is_full(state) or state.hour < APPLIES_FROM.x or state.hour >= APPLIES_FROM.y:
@@ -1184,13 +1183,13 @@ func waiting(shopper: Dictionary, sign: int) -> void:
 
 func interview(id: int) -> Array:
 	return [
-		{"who": "them", "mood": "happy", "says": "G'day. Saw your sign. I'm {name}."},
+		{"who": "them", "mood": "happy", "says": _home().voices.one_of(StaffLines.APPLIES)},
 		{"who": "them", "mood": "plain", "says": "I can take orders at a counter, make food at a prep table or keep the shops stocked. It'd be $%d an hour, paid at the end of the day." % WAGE},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "You're hired. Can you start now?", "does": "hire", "then": [
-				{"who": "them", "mood": "happy", "says": "Too right. Show me where."}]},
+				{"who": "them", "mood": "happy", "says": _home().voices.one_of(StaffLines.HIRED)}]},
 			{"mood": "plain", "says": "Not right now, sorry.", "then": [
-				{"who": "them", "mood": "plain", "says": "No worries. Good luck with the place."}]}]},
+				{"who": "them", "mood": "plain", "says": _home().voices.one_of(StaffLines.NOT_HIRED)}]}]},
 	]
 
 

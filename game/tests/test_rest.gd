@@ -108,18 +108,23 @@ func test_the_donation_box(t):
 	t.eq([land.state.money, land.state.builds[box].coins], [money + coins, 0], "into the wallet")
 
 
+# Every line in one of the lists people speak from, whatever has to be true for it.
+func every(lines: Variant) -> Array:
+	return Said._with_when(lines).map(func(one): return one[1])
+
+
 func test_a_remark_is_about_what_is_there(t):
 	start()
 	clear_land()
 	var luck := RandomNumberGenerator.new()
 	var at := Vector2(23.0, 6.5)
 	for i in 20:
-		t.ok(Rest.remark(land.state, at, 21.0, luck) in ["Bit dark out here, isn't it?", "Cold one tonight. A fire'd go down well."], "a hint in the dark")
+		t.ok(Rest.remark(land.state, at, 21.0, luck) in every(SeatLines.HINTS.dark) + every(SeatLines.HINTS.fire), "a hint in the dark")
 	build(SAM, "campfire", Vector2i(22, 8))
 	var said := {}
 	for i in 30:
 		said[Rest.remark(land.state, at, 21.0, luck)] = true
-	t.ok(said.keys().all(func(words): return words in Rest.PRAISE.campfire or "Sam" in words), "about the fire, or who built it: %s" % [said.keys()])
+	t.ok(said.keys().all(func(words): return words in every(SeatLines.PRAISE.campfire) or "Sam" in words), "about the fire, or who built it: %s" % [said.keys()])
 	t.ok(said.keys().any(func(words): return "Sam" in words), "sometimes by name")
 
 
@@ -157,18 +162,18 @@ func test_too_far_to_chat(t):
 
 func test_nothing_heard_twice_while_there_is_more(t):
 	var one := sat_visitor()
-	var at: Vector2 = one.at
+	var facts := [TrueNow.facts(land.state, one.at, ["car"])]
 	var luck := RandomNumberGenerator.new()
 	var heard := []
-	var fitting := TalkLines.TOPICS.filter(func(one): return RestTalk.fits(one.get("when", {}), land.state, at, "car"))
+	var fitting := (TalkLines.TOPICS + StoryLines.STORIES).filter(func(one): return TrueNow.fits(one.when, facts[0]))
 	for i in fitting.size():
-		var said := RestTalk.chat(land.state, one.at, "car", one.id, SAM, heard, true, luck)
+		var said := RestTalk.chat(land.state, facts, one.id, SAM, heard, true, luck)
 		t.ok(not said.topic in heard, "%s is new" % said.topic)
 		heard.append(said.topic)
 
 
 func test_every_piece_is_written_right(t):
-	var moods := ["plain", "happy", "laugh", "cheeky", "surprised", "thinking", "unsure", "sad", "angry"]
+	var moods := Moods.ALL.keys()
 	var check := func(lines: Array, check: Callable) -> bool:
 		for line in lines:
 			if line.has("choices"):
@@ -177,10 +182,12 @@ func test_every_piece_is_written_right(t):
 			elif not (line.who in ["me", "them"] and line.mood in moods and line.says.length() < 120):
 				return false
 		return true
-	for piece in TalkLines.OPENINGS + TalkLines.TOPICS + TalkLines.GOODBYES + TalkLines.AGAIN:
+	for piece in TalkLines.OPENINGS + TalkLines.TOPICS + TalkLines.GOODBYES + StoryLines.STORIES + StoryLines.AGAIN:
 		t.ok(check.call(piece.lines, check), piece.id)
-	for piece in TalkLines.REMARKS:
-		t.ok(piece.mood in moods and piece.says.length() < 120, piece.id)
+		t.eq(TrueNow.why_not(piece.get("when", "")), "", piece.id)
+	for when: String in TalkLines.REMARKS:
+		t.eq(TrueNow.why_not(when), "", when)
+		t.ok(TalkLines.REMARKS[when].all(func(line): return line.length() < 120), when)
 
 
 func test_the_same_traveller_looks_the_same(t):
@@ -237,27 +244,35 @@ func _all_said(piece: Variant) -> String:
 
 
 # A piece's when, or for a follow-up, the when of the topic it follows.
-func _when_of(piece: Dictionary) -> Dictionary:
+func _when_of(piece: Dictionary) -> String:
 	if piece.has("after"):
-		for topic in TalkLines.TOPICS:
+		for topic in TalkLines.TOPICS + StoryLines.STORIES:
 			if topic.id == piece.after:
-				return topic.get("when", {})
-	return piece.get("when", {})
+				return topic.when
+	return piece.when
 
 
 func test_lines_fit_the_kind(t):
 	var car := RegEx.create_from_string("\\bcar\\b")
-	for list in [TalkLines.OPENINGS, TalkLines.TOPICS, TalkLines.GOODBYES, TalkLines.REMARKS, TalkLines.AGAIN]:
+	var remarks := []
+	for when: String in TalkLines.REMARKS:
+		for line: String in TalkLines.REMARKS[when]:
+			remarks.append({"id": line, "when": when, "lines": [{"who": "them", "says": line}]})
+	for list in [TalkLines.OPENINGS, TalkLines.TOPICS, StoryLines.STORIES, TalkLines.GOODBYES, remarks, StoryLines.AGAIN]:
 		for piece: Dictionary in list:
 			var said := _all_said(piece)
 			var when := _when_of(piece)
 			if FARMING.any(func(word): return word in said):
-				t.eq(when.get("who", []), ["farmer"], "%s: farming" % piece.id)
+				t.ok("farmer" in when.split(" "), "%s: farming" % piece.id)
 			if TRADES.any(func(word): return word in said):
-				t.eq(when.get("who", []), ["tradie"], "%s: a trade" % piece.id)
+				t.ok("tradie" in when.split(" "), "%s: a trade" % piece.id)
 			if car.search(said) != null:
-				var semi_says_it: bool = "semi" in when.get("kind", ["semi"]) and not "semi" in when.get("not_kind", [])
-				t.ok(not semi_says_it, "%s: a car" % piece.id)
+				t.ok(not TrueNow.fits(_only_who(when), {"semi": true, "trucker": true}), "%s: a car" % piece.id)
+
+
+# What a when asks about whoever's speaking, and nothing else.
+func _only_who(when: String) -> String:
+	return " ".join(Array(when.split(" ", false)).filter(func(any): return Array(any.trim_prefix("!").split("|")).all(func(word): return word in TrueNow.WHO)))
 
 
 func test_a_trucker_never_says_the_car(t):
@@ -267,7 +282,7 @@ func test_a_trucker_never_says_the_car(t):
 	luck.seed = 5
 	for i in 300:
 		land.state.hour = float(i % 24)
-		var said := RestTalk.chat(land.state, Vector2(20.5, 5.5), "semi", 100 + i, SAM, [], i % 2 == 0, luck, "trucker")
+		var said := RestTalk.chat(land.state, [TrueNow.facts(land.state, Vector2(20.5, 5.5), ["semi", "trucker"])], 100 + i, SAM, [], i % 2 == 0, luck)
 		var text := _all_said(said.lines)
 		if car.search(text) != null:
 			t.ok(false, "said: %s" % text)
@@ -282,7 +297,8 @@ func test_everyone_has_something_to_say(t):
 		for kind: String in Kinds.IN[vehicle_kind]:
 			for hour in [2.0, 7.0, 13.0, 21.0]:
 				land.state.hour = hour
-				var fit := func(piece: Dictionary) -> bool: return RestTalk.fits(piece.get("when", {}), land.state, at, vehicle_kind, kind)
+				var are := TrueNow.facts(land.state, at, [vehicle_kind, kind])
+				var fit := func(piece: Dictionary) -> bool: return TrueNow.fits(piece.when, are)
 				var lists := {"OPENINGS": TalkLines.OPENINGS, "TOPICS": TalkLines.TOPICS, "GOODBYES": TalkLines.GOODBYES}
 				for list: String in lists:
 					t.ok(lists[list].any(fit), "%s off a %s at %d: %s" % [kind, vehicle_kind, hour, list])
@@ -290,21 +306,14 @@ func test_everyone_has_something_to_say(t):
 
 # A line only says who it's for so it fits; that never makes it come up more often.
 func test_tags_dont_change_odds(t):
-	var plain := {"id": "plain", "when": {}}
-	var tagged := {"id": "tagged", "when": {"not_kind": ["semi"], "who": ["farmer"]}}
+	var plain := {"id": "plain", "when": ""}
+	var tagged := {"id": "tagged", "when": "!semi farmer"}
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 9
 	var tags := 0
 	for i in 4000:
-		tags += 1 if RestTalk._one_of([plain, tagged], luck).id == "tagged" else 0
+		tags += 1 if Said.choose({}, 0.0, [plain, tagged], [{"farmer": true}], luck).id == "tagged" else 0
 	t.ok(tags > 1800 and tags < 2200, "%d of 4000" % tags)
-
-
-# The hint lines, with the same words as before they had keys.
-func test_the_hints_are_listed(t):
-	t.eq(Rest.HINTS, {"dark": "Bit dark out here, isn't it?", "fire": "Cold one tonight. A fire'd go down well.",
-		"colour": "Nice enough spot. Could do with a bit of colour.", "sun": "Sun's a bit fierce on this seat.",
-		"water": "Bit of water about would be nice. For the birds."})
 
 
 func _hints_at(at: Vector2, hour: float) -> Dictionary:
@@ -316,8 +325,13 @@ func _hints_at(at: Vector2, hour: float) -> Dictionary:
 	return said
 
 
+# Whether any of these was a hint of this kind.
+func says(said: Dictionary, hint: String) -> bool:
+	return every(SeatLines.HINTS[hint]).any(func(line): return said.has(line))
+
+
 func test_an_awning_quiets_the_sun(t):
-	# A bench on bare ground at noon, with no tree: over 200 lucks, remark gives Rest.HINTS.sun at least once. With a
+	# A bench on bare ground at noon, with no tree: over 200 lucks, remark gives one of SeatLines.HINTS.sun at least once. With a
 	# canvas_awning 1 tile from the seat: never HINTS.sun, and Rest.score is unchanged. With it 3 tiles away: HINTS.sun
 	# comes again.
 	start([SAM])
@@ -325,19 +339,19 @@ func test_an_awning_quiets_the_sun(t):
 	put("bench", Vector2i(22, 6))
 	var seat: Vector2 = Rest.seats(land.state, true)[0].at
 	var said := _hints_at(seat, 12.0)
-	t.ok(said.has(Rest.HINTS.sun), "the sun's fierce: %s" % [said.keys()])
-	t.ok(said.keys().all(func(words): return words in [Rest.HINTS.colour, Rest.HINTS.sun, Rest.HINTS.water]), "%s" % [said.keys()])
+	t.ok(says(said, "sun"), "the sun's fierce: %s" % [said.keys()])
+	t.ok(said.keys().all(func(words): return words in every(SeatLines.HINTS.colour) + every(SeatLines.HINTS.sun) + every(SeatLines.HINTS.water)), "%s" % [said.keys()])
 	var score := Rest.score(land.state, seat, 12.0)
 	var awning: int = land.state.next_id
 	land.change({"do": "build", "id": awning, "build": {"what": "canvas_awning", "cell": Vector2i(22, 7), "turn": 0, "left": 0, "by": ""}})
 	var far := Plot.far_from(seat, Plot.area(land.state.builds[awning]))
 	t.ok(far <= Rest.AWNING_SHADES, "within a tile: %s" % far)
 	said = _hints_at(seat, 12.0)
-	t.ok(not said.has(Rest.HINTS.sun), "never the sun: %s" % [said.keys()])
-	t.ok(said.has(Rest.HINTS.colour) and said.has(Rest.HINTS.water), "the other hints still come: %s" % [said.keys()])
+	t.ok(not says(said, "sun"), "never the sun: %s" % [said.keys()])
+	t.ok(says(said, "colour") and says(said, "water"), "the other hints still come: %s" % [said.keys()])
 	t.near(Rest.score(land.state, seat, 12.0), score, "and it counts for nothing")
 	land.change({"do": "build", "id": awning, "build": null})
 	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "canvas_awning", "cell": Vector2i(22, 9), "turn": 0, "left": 0, "by": ""}})
 	far = Plot.far_from(seat, Plot.area(land.state.builds[land.state.next_id - 1]))
 	t.ok(far > Rest.AWNING_SHADES + 1.0, "3 tiles off: %s" % far)
-	t.ok(_hints_at(seat, 12.0).has(Rest.HINTS.sun), "the sun again")
+	t.ok(says(_hints_at(seat, 12.0), "sun"), "the sun again")

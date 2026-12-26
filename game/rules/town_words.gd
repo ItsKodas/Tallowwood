@@ -11,6 +11,7 @@ const COMING := "%s rang Wal's Cabs for %s. The cab's on its way."
 const LEAVING := "Wal's leaving for %s in 10 seconds."
 const LEFT := "%s went to %s."
 # What Wal says to each of us once, on the way to town.
+const WAL := "Wal: %s"
 const OF_MINE := "Wal: There's an old mine out at Hollow Hill. First run out there's on me."
 const BACK := "%s's back from town"
 const ALL_BACK := "%s are back from town."

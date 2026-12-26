@@ -1,12 +1,13 @@
 class_name TalkLines
 extends RefCounted
 
-# What travellers say at the rest area, written by hand in small pieces: an opening, a topic and a goodbye, plus
-# one-line remarks and follow-ups for a traveller met again. Each piece says when it fits. Add more any time.
+# What travellers say when they've sat down, written by hand in small pieces: an opening, a topic and a goodbye, plus one-line
+# remarks. The long ones, with more to them the next time, are in StoryLines. when is what has to be true for a piece to be said,
+# in TrueNow's words, all the way through the talk. Add more any time.
 
-# The traveller's first words when you come over. "when" says when one fits (see below).
+# The traveller's first words when one of us comes over.
 const OPENINGS := [
-	{"id": "o_hello", "when": {}, "lines": [
+	{"id": "o_hello", "when": "", "lines": [
 		{"who": "them", "mood": "surprised", "says": "Oh, g'day. I wasn't asleep. I was resting my eyes. Very hard."},
 		{"who": "them", "mood": "happy", "says": "I'm {name}. You from round here?"},
 		{"who": "me", "choices": [
@@ -18,17 +19,17 @@ const OPENINGS := [
 			]},
 		]},
 	]},
-	{"id": "o_night", "when": {"night": true}, "lines": [
+	{"id": "o_night", "when": "late quiet", "lines": [
 		{"who": "them", "mood": "plain", "says": "Pull up a pew. Quiet out here this time of night, isn't it?"},
 		{"who": "me", "mood": "plain", "says": "Just us and the odd truck."},
 		{"who": "them", "mood": "thinking", "says": "I'm {name}. I like the odd truck. Means I'm not the only one awake."},
 	]},
-	{"id": "o_morning", "when": {"hour": [5, 10], "not_kind": ["semi"]}, "lines": [
+	{"id": "o_morning", "when": "6-8.4 !semi", "lines": [
 		{"who": "them", "mood": "plain", "says": "Morning. Don't mind me. I'm waiting for my brain to catch up with the car."},
 		{"who": "me", "mood": "cheeky", "says": "Where'd you leave it?"},
 		{"who": "them", "mood": "laugh", "says": "About forty k back. Should be here by nine. I'm {name}."},
 	]},
-	{"id": "o_semi", "when": {"kind": ["semi"]}, "lines": [
+	{"id": "o_semi", "when": "semi", "lines": [
 		{"who": "them", "mood": "happy", "says": "G'day. I've been sitting for eleven hours. I'm only here to sit differently."},
 		{"who": "them", "mood": "plain", "says": "{name}. I'm the big rig blocking your view."},
 		{"who": "me", "choices": [
@@ -40,162 +41,263 @@ const OPENINGS := [
 			]},
 		]},
 	]},
-	{"id": "o_caravan", "when": {"kind": ["caravan"]}, "lines": [
+	{"id": "o_caravan", "when": "caravan", "lines": [
 		{"who": "them", "mood": "happy", "says": "Hello, love. We're the van with the wonky awning. I'm {name}."},
 		{"who": "me", "mood": "happy", "says": "{me}. Staying long?"},
 		{"who": "them", "mood": "cheeky", "says": "Till the kettle boils. Could be five minutes, could be Tuesday."},
 	]},
-	{"id": "o_fire", "when": {"night": true, "has": ["campfire"]}, "lines": [
+	{"id": "o_fire", "when": "night dry campfire", "lines": [
 		{"who": "them", "mood": "happy", "says": "Come and stand by the fire, there's plenty to go round. I'm {name}."},
 		{"who": "them", "mood": "thinking", "says": "Funny thing, a fire. Twenty minutes and I've told it all my problems."},
 		{"who": "me", "mood": "cheeky", "says": "Did it have any advice?"},
 		{"who": "them", "mood": "laugh", "says": "It crackled at me. I'm taking that as a yes."},
 	]},
-	{"id": "o_ute", "when": {"kind": ["ute"], "hour": [6, 18], "who": ["farmer"]}, "lines": [
+	{"id": "o_ute", "when": "9-17 farmer ute", "lines": [
 		{"who": "them", "mood": "plain", "says": "G'day. Excuse the boots. Been in the cattle yards since six."},
 		{"who": "me", "mood": "surprised", "says": "I can tell from here."},
 		{"who": "them", "mood": "laugh", "says": "Ha! Fair. I'm {name}. I'll sit downwind."},
 	]},
-	{"id": "o_shade", "when": {"night": false, "has": ["shade"]}, "lines": [
+	{"id": "o_shade", "when": "sunny shade", "lines": [
 		{"who": "them", "mood": "happy", "says": "Found the only bit of shade between here and Caboolture. I'm {name}, and I'm not moving."},
 		{"who": "me", "mood": "laugh", "says": "It's all yours. I'm {me}."},
 	]},
+	{"id": "o_seat_taken", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "You're not here about the seat, are you? I've only just got it warm."},
+		{"who": "me", "mood": "laugh", "says": "The seat's safe. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. You've got a friend for life."},
+	]},
+	{"id": "o_list", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Hang on. Milk, stamps, string. Sorry. If I stop saying it, it's gone."},
+		{"who": "me", "mood": "cheeky", "says": "What was the last one?"},
+		{"who": "them", "mood": "laugh", "says": "Oh, you're trouble. I'm {name}."},
+	]},
+	{"id": "o_boots", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "Good boots. You can tell a lot from boots. Yours say you've been busy."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Always. I'm {me}.", "then": [
+				{"who": "them", "mood": "plain", "says": "{name}. Mine say I sit down a lot. They're not wrong."},
+			]},
+			{"mood": "cheeky", "says": "They say a lot about gravel, too.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Ha! They do. I'm {name}. Mind if I keep my seat?"},
+			]},
+		]},
+	]},
+	{"id": "o_talking", "when": "", "lines": [
+		{"who": "them", "mood": "surprised", "says": "Was I talking to myself? I was, wasn't I."},
+		{"who": "me", "mood": "cheeky", "says": "A bit. You were winning."},
+		{"who": "them", "mood": "laugh", "says": "First time all week. {name}. Nice to meet you."},
+	]},
+	{"id": "o_wave", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I waved, and you waved back. I like it here already. I'm {name}."},
+		{"who": "me", "mood": "happy", "says": "{me}. Waving's free."},
+	]},
+	{"id": "o_crossword", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Seven letters. Something you lose on a long drive. I've got a P in the middle."},
+		{"who": "me", "mood": "thinking", "says": "Patience?"},
+		{"who": "them", "mood": "laugh", "says": "That's eight. And yes, I have. I'm {name}."},
+	]},
+	{"id": "o_no_plan", "when": "traveller", "lines": [
+		{"who": "them", "mood": "happy", "says": "G'day. I'm {name}. We've got no plan, no booking and half a packet of biscuits."},
+		{"who": "me", "mood": "laugh", "says": "Sounds like a plan to me. I'm {me}."},
+	]},
+	{"id": "o_local", "when": "local", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm {name}. I only live up the road. I just like it better here than at my place."},
+		{"who": "me", "mood": "cheeky", "says": "What's wrong with your place?"},
+		{"who": "them", "mood": "laugh", "says": "The dishes know I'm home."},
+	]},
+	{"id": "o_semi_wave", "when": "semi", "lines": [
+		{"who": "them", "mood": "happy", "says": "You're the one who waves when we go past. We talk about you on the radio, you know."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "Do you? What do you say?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "That you wave like you're landing a plane. In a good way. I'm {name}."},
+			]},
+			{"mood": "happy", "says": "Somebody's got to. I'm {me}.", "then": [
+				{"who": "them", "mood": "happy", "says": "{name}. It makes a difference, a wave. You'd be surprised."},
+			]},
+		]},
+	]},
+	{"id": "o_semi_boots", "when": "semi", "lines": [
+		{"who": "them", "mood": "plain", "says": "Don't get up. I'm just checking the ground's still here. Haven't felt it since breakfast."},
+		{"who": "me", "mood": "cheeky", "says": "Still there?"},
+		{"who": "them", "mood": "happy", "says": "Seems to be. {name}. I'll keep an eye on it."},
+	]},
+	{"id": "o_caravan_chairs", "when": "caravan", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Four folding chairs in that van, and here I am in yours. I'm {name}."},
+		{"who": "me", "mood": "laugh", "says": "What's wrong with your chairs?"},
+		{"who": "them", "mood": "laugh", "says": "You have to unfold them."},
+	]},
+	{"id": "o_tradie", "when": "tradie", "lines": [
+		{"who": "them", "mood": "plain", "says": "Don't tell the boss I'm sitting down. Actually, I am the boss. Good on me."},
+		{"who": "me", "mood": "happy", "says": "You've earned it. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. Best boss I've ever had, me. Very easy on the staff."},
+	]},
+	{"id": "o_farmer", "when": "farmer", "lines": [
+		{"who": "them", "mood": "plain", "says": "If a brown cow comes past, you haven't seen me."},
+		{"who": "me", "mood": "surprised", "says": "Is a brown cow likely?"},
+		{"who": "them", "mood": "laugh", "says": "With my fences? Any minute. I'm {name}."},
+	]},
+	{"id": "o_rain_dry", "when": "rain covered", "lines": [
+		{"who": "them", "mood": "happy", "says": "Come in out of it! Not that it's mine. I'm {name}. I've been listening to it come down."},
+		{"who": "me", "mood": "happy", "says": "{me}. It's a good sound from in here."},
+		{"who": "them", "mood": "thinking", "says": "Best sound there is. As long as you're not in it."},
+	]},
+	{"id": "o_rain_wet", "when": "rain open", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Yes, I know it's raining. I'm already wet, so I thought, why stop now?"},
+		{"who": "me", "mood": "laugh", "says": "You're committed. I'm {me}."},
+		{"who": "them", "mood": "laugh", "says": "{name}. I've got one dry bit left, and I'm not telling you where."},
+	]},
+	{"id": "o_storm", "when": "storm", "lines": [
+		{"who": "them", "mood": "surprised", "says": "Did you hear that one? I felt it in my teeth."},
+		{"who": "me", "mood": "unsure", "says": "That was close."},
+		{"who": "them", "mood": "plain", "says": "I'm {name}. I'll talk to anyone in a storm. It helps."},
+	]},
+	{"id": "o_after_rain", "when": "after_rain", "lines": [
+		{"who": "them", "mood": "happy", "says": "Take a big breath. Go on. You don't get that smell from a bottle."},
+		{"who": "me", "mood": "happy", "says": "Wet dirt. Best there is. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. I'd wear it if they sold it."},
+	]},
+	{"id": "o_hot", "when": "hot", "lines": [
+		{"who": "them", "mood": "tired", "says": "I'm {name}. I'd stand up and say hello, but I've stuck to the seat."},
+		{"who": "me", "mood": "laugh", "says": "Take your time. I'm {me}."},
+		{"who": "them", "mood": "cheeky", "says": "Could be here till it cools down. Could be here for good."},
+	]},
+	{"id": "o_stars", "when": "stars", "lines": [
+		{"who": "them", "mood": "thinking", "says": "I've been trying to count them. I keep losing my spot at about sixty."},
+		{"who": "me", "mood": "happy", "says": "Start again from the left."},
+		{"who": "them", "mood": "laugh", "says": "That's what I said at sixty! I'm {name}."},
+	]},
+	{"id": "o_sunset", "when": "17-18.5 clear", "lines": [
+		{"who": "them", "mood": "happy", "says": "Shh. Look at that sky. All right, now you can talk. I'm {name}."},
+		{"who": "me", "mood": "happy", "says": "{me}. It does that a lot out here."},
+		{"who": "them", "mood": "happy", "says": "And you don't even charge for it."},
+	]},
+	{"id": "o_busy", "when": "busy", "lines": [
+		{"who": "them", "mood": "surprised", "says": "It's like a train station in here. I got the last quiet corner. I'm {name}."},
+		{"who": "me", "mood": "happy", "says": "{me}. I'll try to keep it quiet for you."},
+	]},
+	{"id": "o_quiet", "when": "quiet", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I didn't scare everyone off, did I? I did have a shower."},
+		{"who": "me", "mood": "laugh", "says": "It comes and goes. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. I'll enjoy it while it's gone, then."},
+	]},
+	{"id": "o_biscuit", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "You've come at the right time. I've got two biscuits and I only need one."},
+		{"who": "me", "mood": "happy", "says": "That's my kind of maths. I'm {me}."},
+		{"who": "them", "mood": "laugh", "says": "{name}. Don't tell the others. There's no third biscuit."},
+	]},
+	{"id": "o_name_guess", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Don't tell me your name. Let me guess. No, I've got nothing."},
+		{"who": "me", "mood": "laugh", "says": "It's {me}."},
+		{"who": "them", "mood": "happy", "says": "I was never going to get that. I'm {name}."},
+	]},
+	{"id": "o_important", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "You look like someone who knows things."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "I know where the shovel is.", "then": [
+				{"who": "them", "mood": "laugh", "says": "That's more than most. I'm {name}."},
+			]},
+			{"mood": "unsure", "says": "What sort of things?", "then": [
+				{"who": "them", "mood": "happy", "says": "Anything. I've been on my own since breakfast. I'm {name}."},
+			]},
+		]},
+	]},
+	{"id": "o_sigh", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "Ahhhh. Sorry. That was a big one. I've been saving it since the last town."},
+		{"who": "me", "mood": "laugh", "says": "Let it out. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. That's better. I've got at least one more in me."},
+	]},
+	{"id": "o_whistle", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "What's the name of that tune? I've been whistling it all day, and it's driving me up the wall."},
+		{"who": "me", "mood": "unsure", "says": "I didn't catch it. Go again?"},
+		{"who": "them", "mood": "laugh", "says": "Better not. Then there'd be two of us. I'm {name}."},
+	]},
+	{"id": "o_company", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "Sit down, sit down. You're making me feel lazy. I'm {name}."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "I could use a break. I'm {me}.", "then": [
+				{"who": "them", "mood": "happy", "says": "There you go. Now we're both lazy."},
+			]},
+			{"mood": "cheeky", "says": "You're doing a good job of it.", "then": [
+				{"who": "them", "mood": "laugh", "says": "I've trained for years."},
+			]},
+		]},
+	]},
+	{"id": "o_owner", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Now, are you the one I say well done to?"},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "One of them. I'm {me}.", "then": [
+				{"who": "them", "mood": "happy", "says": "Well done, {me}! I'm {name}. There. That's been building up."},
+			]},
+			{"mood": "cheeky", "says": "Depends what broke.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Nothing! Not one thing. I'm {name}. I had a look."},
+			]},
+		]},
+	]},
+	{"id": "o_shy", "when": "", "lines": [
+		{"who": "them", "mood": "unsure", "says": "I was working up to saying hello. You've saved me the trouble."},
+		{"who": "me", "mood": "happy", "says": "Hello, then. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "{name}. That wasn't so hard, was it?"},
+	]},
+	{"id": "o_watch", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My watch stopped in Gympie. So as far as I'm concerned, it's still Gympie o'clock."},
+		{"who": "me", "mood": "laugh", "says": "You're right on time, then."},
+		{"who": "them", "mood": "happy", "says": "First time ever! I'm {name}."},
+	]},
+	{"id": "o_odd_socks", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Go on, say something. About the socks."},
+		{"who": "me", "mood": "surprised", "says": "They're odd."},
+		{"who": "them", "mood": "laugh", "says": "Thank you! Three towns, and nobody's said a word. I'm {name}."},
+	]},
+	{"id": "o_seat_test", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I give every seat a score out of ten. I've been round the whole country."},
+		{"who": "me", "mood": "thinking", "says": "How are we doing?"},
+		{"who": "them", "mood": "cheeky", "says": "You're an eight. It'd be a nine if someone brought me a cushion. I'm {name}."},
+	]},
+	{"id": "o_secret", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Can you keep a secret? I'm meant to be on a diet."},
+		{"who": "me", "mood": "laugh", "says": "I didn't see a thing. I'm {me}."},
+		{"who": "them", "mood": "happy", "says": "I like you, {me}. I'm {name}. There's crumbs on your side as well now."},
+	]},
+	{"id": "o_far", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "I've come five hundred k to sit on this seat. I didn't know it till I got here."},
+		{"who": "me", "mood": "happy", "says": "Was it worth it?"},
+		{"who": "them", "mood": "happy", "says": "So far! I'm {name}. Ask me again when I try to stand up."},
+	]},
+	{"id": "o_long_name", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm {name}. I'd shake your hand, but mine's sticky, and I don't know why."},
+		{"who": "me", "mood": "laugh", "says": "Let's just nod, then. I'm {me}."},
+	]},
+	{"id": "o_quiet_one", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "I'm {name}. I don't say much."},
+		{"who": "me", "mood": "happy", "says": "That's all right. Nor do I. I'm {me}."},
+		{"who": "them", "mood": "laugh", "says": "That's a lie on my part, I'll be honest. I never stop."},
+	]},
+	{"id": "o_semi_quiet", "when": "semi", "lines": [
+		{"who": "them", "mood": "happy", "says": "Turned the engine off, and my ears are still going brrrr. Say something so I know they work."},
+		{"who": "me", "mood": "cheeky", "says": "Something."},
+		{"who": "them", "mood": "laugh", "says": "Loud and clear. I'm {name}."},
+	]},
+	{"id": "o_van_kettle", "when": "caravan", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm {name}. I'm hiding. There's a sink full of dishes in that van with my name on it."},
+		{"who": "me", "mood": "laugh", "says": "I never saw you."},
+		{"who": "them", "mood": "cheeky", "says": "You're a good person. If anyone asks, I went that way."},
+	]},
+	{"id": "o_local_gossip", "when": "local", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I'm {name}, from up the road. I'm here to find out what everyone's been talking about."},
+		{"who": "me", "choices": [
+			{"mood": "unsure", "says": "What have they been saying?", "then": [
+				{"who": "them", "mood": "happy", "says": "All good things. I had to come and look for a bad one. No luck yet."},
+			]},
+			{"mood": "cheeky", "says": "You're looking at it.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Ha! You'll do."},
+			]},
+		]},
+	]},
 ]
 
-# What you talk about: small talk, and proper stories. story is true for the few long ones with choices that change what's said.
+# What you talk about.
 const TOPICS := [
-	# Stories
-	{"id": "t_story_wedding", "story": true, "when": {"kind": ["car"]}, "lines": [
-		{"who": "them", "mood": "happy", "says": "Our Jess is getting married in Rocky on Saturday. I've got the cake on the back seat."},
-		{"who": "me", "mood": "surprised", "says": "The whole wedding cake? In the car?"},
-		{"who": "them", "mood": "unsure", "says": "Three tiers, forty sugar roses. Every pothole since Brisbane, I've held my breath."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "Who's the lucky one?", "then": [
-				{"who": "them", "mood": "cheeky", "says": "Tom. Fixes boat engines. Shook my hand like it was a job interview."},
-				{"who": "them", "mood": "happy", "says": "Then Tom fixed my mower without being asked. So. Tom's in."},
-			]},
-			{"mood": "thinking", "says": "Why not get a cake made in Rocky?", "then": [
-				{"who": "them", "mood": "surprised", "says": "And miss driving six hundred k with a cake? Never."},
-				{"who": "them", "mood": "sad", "says": "Truth is, my mum made my wedding cake. I wanted Jess to have one made by me."},
-				{"who": "me", "choices": [
-					{"mood": "happy", "says": "Jess is lucky.", "then": [
-						{"who": "them", "mood": "happy", "says": "Don't. I'll cry on the roses."},
-					]},
-					{"mood": "cheeky", "says": "And if a rose falls off?", "then": [
-						{"who": "them", "mood": "laugh", "says": "Then it's a rustic cake. Very fashionable. Jess will never know."},
-					]},
-				]},
-			]},
-			{"mood": "cheeky", "says": "Want me to taste-test it for you?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Nice try. I've counted the roses. All forty."},
-				{"who": "them", "mood": "cheeky", "says": "If one's missing at Rocky, I'm driving straight back here."},
-			]},
-		]},
-	]},
-	{"id": "t_story_flood", "story": true, "when": {"kind": ["semi"]}, "lines": [
-		{"who": "them", "mood": "thinking", "says": "Ever been stuck somewhere? Properly stuck?"},
-		{"who": "them", "mood": "plain", "says": "Years back, the creek came over the road at a pub near Gin Gin. Nine of us. Three days."},
-		{"who": "me", "choices": [
-			{"mood": "surprised", "says": "Three days! What did you eat?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Day one, steak. Day two, sausages. Day three, pumpkin. Every way you can cook a pumpkin."},
-				{"who": "them", "mood": "happy", "says": "Best feed of my life, that pumpkin. Hunger does that."},
-				{"who": "me", "choices": [
-					{"mood": "cheeky", "says": "I could find you a pumpkin, if you're missing it.", "then": [
-						{"who": "them", "mood": "laugh", "says": "Keep it away from me. I still dream about pumpkin."},
-					]},
-					{"mood": "thinking", "says": "Do you still hear from any of the nine?", "then": [
-						{"who": "them", "mood": "happy", "says": "Christmas cards, every year. Nine strangers and a cook. Funny what sticks."},
-					]},
-				]},
-			]},
-			{"mood": "unsure", "says": "Were you worried?", "then": [
-				{"who": "them", "mood": "plain", "says": "Night one, yeah. Water up to the pub steps, dark, no phone signal."},
-				{"who": "them", "mood": "happy", "says": "Then the cook got a guitar out. A dairy farmer from Biggenden could really sing."},
-				{"who": "them", "mood": "thinking", "says": "Couldn't tell you the farmer's name now. I can still hum the song."},
-			]},
-			{"mood": "cheeky", "says": "Sounds like a holiday.", "then": [
-				{"who": "them", "mood": "laugh", "says": "Ha! Not with a load of frozen chickens sitting out the back for three days."},
-				{"who": "them", "mood": "unsure", "says": "The fridge held. Just. Longest three days of my working life."},
-			]},
-		]},
-	]},
-	{"id": "t_story_servo", "story": true, "when": {"kind": ["caravan"]}, "lines": [
-		{"who": "them", "mood": "thinking", "says": "I worked on this road, you know. A servo about ten k north. Pumped petrol there at sixteen."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "What was it like back then?", "then": [
-				{"who": "them", "mood": "happy", "says": "Busy! Cars out to the road on a long weekend. We sold ice faster than we could bag it."},
-				{"who": "them", "mood": "plain", "says": "There was a milk bar next door. Best chips on the coast, and I'll hear no argument."},
-				{"who": "me", "choices": [
-					{"mood": "cheeky", "says": "We'll see about that.", "then": [
-						{"who": "them", "mood": "laugh", "says": "Ha! Good. Somebody should have a go."},
-					]},
-					{"mood": "thinking", "says": "Is the milk bar still there?", "then": [
-						{"who": "them", "mood": "sad", "says": "A slab of concrete and a lemon tree. The lemon tree's doing fine, mind."},
-					]},
-				]},
-			]},
-			{"mood": "sad", "says": "What happened to it?", "then": [
-				{"who": "them", "mood": "sad", "says": "Motorway opened. The traffic went over the hill overnight. Like turning off a tap."},
-				{"who": "them", "mood": "plain", "says": "The boss hung on two years. Then the pumps came out and the sign came down."},
-				{"who": "them", "mood": "happy", "says": "So when I saw a new sign on this road, I told Gwen to pull over. Had to see it."},
-				{"who": "me", "choices": [
-					{"mood": "happy", "says": "I'm glad you did.", "then": [
-						{"who": "them", "mood": "happy", "says": "Me too. Keep it going, {me}. This road's been quiet long enough."},
-					]},
-					{"mood": "thinking", "says": "Got any advice for us?", "then": [
-						{"who": "them", "mood": "thinking", "says": "Learn everyone's name. The motorway can't do that."},
-					]},
-				]},
-			]},
-		]},
-	]},
-	{"id": "t_story_navigator", "story": true, "when": {"kind": ["car", "caravan"]}, "lines": [
-		{"who": "them", "mood": "plain", "says": "This is the first long drive I've done on my own. For forty years, Pat did the map."},
-		{"who": "them", "mood": "laugh", "says": "Pat was hopeless at it. We went looking for the beach once and found Kingaroy."},
-		{"who": "me", "choices": [
-			{"mood": "unsure", "says": "Pat's not with you now?", "then": [
-				{"who": "them", "mood": "sad", "says": "Passed last winter. I'm all right. Some days better than others."},
-				{"who": "them", "mood": "happy", "says": "Today's a good one. New road, new seat. Pat would've liked this."},
-				{"who": "me", "choices": [
-					{"mood": "happy", "says": "Pat sounds like good company.", "then": [
-						{"who": "them", "mood": "happy", "says": "The best. Lost most of the time, but the best."},
-					]},
-					{"mood": "thinking", "says": "Where are you headed now?", "then": [
-						{"who": "them", "mood": "thinking", "says": "No idea. I left the map at home on purpose. Seemed right."},
-					]},
-				]},
-			]},
-			{"mood": "laugh", "says": "Kingaroy! How far off was that?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Two hours inland. Pat called it the scenic route. Every wrong turn was scenic."},
-				{"who": "them", "mood": "sad", "says": "Pat passed last winter. I get everything right now, and it's dead boring."},
-				{"who": "me", "mood": "happy", "says": "You found this place, though."},
-				{"who": "them", "mood": "happy", "says": "I did. Wasn't looking for it, either. Maybe Pat's still doing the map."},
-			]},
-		]},
-	]},
-	{"id": "t_story_bull", "story": true, "when": {"kind": ["ute"], "who": ["farmer"]}, "lines": [
-		{"who": "them", "mood": "thinking", "says": "Ever walked a bull three k down a highway with a bucket of molasses?"},
-		{"who": "me", "choices": [
-			{"mood": "surprised", "says": "No. Have you?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Tuesday. Big Red got through the fence and stood on the road like a toll booth."},
-				{"who": "them", "mood": "plain", "says": "Cars backed up both ways. A truckie got out to help. Mostly helped by laughing."},
-				{"who": "me", "choices": [
-					{"mood": "laugh", "says": "So how did you get Big Red home?", "then": [
-						{"who": "them", "mood": "cheeky", "says": "Walked backwards three k, rattling the bucket. Big Red followed like a puppy the size of a car."},
-					]},
-					{"mood": "thinking", "says": "Did you fix the fence?", "then": [
-						{"who": "them", "mood": "unsure", "says": "Sort of. It's mostly wire and hope now. I give it till Friday."},
-					]},
-				]},
-			]},
-			{"mood": "cheeky", "says": "Is this a farmer joke?", "then": [
-				{"who": "them", "mood": "angry", "says": "I wish! I've still got molasses in my boots."},
-				{"who": "them", "mood": "laugh", "says": "Big Red got the bucket at the gate and wouldn't give it back. Fair trade, I reckon."},
-			]},
-		]},
-	]},
-	# Small talk
-	{"id": "t_windscreen", "story": false, "when": {"kind": ["car", "ute"]}, "lines": [
+	{"id": "t_windscreen", "when": "car|ute", "lines": [
 		{"who": "them", "mood": "angry", "says": "See the crack in my windscreen? Stone off a road train near Childers. Bang."},
 		{"who": "them", "mood": "sad", "says": "It was a dot. Now it's halfway across. I check on it every morning like a pet."},
 		{"who": "me", "choices": [
@@ -208,7 +310,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_dog", "story": false, "when": {"kind": ["semi"]}, "lines": [
+	{"id": "t_dog", "when": "semi", "lines": [
 		{"who": "them", "mood": "happy", "says": "There's a kelpie in my cab called Biscuit. Best co-driver I've had. Never touches the radio."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "Can I say g'day to Biscuit?", "then": [
@@ -220,7 +322,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_prawns", "story": false, "when": {"kind": ["car", "ute", "caravan"]}, "lines": [
+	{"id": "t_prawns", "when": "day car|ute|caravan", "lines": [
 		{"who": "them", "mood": "happy", "says": "I've got two kilos of prawns from Bowen in the cooler. Off the boat yesterday."},
 		{"who": "me", "mood": "surprised", "says": "You drove prawns all the way from Bowen?"},
 		{"who": "them", "mood": "cheeky", "says": "Eleven hours. Stopped four times to check the ice. I don't check on my kids that often."},
@@ -234,7 +336,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_bbq", "story": false, "when": {"has": ["bbq"]}, "lines": [
+	{"id": "t_bbq", "when": "dry 7-21 bbq", "lines": [
 		{"who": "them", "mood": "happy", "says": "Hope you don't mind. I've put a couple of snags on your barbecue."},
 		{"who": "them", "mood": "plain", "says": "Brought my own onion and my own tongs. Nobody ever has tongs."},
 		{"who": "me", "choices": [
@@ -246,10 +348,10 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_name", "story": false, "when": {"not_kind": ["semi"]}, "lines": [
+	{"id": "t_name", "when": "named !semi", "lines": [
 		{"who": "them", "mood": "thinking", "says": "{place}. Who came up with that name?"},
 		{"who": "me", "choices": [
-			{"mood": "happy", "says": "All of us. It took a whole night.", "then": [
+			{"mood": "happy", "says": "It took a whole night to come up with.", "then": [
 				{"who": "them", "mood": "happy", "says": "Worth it. It's stuck in my head already."},
 			]},
 			{"mood": "unsure", "says": "Long story. There was shouting.", "then": [
@@ -260,7 +362,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_lights", "story": false, "when": {"night": true, "kind": ["ute"], "has": ["string_lights"], "who": ["tradie"]}, "lines": [
+	{"id": "t_lights", "when": "night string_lights tradie ute", "lines": [
 		{"who": "them", "mood": "thinking", "says": "Who strung up the lights? I've been sitting here counting bulbs."},
 		{"who": "them", "mood": "unsure", "says": "Forty-one. One's out. Sorry. I'm a sparky. I can't switch it off."},
 		{"who": "me", "choices": [
@@ -272,7 +374,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_birdbath", "story": false, "when": {"night": false, "has": ["birdbath"]}, "lines": [
+	{"id": "t_birdbath", "when": "day dry birdbath", "lines": [
 		{"who": "them", "mood": "happy", "says": "A little honeyeater's been in your birdbath ten minutes. All the way in. Like a hotel spa."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "That's one of our regulars.", "then": [
@@ -283,7 +385,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_pond", "story": false, "when": {"night": true, "has": ["pond"]}, "lines": [
+	{"id": "t_pond", "when": "night pond", "lines": [
 		{"who": "them", "mood": "happy", "says": "Your frogs are going flat out. My grandson Charlie would sit here all night with a torch."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "Bring Charlie next time.", "then": [
@@ -294,7 +396,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_lap", "story": false, "when": {"kind": ["caravan"]}, "lines": [
+	{"id": "t_lap", "when": "caravan", "lines": [
 		{"who": "them", "mood": "cheeky", "says": "We're doing the big lap round Australia. Eleven weeks in, we're forty minutes from home."},
 		{"who": "me", "mood": "laugh", "says": "How did that happen?"},
 		{"who": "them", "mood": "happy", "says": "Every town's got a bakery. Every bakery's got a vanilla slice. We have to try each one."},
@@ -308,7 +410,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_deck", "story": false, "when": {"kind": ["ute"], "hour": [5, 10], "who": ["tradie"]}, "lines": [
+	{"id": "t_deck", "when": "5-10 dry tradie ute", "lines": [
 		{"who": "them", "mood": "plain", "says": "Building a deck in Noosa. Client wants it by Friday. Client's also changed the timber twice."},
 		{"who": "me", "choices": [
 			{"mood": "unsure", "says": "Will you make it?", "then": [
@@ -322,7 +424,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_knee", "story": false, "when": {}, "lines": [
+	{"id": "t_knee", "when": "grey|rain_soon", "lines": [
 		{"who": "them", "mood": "thinking", "says": "Reckon it'll storm later? My knee says yes. The radio says no."},
 		{"who": "them", "mood": "cheeky", "says": "I trust the knee."},
 		{"who": "me", "choices": [
@@ -334,7 +436,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_kids", "story": false, "when": {"night": false, "kind": ["car"]}, "lines": [
+	{"id": "t_kids", "when": "day car", "lines": [
 		{"who": "them", "mood": "plain", "says": "Two kids in the back and ninety minutes of 'are we there yet'. Sam's on duty now."},
 		{"who": "them", "mood": "happy", "says": "So this is my five minutes. I'm going to sit here and hear nothing."},
 		{"who": "me", "choices": [
@@ -346,7 +448,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_fork", "story": false, "when": {"kind": ["semi"]}, "lines": [
+	{"id": "t_fork", "when": "semi", "lines": [
 		{"who": "them", "mood": "thinking", "says": "Know what I miss on the road? Eating at a table. With a fork. Like a person."},
 		{"who": "them", "mood": "unsure", "says": "Everything I eat goes on my knee. Pies, chips, spag bol once. Never again."},
 		{"who": "me", "choices": [
@@ -358,8 +460,8 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_fire", "story": false, "when": {"night": true, "has": ["campfire"]}, "lines": [
-		{"who": "them", "mood": "happy", "says": "Is that gum you're burning? Smells exactly like my nan's backyard in Kilcoy."},
+	{"id": "t_fire", "when": "night dry campfire", "lines": [
+		{"who": "them", "mood": "happy", "says": "That smoke smells exactly like my nan's backyard in Kilcoy."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "We cut it ourselves.", "then": [
 				{"who": "them", "mood": "happy", "says": "You can tell. Bought wood smells like nothing."},
@@ -372,16 +474,597 @@ const TOPICS := [
 			]},
 		]},
 	]},
+	{"id": "t_sandwich", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Settle something for me. Sandwiches. Cut in triangles or squares?"},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Triangles. Every time.", "then": [
+				{"who": "them", "mood": "happy", "says": "Thank you! They taste better. I can't prove it, but they do."},
+			]},
+			{"mood": "plain", "says": "Squares. They hold together.", "then": [
+				{"who": "them", "mood": "surprised", "says": "That's what my brother says. You two would get on. You're both wrong."},
+			]},
+			{"mood": "cheeky", "says": "Who's got time to cut them?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Straight in, like a shark. I respect that."},
+			]},
+		]},
+	]},
+	{"id": "t_lost_property", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I found a glove on the road back there. Just the one. So I'm looking for someone with one cold hand."},
+		{"who": "me", "mood": "cheeky", "says": "That could take a while."},
+		{"who": "them", "mood": "thinking", "says": "I've got time. I've also got nine other gloves. None of them match."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "You collect them?", "then": [
+				{"who": "them", "mood": "laugh", "says": "I didn't mean to. It just got away from me."},
+			]},
+			{"mood": "thinking", "says": "You could make odd pairs.", "then": [
+				{"who": "them", "mood": "surprised", "says": "Odd pairs! And sell them! Oh, now I won't sleep."},
+			]},
+		]},
+	]},
+	{"id": "t_ukulele", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I'm learning the ukulele. I know two chords and I'm not afraid to use them."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Go on, then. Play us something.", "then": [
+				{"who": "them", "mood": "laugh", "says": "It's packed at the bottom of the bag. On purpose. My family did that."},
+			]},
+			{"mood": "thinking", "says": "How many songs is two chords?", "then": [
+				{"who": "them", "mood": "happy", "says": "One and a half. The half's my favourite."},
+			]},
+		]},
+	]},
+	{"id": "t_left_behind", "when": "", "lines": [
+		{"who": "them", "mood": "unsure", "says": "You ever get that feeling you've left something behind?"},
+		{"who": "me", "mood": "thinking", "says": "Like what?"},
+		{"who": "them", "mood": "thinking", "says": "I've got my keys, wallet, phone, hat. It's not a thing. It's just a feeling."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Maybe you just needed to stop for a bit.", "then": [
+				{"who": "them", "mood": "happy", "says": "You know, I think that's it. It's going already."},
+			]},
+			{"mood": "cheeky", "says": "Did you leave the oven on?", "then": [
+				{"who": "them", "mood": "surprised", "says": "Don't! I don't even cook. Now I'm worried about an oven I never touch."},
+			]},
+		]},
+	]},
+	{"id": "t_big_things", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I've seen the Big Pineapple, the Big Banana and the Big Prawn. I'm a serious person otherwise."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Which one's best?", "then": [
+				{"who": "them", "mood": "thinking", "says": "The prawn. It looks like it knows something."},
+			]},
+			{"mood": "cheeky", "says": "What should ours be?", "then": [
+				{"who": "them", "mood": "laugh", "says": "A big gumboot. No, a big kettle! You'd see it for miles. Have a think about it."},
+			]},
+		]},
+	]},
+	{"id": "t_wrong_wedding", "when": "!semi", "lines": [
+		{"who": "them", "mood": "laugh", "says": "I went to the wrong wedding once. Sat down, sang the songs, cried a bit."},
+		{"who": "me", "mood": "surprised", "says": "When did you notice?"},
+		{"who": "them", "mood": "cheeky", "says": "At the speeches. Nobody'd mentioned my cousin."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "What did you do?", "then": [
+				{"who": "them", "mood": "happy", "says": "Stayed for cake. They were lovely. We still send each other cards."},
+			]},
+			{"mood": "thinking", "says": "Did you make it to the right one?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Got there for the dancing. Told them I'd had a flat tyre."},
+			]},
+		]},
+	]},
+	{"id": "t_snorer", "when": "", "lines": [
+		{"who": "them", "mood": "tired", "says": "I share a room with a snorer when I travel. It's like sleeping next to a mower."},
+		{"who": "me", "choices": [
+			{"mood": "thinking", "says": "Have you tried earplugs?", "then": [
+				{"who": "them", "mood": "laugh", "says": "I've tried earplugs, a pillow and moving to the bath. The bath echoes."},
+			]},
+			{"mood": "cheeky", "says": "Have you asked if you snore too?", "then": [
+				{"who": "them", "mood": "surprised", "says": "Nobody's ever said. Oh no. Nobody's ever said."},
+			]},
+		]},
+	]},
+	{"id": "t_postcards", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I still send postcards. One from every stop. Nobody writes any more, so I do it for everyone."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "What will you say about us?", "then": [
+				{"who": "them", "mood": "thinking", "says": "\"Good seat. Friendly. Stayed longer than I meant to.\" That's high marks."},
+			]},
+			{"mood": "thinking", "says": "Who do you send them to?", "then": [
+				{"who": "them", "mood": "happy", "says": "My old teacher, mostly. Ninety-one. Sends them back with the spelling fixed."},
+			]},
+		]},
+	]},
+	{"id": "t_thermos", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "This thermos is older than I am. It's been dropped off two cliffs and a horse."},
+		{"who": "me", "mood": "surprised", "says": "And it still works?"},
+		{"who": "them", "mood": "cheeky", "says": "Better than I do. It's never once complained about its back."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "They don't make them like that.", "then": [
+				{"who": "them", "mood": "laugh", "says": "They do, actually. I bought a new one. It lasted a week."},
+			]},
+			{"mood": "thinking", "says": "What were you doing on a cliff with a thermos?", "then": [
+				{"who": "them", "mood": "happy", "says": "Having a cuppa. Where else would you have it?"},
+			]},
+		]},
+	]},
+	{"id": "t_recipe", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My aunty made the best lemon slice in the world and wouldn't tell anyone how."},
+		{"who": "me", "mood": "unsure", "says": "Did you ever get the recipe?"},
+		{"who": "them", "mood": "laugh", "says": "She wrote it down for me in the end. It just says \"lemons, the usual, and don't rush it.\""},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "That's not a recipe.", "then": [
+				{"who": "them", "mood": "happy", "says": "It's the best one I've got. I've made it forty times. It's nearly right."},
+			]},
+			{"mood": "happy", "says": "The last bit's good advice.", "then": [
+				{"who": "them", "mood": "thinking", "says": "It is, isn't it? I should have that on a wall."},
+			]},
+		]},
+	]},
+	{"id": "t_shortcut", "when": "!semi", "lines": [
+		{"who": "them", "mood": "angry", "says": "Never trust anyone who says \"you can't miss it\"."},
+		{"who": "me", "mood": "laugh", "says": "You missed it?"},
+		{"who": "them", "mood": "laugh", "says": "Three times! It was a letterbox. They meant turn at the letterbox. There were forty letterboxes."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "What did yours look like?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Like a letterbox."},
+			]},
+			{"mood": "thinking", "says": "How did you find it?", "then": [
+				{"who": "them", "mood": "happy", "says": "I didn't. They came out and found me. I was in a chook yard."},
+			]},
+		]},
+	]},
+	{"id": "t_teaching", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I taught Year Threes for thirty years. I still count heads everywhere I go."},
+		{"who": "me", "mood": "cheeky", "says": "How are we doing here?"},
+		{"who": "them", "mood": "cheeky", "says": "All present. One's picking its nose, but I won't say who."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "Do you miss it?", "then": [
+				{"who": "them", "mood": "thinking", "says": "I miss the questions. \"Do worms have birthdays?\" Nobody asks me that now."},
+			]},
+			{"mood": "thinking", "says": "Do worms have birthdays?", "then": [
+				{"who": "them", "mood": "happy", "says": "I said yes. We had a cake. It was a very good Thursday."},
+			]},
+		]},
+	]},
+	{"id": "t_hat", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "This hat's been blown off in six states. I always go back for it."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "Even off a bridge?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Especially off a bridge. I had to buy it back off a bloke with a fishing rod."},
+			]},
+			{"mood": "cheeky", "says": "Maybe it's trying to leave.", "then": [
+				{"who": "them", "mood": "thinking", "says": "I did wonder. But it keeps the sun off, so we've agreed to stay together."},
+			]},
+		]},
+	]},
+	{"id": "t_quiz", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "I came second in a pub quiz last week. By one point. I've been cranky ever since."},
+		{"who": "me", "choices": [
+			{"mood": "thinking", "says": "What was the question?", "then": [
+				{"who": "them", "mood": "angry", "says": "What's the capital of Australia. I said Sydney. I live here! I've been to Canberra!"},
+			]},
+			{"mood": "happy", "says": "Second's still good.", "then": [
+				{"who": "them", "mood": "unsure", "says": "There were two teams."},
+			]},
+		]},
+	]},
+	{"id": "t_neighbour", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "My neighbour mows at six in the morning. Every Saturday. I've started mowing at half past five."},
+		{"who": "me", "mood": "laugh", "says": "Who's winning?"},
+		{"who": "them", "mood": "tired", "says": "Nobody. We're both exhausted, and the lawns look incredible."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "You could just talk about it.", "then": [
+				{"who": "them", "mood": "surprised", "says": "Talk to them? After nine years? I wouldn't know where to start."},
+			]},
+			{"mood": "cheeky", "says": "Go for five.", "then": [
+				{"who": "them", "mood": "laugh", "says": "You're a bad influence. I'll buy a head torch."},
+			]},
+		]},
+	]},
+	{"id": "t_smell", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "Every place has a smell. My school was floor polish. My gran's was mothballs and toast."},
+		{"who": "me", "mood": "thinking", "says": "What are we?"},
+		{"who": "them", "mood": "thinking", "says": "Dirt, gum leaves and somebody working hard. It's a good one."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "Is that a nice way of saying I need a shower?", "then": [
+				{"who": "them", "mood": "laugh", "says": "I said it was a good one! I didn't say it was subtle."},
+			]},
+			{"mood": "happy", "says": "I'll take that.", "then": [
+				{"who": "them", "mood": "happy", "says": "You should. You'll smell it one day somewhere else, and you'll be right back here."},
+			]},
+		]},
+	]},
+	{"id": "t_radio_song", "when": "!semi", "lines": [
+		{"who": "them", "mood": "laugh", "says": "I've had one tape stuck in the player since I bought the thing. It's all polka."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "How long ago was that?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Eleven years. I know every word, and there aren't any words."},
+			]},
+			{"mood": "cheeky", "says": "You must be good at polka by now.", "then": [
+				{"who": "them", "mood": "happy", "says": "I'm magnificent. From the waist up."},
+			]},
+		]},
+	]},
+	{"id": "t_swap", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I swapped a boat for a piano. Then the piano for a trailer. Then the trailer for a boat."},
+		{"who": "me", "mood": "laugh", "says": "The same boat?"},
+		{"who": "them", "mood": "laugh", "says": "The same boat! It took me four years to get nowhere."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "At least you ended up with a boat.", "then": [
+				{"who": "them", "mood": "thinking", "says": "It leaks. It always leaked. That's why I swapped it."},
+			]},
+			{"mood": "thinking", "says": "What are you swapping it for next?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "What've you got?"},
+			]},
+		]},
+	]},
+	{"id": "t_first_job", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My first job was painting white lines on a footy field. I sneezed. They played round it for a year."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "What did it look like?", "then": [
+				{"who": "them", "mood": "laugh", "says": "A bit like Tasmania. The full back got lost in it."},
+			]},
+			{"mood": "happy", "says": "Did they keep you on?", "then": [
+				{"who": "them", "mood": "happy", "says": "Ten years. They made me captain of the line machine."},
+			]},
+		]},
+	]},
+	{"id": "t_sit_still", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "Doctor told me to slow down. So I drove four hours to sit still."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "Is it working?", "then": [
+				{"who": "them", "mood": "thinking", "says": "Ask me in ten minutes. I'm still slowing down."},
+			]},
+			{"mood": "happy", "says": "You've picked a good spot for it.", "then": [
+				{"who": "them", "mood": "happy", "says": "I have. Nobody's asked me for anything since I sat down. Except you, and you're all right."},
+			]},
+		]},
+	]},
+	{"id": "t_semi_logbook", "when": "semi", "lines": [
+		{"who": "them", "mood": "plain", "says": "Two million k I've done. That's to the moon and back twice, and the parking was better there."},
+		{"who": "me", "choices": [
+			{"mood": "thinking", "says": "What's the best bit of road?", "then": [
+				{"who": "them", "mood": "happy", "says": "The bit with the kettle at the end of it."},
+			]},
+			{"mood": "cheeky", "says": "See any aliens?", "then": [
+				{"who": "them", "mood": "laugh", "says": "One. Turned out to be a bloke with a glow stick, looking for his dog."},
+			]},
+		]},
+	]},
+	{"id": "t_semi_names", "when": "semi", "lines": [
+		{"who": "them", "mood": "happy", "says": "Everyone on the radio's got a handle. Mine's Teapot."},
+		{"who": "me", "mood": "laugh", "says": "Teapot? Why?"},
+		{"who": "them", "mood": "laugh", "says": "Short, round and always on the boil. I didn't pick it."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "What would mine be?", "then": [
+				{"who": "them", "mood": "thinking", "says": "Lighthouse. You're the one we look for when we come over the hill."},
+			]},
+			{"mood": "cheeky", "says": "It suits you.", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Watch it. I'll tip myself over."},
+			]},
+		]},
+	]},
+	{"id": "t_semi_cargo", "when": "semi", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Guess what I've got on the back. Go on. You'll never get it."},
+		{"who": "me", "choices": [
+			{"mood": "thinking", "says": "Bananas.", "then": [
+				{"who": "them", "mood": "laugh", "says": "That was last week. Eleven tonnes of garden gnomes. All facing me in the mirrors."},
+			]},
+			{"mood": "cheeky", "says": "Another truck.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Close! It's garden gnomes. Eleven tonnes. I can feel them looking at me."},
+			]},
+		]},
+	]},
+	{"id": "t_semi_home", "when": "semi", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My youngest thinks I live in the truck and visit the house."},
+		{"who": "me", "choices": [
+			{"mood": "unsure", "says": "How often do you get home?", "then": [
+				{"who": "them", "mood": "happy", "says": "Every weekend, no matter what. I read the same book about a wombat. I do the voices."},
+			]},
+			{"mood": "happy", "says": "What does your youngest think of the truck?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Wants one. For Christmas. A real one. I said we'd see."},
+			]},
+		]},
+	]},
+	{"id": "t_van_map", "when": "caravan", "lines": [
+		{"who": "them", "mood": "happy", "says": "We've got a map on the van wall with a pin in every place we've had a good cuppa."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Do we get a pin?", "then": [
+				{"who": "them", "mood": "happy", "says": "You get the red one. We've only got the one red one. Don't tell the others."},
+			]},
+			{"mood": "thinking", "says": "Where's the best cuppa?", "then": [
+				{"who": "them", "mood": "thinking", "says": "A shed near Winton. Tin mug, no milk, and a dog on my foot. Perfect."},
+			]},
+		]},
+	]},
+	{"id": "t_van_reverse", "when": "caravan", "lines": [
+		{"who": "them", "mood": "unsure", "says": "We have a rule. Whoever isn't driving does the hand signals. Nobody speaks till it's parked."},
+		{"who": "me", "mood": "cheeky", "says": "How's that going?"},
+		{"who": "them", "mood": "laugh", "says": "Today I got this one. No idea what it means. I think it was rude."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "It means stop.", "then": [
+				{"who": "them", "mood": "laugh", "says": "That explains the letterbox."},
+			]},
+			{"mood": "happy", "says": "You're still talking, though.", "then": [
+				{"who": "them", "mood": "happy", "says": "Forty years. We've only lost one letterbox a decade."},
+			]},
+		]},
+	]},
+	{"id": "t_van_small", "when": "caravan", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "You know what's great about living in a van? I can reach the fridge from the bed."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "Living the dream.", "then": [
+				{"who": "them", "mood": "happy", "says": "I'm serious! I had cheese at midnight without standing up. Kings don't live like that."},
+			]},
+			{"mood": "thinking", "says": "And what's not great?", "then": [
+				{"who": "them", "mood": "laugh", "says": "So can my husband."},
+			]},
+		]},
+	]},
+	{"id": "t_farm_chook", "when": "farmer", "lines": [
+		{"who": "them", "mood": "plain", "says": "I've got a chook that thinks it's a dog. Fetches. Not well, but it has a go."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "What does it fetch?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Nothing you want. Mostly beetles. It's very proud."},
+			]},
+			{"mood": "cheeky", "says": "Have you told the dog?", "then": [
+				{"who": "them", "mood": "happy", "says": "The dog's retired. Took one look at the chook and lay down for good."},
+			]},
+		]},
+	]},
+	{"id": "t_farm_sky", "when": "farmer", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My whole job is looking up. Is it coming, is it going, and why is it always next door."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "You must be good at it by now.", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Forty years, and I still get beaten by the ants. Ants always know."},
+			]},
+			{"mood": "thinking", "says": "Does next door say the same about you?", "then": [
+				{"who": "them", "mood": "laugh", "says": "They do, now you mention it. Every single time."},
+			]},
+		]},
+	]},
+	{"id": "t_farm_gate", "when": "farmer", "lines": [
+		{"who": "them", "mood": "laugh", "says": "There's an orange on my gatepost every Friday. Been going on for six years. No idea who."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "You never found out?", "then": [
+				{"who": "them", "mood": "happy", "says": "I don't want to. I leave a jar of jam there Thursdays. It works. Why poke at it?"},
+			]},
+			{"mood": "thinking", "says": "Are they good oranges?", "then": [
+				{"who": "them", "mood": "happy", "says": "Best you ever had. I'd know the tree if I saw it, I reckon. I'm not looking."},
+			]},
+		]},
+	]},
+	{"id": "t_tradie_door", "when": "tradie", "lines": [
+		{"who": "them", "mood": "laugh", "says": "I hung a door upside down this week. Perfect job otherwise. Beautiful work."},
+		{"who": "me", "choices": [
+			{"mood": "surprised", "says": "Did you fix it?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "The lady likes it. Says the cat can reach the handle now."},
+			]},
+			{"mood": "cheeky", "says": "How do you hang a door upside down?", "then": [
+				{"who": "them", "mood": "unsure", "says": "Confidently."},
+			]},
+		]},
+	]},
+	{"id": "t_tradie_lunch", "when": "tradie", "lines": [
+		{"who": "them", "mood": "plain", "says": "I could build you a house. Can't make a sandwich that stays together, but."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "Try nails.", "then": [
+				{"who": "them", "mood": "laugh", "says": "I've thought about glue, to be honest with you."},
+			]},
+			{"mood": "happy", "says": "You need a wider base.", "then": [
+				{"who": "them", "mood": "thinking", "says": "A wider base. Load on the bottom. You know, that's not bad. You've done this before."},
+			]},
+		]},
+	]},
+	{"id": "t_tradie_shed", "when": "tradie", "lines": [
+		{"who": "them", "mood": "happy", "says": "I spend all week fixing other people's places. My own back step's been a milk crate since winter."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "One day, eh?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "That's what I tell the milk crate."},
+			]},
+			{"mood": "cheeky", "says": "Sounds like you need a good tradie.", "then": [
+				{"who": "them", "mood": "laugh", "says": "I rang one. It was me. I couldn't fit me in till March."},
+			]},
+		]},
+	]},
+	{"id": "t_local_history", "when": "local", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Everyone round here's got a story about the one that got away. Mine's a fridge."},
+		{"who": "me", "mood": "surprised", "says": "A fridge got away?"},
+		{"who": "them", "mood": "laugh", "says": "Off the back of my trailer, down the hill and into the creek. We still say g'day to it."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "You never got it out?", "then": [
+				{"who": "them", "mood": "happy", "says": "There's a family of ducks in it now. It'd be rude."},
+			]},
+			{"mood": "thinking", "says": "Does it still work?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Keeps things cold. Well. Wet."},
+			]},
+		]},
+	]},
+	{"id": "t_local_show", "when": "local", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I won second at the show for my marmalade. There's a lady who's won first since before I was born."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "Time for a rematch.", "then": [
+				{"who": "them", "mood": "happy", "says": "Next year. I've got a plan. The plan is more ginger."},
+			]},
+			{"mood": "thinking", "says": "What's the secret to first?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Being her, as far as I can tell."},
+			]},
+		]},
+	]},
+	{"id": "t_rain_washing", "when": "rain", "lines": [
+		{"who": "them", "mood": "laugh", "says": "You know what I've got out on the line at home? Everything. Every single thing I own."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "It'll get a good rinse.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Third one this week! They'll be the cleanest wet sheets in Queensland."},
+			]},
+			{"mood": "cheeky", "says": "What are you wearing, then?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "What you see. This is it. This is all that's left."},
+			]},
+		]},
+	]},
+	{"id": "t_rain_roof", "when": "rain covered !semi", "lines": [
+		{"who": "them", "mood": "thinking", "says": "I had a tin roof as a kid. Dad'd stop talking when the rain got loud. We all did."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "That sounds nice.", "then": [
+				{"who": "them", "mood": "happy", "says": "It was. Best talks we never had."},
+			]},
+			{"mood": "thinking", "says": "Do you still like it?", "then": [
+				{"who": "them", "mood": "happy", "says": "I drive out of my way for it. I sit in the car sometimes with the engine off, just for the noise."},
+			]},
+		]},
+	]},
+	{"id": "t_rain_frog", "when": "rain", "lines": [
+		{"who": "them", "mood": "surprised", "says": "A frog got in with me at the lights. Green one. Sat on the dash like it was paying."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "Where did you drop it off?", "then": [
+				{"who": "them", "mood": "happy", "says": "First puddle after the bridge. It didn't look back."},
+			]},
+			{"mood": "thinking", "says": "Is it still in there?", "then": [
+				{"who": "them", "mood": "unsure", "says": "I hope not. I've left it with the snacks."},
+			]},
+		]},
+	]},
+	{"id": "t_storm_count", "when": "storm", "lines": [
+		{"who": "them", "mood": "thinking", "says": "My nan said every bang was somebody upstairs moving a wardrobe."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Did you believe it?", "then": [
+				{"who": "them", "mood": "laugh", "says": "Till I was twelve. I used to yell out \"left a bit!\""},
+			]},
+			{"mood": "cheeky", "says": "That's a lot of wardrobes.", "then": [
+				{"who": "them", "mood": "happy", "says": "She said they never like where it goes."},
+			]},
+		]},
+	]},
+	{"id": "t_puddle", "when": "after_rain", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I'm sixty-three, and I just jumped in a puddle. Both feet."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "How was it?", "then": [
+				{"who": "them", "mood": "happy", "says": "Cold. Wet. Wonderful. I've got spare socks. I came prepared."},
+			]},
+			{"mood": "laugh", "says": "Did anyone see?", "then": [
+				{"who": "them", "mood": "laugh", "says": "I hope so. It was a good one. Somebody should have a photo."},
+			]},
+		]},
+	]},
+	{"id": "t_hot_car", "when": "hot !semi", "lines": [
+		{"who": "them", "mood": "tired", "says": "I left a chocolate bar on the dash. It's not a bar any more. It's more of a feeling."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "You could drink it.", "then": [
+				{"who": "them", "mood": "cheeky", "says": "What do you think I've been doing? Look at my shirt."},
+			]},
+			{"mood": "happy", "says": "Stay put till it cools down.", "then": [
+				{"who": "them", "mood": "happy", "says": "I'll sit anywhere that isn't that car. You could fry an egg on the gearstick."},
+			]},
+		]},
+	]},
+	{"id": "t_beach_day", "when": "sunny car|caravan", "lines": [
+		{"who": "them", "mood": "happy", "says": "I've got a beach towel, a bucket and no idea which beach. Somebody said turn right at some point."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "You'll hear it before you see it.", "then": [
+				{"who": "them", "mood": "happy", "says": "Ooh, I like that. I'll wind the window down and follow my ears."},
+			]},
+			{"mood": "cheeky", "says": "You've come a fair way inland for a beach.", "then": [
+				{"who": "them", "mood": "surprised", "says": "Have I? I did think there were a lot of cows for a beach."},
+			]},
+		]},
+	]},
+	{"id": "t_first_light", "when": "6-9 clear", "lines": [
+		{"who": "them", "mood": "happy", "says": "I saw the sun come up over the road this morning. Well. Between the wipers and the bug on the glass."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Best part of the day.", "then": [
+				{"who": "them", "mood": "happy", "says": "It is. Nobody's done anything wrong yet."},
+			]},
+			{"mood": "tired", "says": "I missed it.", "then": [
+				{"who": "them", "mood": "laugh", "says": "There's another one tomorrow. They're pretty reliable."},
+			]},
+		]},
+	]},
+	{"id": "t_lunch_packed", "when": "11-14", "lines": [
+		{"who": "them", "mood": "sad", "says": "I packed a beautiful lunch. Chicken, the good bread, a little pickle. It's on the kitchen bench."},
+		{"who": "me", "choices": [
+			{"mood": "unsure", "says": "Oh no.", "then": [
+				{"who": "them", "mood": "laugh", "says": "The cat'll have had it by now. I hope it liked the pickle."},
+			]},
+			{"mood": "cheeky", "says": "So what are you having?", "then": [
+				{"who": "them", "mood": "thinking", "says": "Half a mint and a think about my life."},
+			]},
+		]},
+	]},
+	{"id": "t_night_road", "when": "night", "lines": [
+		{"who": "them", "mood": "thinking", "says": "You know what I like at night? One light, way off. You wonder who's up, and what they're doing."},
+		{"who": "me", "mood": "happy", "says": "That might be us."},
+		{"who": "them", "mood": "happy", "says": "It might! I'll wonder about you, now. Going past."},
+		{"who": "me", "choices": [
+			{"mood": "cheeky", "says": "We're probably stacking wood.", "then": [
+				{"who": "them", "mood": "laugh", "says": "That's exactly what I'd pictured."},
+			]},
+			{"mood": "happy", "says": "Toot when you do.", "then": [
+				{"who": "them", "mood": "happy", "says": "Two short ones. So you know it's me."},
+			]},
+		]},
+	]},
+	{"id": "t_star_name", "when": "stars", "lines": [
+		{"who": "them", "mood": "happy", "says": "I named a star after my sister for her fortieth. Cost me nothing. I just pointed."},
+		{"who": "me", "choices": [
+			{"mood": "laugh", "says": "Which one is it?", "then": [
+				{"who": "them", "mood": "thinking", "says": "That one. No, that one. It moves around a bit. So does she."},
+			]},
+			{"mood": "happy", "says": "Did she like it?", "then": [
+				{"who": "them", "mood": "happy", "says": "She said it was the best present she ever got. And I'd forgotten to buy one!"},
+			]},
+		]},
+	]},
+	{"id": "t_moth", "when": "night dry", "lines": [
+		{"who": "them", "mood": "laugh", "says": "There's a moth that's been doing laps of me for ten minutes. I think I'm its street light."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "You've got a glow about you.", "then": [
+				{"who": "them", "mood": "happy", "says": "That's the nicest thing anyone's said to me since Rockhampton."},
+			]},
+			{"mood": "cheeky", "says": "Has it got a name?", "then": [
+				{"who": "them", "mood": "thinking", "says": "Kevin. Kevin's not going anywhere, and neither am I."},
+			]},
+		]},
+	]},
+	{"id": "t_sunset_ritual", "when": "16.5-18.5 clear", "lines": [
+		{"who": "them", "mood": "plain", "says": "Wherever I am, I stop for the sunset. Five minutes. It's my one rule."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "That's a good rule.", "then": [
+				{"who": "them", "mood": "happy", "says": "I made it after a bad year. Haven't missed one I could see since."},
+			]},
+			{"mood": "thinking", "says": "What if you're in the middle of something?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Then it can wait. It's never once been more important."},
+			]},
+		]},
+	]},
+	{"id": "t_garden_gift", "when": "grows:pumpkins|grows:tomatoes|grows:lettuces|grows:potatoes", "lines": [
+		{"who": "them", "mood": "happy", "says": "I had a stickybeak at your vegies. I hope that's all right. I'm a leaner. I lean on fences."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Lean away.", "then": [
+				{"who": "them", "mood": "happy", "says": "You've got a good patch there. Somebody's out early with the watering can."},
+			]},
+			{"mood": "thinking", "says": "Any tips?", "then": [
+				{"who": "them", "mood": "cheeky", "says": "Sing to them. I do the big hits. My beans know all the words."},
+			]},
+		]},
+	]},
+	{"id": "t_radio_shelf", "when": "has:wireless|has:valve_radio", "lines": [
+		{"who": "them", "mood": "surprised", "says": "You've got a proper old wireless! We used to sit round one of those like it was a fire."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "What did you listen to?", "then": [
+				{"who": "them", "mood": "laugh", "says": "The cricket, the news and my uncle telling everyone to be quiet for the cricket."},
+			]},
+			{"mood": "thinking", "says": "Do you still have it?", "then": [
+				{"who": "them", "mood": "sad", "says": "It went in a move. I still remember the sound of the knob. Clunk."},
+			]},
+		]},
+	]},
 ]
 
 # How it ends.
 const GOODBYES := [
-	{"id": "g_any", "when": {"not_kind": ["semi"]}, "lines": [
+	{"id": "g_any", "when": "!semi", "lines": [
 		{"who": "them", "mood": "plain", "says": "Right. The car won't drive itself. Not yet, anyway."},
 		{"who": "them", "mood": "happy", "says": "Thanks for the chat, {me}."},
 		{"who": "me", "mood": "happy", "says": "Safe travels, {name}."},
 	]},
-	{"id": "g_semi", "when": {"kind": ["semi"]}, "lines": [
+	{"id": "g_semi", "when": "semi", "lines": [
 		{"who": "them", "mood": "plain", "says": "That's my break done. Back to the big seat."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "Drive safe.", "then": [
@@ -392,152 +1075,454 @@ const GOODBYES := [
 			]},
 		]},
 	]},
-	{"id": "g_night", "when": {"night": true}, "lines": [
+	{"id": "g_night", "when": "late", "lines": [
 		{"who": "them", "mood": "unsure", "says": "Better go before I fall asleep in your chair."},
 		{"who": "me", "mood": "plain", "says": "Mind the roos out there."},
 		{"who": "them", "mood": "happy", "says": "Will do. Night, {me}."},
 	]},
-	{"id": "g_caravan", "when": {"kind": ["caravan"]}, "lines": [
+	{"id": "g_caravan", "when": "caravan", "lines": [
 		{"who": "them", "mood": "happy", "says": "I'd better get back before the kettle boils dry. Lovely to meet you, {me}."},
 		{"who": "me", "mood": "happy", "says": "You too. Call in on the way home."},
 		{"who": "them", "mood": "cheeky", "says": "If we ever go home."},
 	]},
-	{"id": "g_morning", "when": {"hour": [5, 11]}, "lines": [
+	{"id": "g_morning", "when": "5-10.5", "lines": [
 		{"who": "them", "mood": "plain", "says": "Right. The day's not going to start itself."},
 		{"who": "me", "mood": "happy", "says": "Have a good one, {name}."},
 		{"who": "them", "mood": "happy", "says": "Already is."},
 	]},
-	{"id": "g_fire", "when": {"night": true, "has": ["campfire"]}, "lines": [
+	{"id": "g_fire", "when": "night dry campfire", "lines": [
 		{"who": "them", "mood": "sad", "says": "Hardest part of any fire is walking away from it."},
 		{"who": "me", "mood": "plain", "says": "It'll be here next time."},
 		{"who": "them", "mood": "happy", "says": "Good. Keep it going for the next one, {me}."},
 	]},
+	{"id": "g_legs", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "That's enough sitting. If I stay any longer I'll grow roots."},
+		{"who": "me", "mood": "cheeky", "says": "We'd water you."},
+		{"who": "them", "mood": "laugh", "says": "Don't tempt me! See you, {me}."},
+	]},
+	{"id": "g_one_more", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "One more minute. No. No, I said that five minutes ago."},
+		{"who": "me", "mood": "laugh", "says": "See you next time, {name}."},
+		{"who": "them", "mood": "happy", "says": "You will. Ta, {me}."},
+	]},
+	{"id": "g_tell_everyone", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm going to tell everyone I know about this place. That's four people, but still."},
+		{"who": "me", "mood": "happy", "says": "Four's a good start."},
+	]},
+	{"id": "g_good_chat", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "That was a good chat. I'd forgotten how to have one of those."},
+		{"who": "me", "choices": [
+			{"mood": "happy", "says": "Any time.", "then": [
+				{"who": "them", "mood": "happy", "says": "Careful. I'll take you up on it."},
+			]},
+			{"mood": "cheeky", "says": "You did most of it.", "then": [
+				{"who": "them", "mood": "laugh", "says": "Ha! I did. You nod very well."},
+			]},
+		]},
+	]},
+	{"id": "g_hugs", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm a hugger, but I'll spare you. Consider yourself hugged."},
+		{"who": "me", "mood": "happy", "says": "Same to you, {name}."},
+	]},
+	{"id": "g_advice", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Here's my last bit of advice. Never go past a good seat. That's it."},
+		{"who": "me", "mood": "happy", "says": "I'll write it down."},
+		{"who": "them", "mood": "happy", "says": "Look after yourself, {me}."},
+	]},
+	{"id": "g_road_song", "when": "!semi", "lines": [
+		{"who": "them", "mood": "happy", "says": "Right. Windows down, music up, back to it."},
+		{"who": "me", "mood": "happy", "says": "Sing a loud one for us."},
+		{"who": "them", "mood": "laugh", "says": "They're all loud ones."},
+	]},
+	{"id": "g_semi_long", "when": "semi", "lines": [
+		{"who": "them", "mood": "tired", "says": "Three hundred to go. That's only a couple of sing-alongs."},
+		{"who": "me", "mood": "happy", "says": "Toot on your way past."},
+		{"who": "them", "mood": "happy", "says": "Every time, {me}. Every time."},
+	]},
+	{"id": "g_ute", "when": "ute", "lines": [
+		{"who": "them", "mood": "plain", "says": "I'd better go. The ute gets jealous if I sit on anything else."},
+		{"who": "me", "mood": "laugh", "says": "Go on, then. See you, {name}."},
+	]},
+	{"id": "g_van_vote", "when": "caravan", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "We take a vote on when to leave. It's one all, so I'm calling it."},
+		{"who": "me", "mood": "laugh", "says": "Safe trip, both of you."},
+		{"who": "them", "mood": "happy", "says": "Bye, {me}. Keep the seat warm."},
+	]},
+	{"id": "g_local", "when": "local", "lines": [
+		{"who": "them", "mood": "happy", "says": "I should go home and pretend I've been busy."},
+		{"who": "me", "mood": "cheeky", "says": "Your secret's safe."},
+		{"who": "them", "mood": "laugh", "says": "See you round, {me}. I'm only up the road."},
+	]},
+	{"id": "g_rain", "when": "rain", "lines": [
+		{"who": "them", "mood": "unsure", "says": "Well, it's not going to stop just for me. Wish me luck."},
+		{"who": "me", "mood": "happy", "says": "Go slow out there."},
+		{"who": "them", "mood": "happy", "says": "Slow's the only way I know. See you, {me}."},
+	]},
+	{"id": "g_after_rain", "when": "after_rain", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm going while it's dry. Dodge the big puddle for me."},
+		{"who": "me", "mood": "cheeky", "says": "Which one?"},
+		{"who": "them", "mood": "laugh", "says": "All right. All of them."},
+	]},
+	{"id": "g_hot", "when": "hot", "lines": [
+		{"who": "them", "mood": "tired", "says": "Time to go and sit in the oven again. Lovely shady talking to you."},
+		{"who": "me", "mood": "laugh", "says": "Mind the seat belt buckle."},
+		{"who": "them", "mood": "surprised", "says": "Oh, don't. I'd just stopped thinking about it."},
+	]},
+	{"id": "g_dusk", "when": "dusk", "lines": [
+		{"who": "them", "mood": "plain", "says": "I want to get there before the roos come out."},
+		{"who": "me", "mood": "plain", "says": "They'll be out already. Take it easy."},
+		{"who": "them", "mood": "happy", "says": "I'll wave them across. See you, {me}."},
+	]},
+	{"id": "g_keys", "when": "", "lines": [
+		{"who": "them", "mood": "unsure", "says": "Now, where did I put my keys? They're in my hand. That's me ready."},
+		{"who": "me", "mood": "laugh", "says": "Go well, {name}."},
+	]},
+	{"id": "g_not_goodbye", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I don't say goodbye. It's bad luck. So, hello."},
+		{"who": "me", "mood": "cheeky", "says": "Hello, {name}."},
+		{"who": "them", "mood": "laugh", "says": "Hello, {me}. See you."},
+	]},
+	{"id": "g_half_story", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "There's more to tell, but I'll save it. Then I've got to come back."},
+		{"who": "me", "mood": "happy", "says": "We'll be here."},
+	]},
+	{"id": "g_creak", "when": "", "lines": [
+		{"who": "them", "mood": "laugh", "says": "Hear that? That was my knees. They've voted to stay."},
+		{"who": "me", "mood": "cheeky", "says": "You've got the casting vote."},
+		{"who": "them", "mood": "happy", "says": "And I say up. Ooh. See you, {me}."},
+	]},
+	{"id": "g_wave_mirror", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'll wave when I go past. Look for the arm."},
+		{"who": "me", "mood": "happy", "says": "I'll wave back."},
+		{"who": "them", "mood": "happy", "says": "You'd better!"},
+	]},
+	{"id": "g_unwritten", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm putting you in my diary tonight. A whole page."},
+		{"who": "me", "mood": "cheeky", "says": "Spell my name right."},
+		{"who": "them", "mood": "cheeky", "says": "{me}. Two capital letters and a gold star."},
+	]},
+	{"id": "g_long_drive", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "Well, those k's won't do themselves."},
+		{"who": "me", "mood": "happy", "says": "Take care of yourself, {name}."},
+		{"who": "them", "mood": "happy", "says": "You too. Drink some water. I say that to everyone."},
+	]},
+	{"id": "g_lighter", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "You know, I feel about ten kilos lighter. Must be all the talking."},
+		{"who": "me", "mood": "laugh", "says": "Or the sitting."},
+		{"who": "them", "mood": "happy", "says": "Bit of both. Thanks, {me}."},
+	]},
+	{"id": "g_next_stop", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Everyone else is going to have to work hard to beat this stop."},
+		{"who": "me", "mood": "happy", "says": "That's what we like to hear."},
+	]},
+	{"id": "g_pat_seat", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "Good seat. Good dog. Stay."},
+		{"who": "me", "mood": "laugh", "says": "It'll be here when you get back."},
+		{"who": "them", "mood": "laugh", "says": "It's very well trained. See you, {me}."},
+	]},
+	{"id": "g_bucket", "when": "", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "If I was a richer person, I'd buy this place and leave it just how it is."},
+		{"who": "me", "mood": "happy", "says": "It's not for sale, {name}."},
+		{"who": "them", "mood": "happy", "says": "Good. That's the right answer."},
+	]},
+	{"id": "g_mum", "when": "", "lines": [
+		{"who": "them", "mood": "happy", "says": "I promised I'd ring my mum from wherever I had the best chat. So I'd better go and ring her."},
+		{"who": "me", "mood": "happy", "says": "Say g'day from us."},
+	]},
+	{"id": "g_first_name", "when": "", "lines": [
+		{"who": "them", "mood": "unsure", "says": "What was your name again? I've got it. {me}. See? I was listening."},
+		{"who": "me", "mood": "laugh", "says": "See you, {name}. I was too."},
+	]},
+	{"id": "g_shake", "when": "", "lines": [
+		{"who": "them", "mood": "plain", "says": "Put it there. Good hand. You can tell a worker by the hand."},
+		{"who": "me", "mood": "happy", "says": "Safe trip, {name}."},
+	]},
+	{"id": "g_say_when", "when": "", "lines": [
+		{"who": "them", "mood": "thinking", "says": "You're meant to leave while you're still having fun. So I'm off."},
+		{"who": "me", "mood": "cheeky", "says": "That's a compliment, I think."},
+		{"who": "them", "mood": "laugh", "says": "Big one. Bye, {me}."},
+	]},
+	{"id": "g_semi_gears", "when": "semi", "lines": [
+		{"who": "them", "mood": "happy", "says": "Eighteen gears, and I've got to go through every one of them. See you, {me}."},
+		{"who": "me", "mood": "happy", "says": "Mind how you go, {name}."},
+	]},
+	{"id": "g_semi_kettle", "when": "semi", "lines": [
+		{"who": "them", "mood": "plain", "says": "Diary says I'm good to go. My backside disagrees, but it doesn't get a vote."},
+		{"who": "me", "mood": "laugh", "says": "See you next run."},
+		{"who": "them", "mood": "happy", "says": "Next run. Hold my seat."},
+	]},
+	{"id": "g_van_missing", "when": "caravan", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I'd better go and see if we've left without me. It's happened."},
+		{"who": "me", "mood": "surprised", "says": "Really?"},
+		{"who": "them", "mood": "laugh", "says": "Got as far as Miles. Said it was the quietest hour of the whole trip."},
+	]},
+	{"id": "g_tradie", "when": "tradie", "lines": [
+		{"who": "them", "mood": "plain", "says": "Back on the tools. Somebody's bathroom hasn't got a floor."},
+		{"who": "me", "mood": "laugh", "says": "Best get moving, then."},
+		{"who": "them", "mood": "happy", "says": "See you, {me}. Mind your thumbs."},
+	]},
+	{"id": "g_farmer", "when": "farmer", "lines": [
+		{"who": "them", "mood": "plain", "says": "Right. Something'll have got out by now. Something always has."},
+		{"who": "me", "mood": "cheeky", "says": "Give it our best."},
+		{"who": "them", "mood": "happy", "says": "Will do. See you, {me}."},
+	]},
+	{"id": "g_night_low", "when": "night", "lines": [
+		{"who": "them", "mood": "plain", "says": "Better get moving. My pillow's not going to come to me."},
+		{"who": "me", "mood": "happy", "says": "Take it easy out there."},
+		{"who": "them", "mood": "happy", "says": "Always. Night, {me}."},
+	]},
 ]
 
-# One-off remarks a traveller might say to a player sitting nearby, before any chat. A single line each, said by them.
-const REMARKS := [
-	{"id": "r_long_day", "when": {}, "says": "Long day?", "mood": "plain"},
-	{"id": "r_good_seat", "when": {}, "says": "Good seat, this. Doesn't wobble. You'd be amazed how many wobble.", "mood": "happy"},
-	{"id": "r_legs", "when": {"kind": ["car"]}, "says": "Been in the car so long my legs forgot how to be legs.", "mood": "laugh"},
-	{"id": "r_wrong_turn", "when": {}, "says": "Took a wrong turn off the motorway. Best mistake I've made all year.", "mood": "happy"},
-	{"id": "r_tea", "when": {}, "says": "Tea from home. Want some? I've only got the lid to drink it out of.", "mood": "happy"},
-	{"id": "r_live_here", "when": {}, "says": "You live out here? Lucky. I live above a laundromat. Everything smells like socks.", "mood": "cheeky"},
-	{"id": "r_what_you_do", "when": {}, "says": "So what do you do here? You look like you do something.", "mood": "thinking"},
-	{"id": "r_grandkid_uni", "when": {}, "says": "My grandkid got into uni this week. Sorry. I'm telling everyone.", "mood": "happy"},
-	{"id": "r_kookaburra", "when": {"night": false}, "says": "Hear that kookaburra? Sounds like it just heard a good one.", "mood": "laugh"},
-	{"id": "r_quiet", "when": {"night": true}, "says": "Hear that? Nothing. I'd forgotten what nothing sounds like.", "mood": "thinking"},
-	{"id": "r_stars", "when": {"night": true}, "says": "You get proper stars out here. At home I get about four.", "mood": "happy"},
-	{"id": "r_mozzies", "when": {"night": true}, "says": "The mozzies have found me. Very friendly bunch.", "mood": "unsure"},
-	{"id": "r_company", "when": {"night": true}, "says": "Nice to see a face. The radio's been my only company since Gin Gin.", "mood": "sad"},
-	{"id": "r_morning_tired", "when": {"hour": [5, 9]}, "says": "Is it too early to be this tired?", "mood": "unsure"},
-	{"id": "r_up_early", "when": {"kind": ["ute"], "hour": [4, 8]}, "says": "You're up early. Or late. I can't tell anymore.", "mood": "thinking"},
-	{"id": "r_three_oclock", "when": {"hour": [15, 16], "not_kind": ["semi"]}, "says": "Three o'clock. That time of day I'd swap the car for a nap.", "mood": "unsure"},
-	{"id": "r_orange", "when": {"hour": [17, 19]}, "says": "Love this time of day. Everything goes orange for a bit.", "mood": "happy"},
-	{"id": "r_slow_songs", "when": {"hour": [20, 23]}, "says": "Getting late. The radio's down to slow songs and ads for tyres.", "mood": "plain"},
-	{"id": "r_fire_phone", "when": {"night": true, "has": ["campfire"]}, "says": "Funny. Ten minutes by a fire and I haven't looked at my phone once.", "mood": "thinking"},
-	{"id": "r_fire_poke", "when": {"night": true, "has": ["campfire"]}, "says": "Mind if I poke the fire? I won't make it worse. Probably.", "mood": "cheeky"},
-	{"id": "r_warm_hands", "when": {"night": true, "has": ["campfire"]}, "says": "My hands are finally warm. First time since Brisbane.", "mood": "happy"},
-	{"id": "r_lantern", "when": {"night": true, "has": ["lantern"]}, "says": "That lantern's doing a lot of work for one little lantern.", "mood": "happy"},
-	{"id": "r_lights_party", "when": {"night": true, "has": ["string_lights"]}, "says": "The lights make it feel like a party nobody told me about.", "mood": "laugh"},
-	{"id": "r_flowers_bees", "when": {"night": false, "has": ["flowers"]}, "says": "There's a bee in every one of your flowers. Busy little place.", "mood": "happy"},
-	{"id": "r_planter", "when": {"has": ["planter"]}, "says": "Something in that planter smells lovely. Can't place it.", "mood": "thinking"},
-	{"id": "r_birdbath_magpie", "when": {"night": false, "has": ["birdbath"]}, "says": "A magpie just told me off from your birdbath. Fair enough. It was there first.", "mood": "surprised"},
-	{"id": "r_pond_dragonfly", "when": {"night": false, "has": ["pond"]}, "says": "Blue dragonfly on your pond. Haven't seen one of those since school.", "mood": "surprised"},
-	{"id": "r_pond_frogs", "when": {"night": true, "has": ["pond"]}, "says": "Frogs mean clean water. My dad always said so, anyway.", "mood": "thinking"},
-	{"id": "r_bbq_calling", "when": {"has": ["bbq"]}, "says": "That barbecue's calling my name. I haven't got any sausages, but it's still calling.", "mood": "sad"},
-	{"id": "r_shade", "when": {"night": false, "has": ["shade"]}, "says": "Good shade, this. I'd pay for this shade.", "mood": "happy"},
-	{"id": "r_semi_legal", "when": {"kind": ["semi"]}, "says": "Ten more minutes and I'm legal to drive again. Ten lovely minutes.", "mood": "happy"},
-	{"id": "r_semi_cold_coffee", "when": {"night": true, "kind": ["semi"]}, "says": "Six hundred k to go and my coffee's gone cold. Tell me something cheerful.", "mood": "sad"},
-	{"id": "r_semi_back", "when": {"kind": ["semi"]}, "says": "My back's got opinions about the seat in my cab. Strong ones.", "mood": "angry"},
-	{"id": "r_semi_cab_mess", "when": {"kind": ["semi"]}, "says": "Don't look in the cab. I mean it. Nobody looks in the cab.", "mood": "cheeky"},
-	{"id": "r_ute_dog", "when": {"kind": ["ute"]}, "says": "Don't mind the dog on the back. Rusty only barks at seagulls.", "mood": "plain"},
-	{"id": "r_ute_pickers", "when": {"kind": ["ute"], "who": ["farmer"]}, "says": "The pickers start Monday. This is my last sit-down for a month.", "mood": "sad"},
-	{"id": "r_caravan_parking", "when": {"kind": ["caravan"]}, "says": "Took forty minutes to back the van in at the last place. Your car park's a dream.", "mood": "happy"},
-	{"id": "r_caravan_scones", "when": {"kind": ["caravan"]}, "says": "Want a scone? I made a dozen and Alan's only allowed two.", "mood": "cheeky"},
-	{"id": "r_caravan_snoring", "when": {"night": true, "kind": ["caravan"]}, "says": "Ken's asleep in the van already. Snores like a tractor going up a hill.", "mood": "laugh"},
-	{"id": "r_car_aircon", "when": {"night": false, "kind": ["car"]}, "says": "The air con died near Nambour. I'm just going to sit here and be a puddle.", "mood": "angry"},
-	{"id": "r_car_sleeping_kids", "when": {"kind": ["car"]}, "says": "Kids are asleep in the car. Please don't sneeze.", "mood": "unsure"},
-	{"id": "r_car_same_song", "when": {"night": false, "kind": ["car"]}, "says": "Sorry about the noise from the car. That's the ninth time through the same song.", "mood": "sad"},
-]
-
-# Topics that carry on when you meet the same traveller again (they come back another day). Each names the topic it follows.
-const AGAIN := [
-	{"id": "a_wedding", "after": "t_story_wedding", "lines": [
-		{"who": "them", "mood": "happy", "says": "It's me again! The cake! You'll want to know about the cake."},
-		{"who": "me", "mood": "surprised", "says": "I really do. Did it make it?"},
-		{"who": "them", "mood": "laugh", "says": "All three tiers. One rose fell off near Gin Gin, and I ate the evidence."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "And the wedding?", "then": [
-				{"who": "them", "mood": "happy", "says": "Jess cried, I cried, Tom cried. Tom cried the most, actually."},
-				{"who": "them", "mood": "happy", "says": "Thanks for asking, {me}. Not everyone remembers the cake person."},
-			]},
-			{"mood": "cheeky", "says": "So it was a thirty-nine rose cake.", "then": [
-				{"who": "them", "mood": "cheeky", "says": "Nobody counted but me. And now you. Keep it quiet."},
-			]},
-		]},
-	]},
-	{"id": "a_navigator", "after": "t_story_navigator", "lines": [
-		{"who": "them", "mood": "happy", "says": "You're the one I told about Pat, aren't you? Thought I'd stop in again."},
-		{"who": "them", "mood": "thinking", "says": "Went to Kingaroy last month. On purpose. Felt strange, getting there first go."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "How was it?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Peanuts everywhere and not a beach in sight. Pat was right. Very scenic."},
-			]},
-			{"mood": "sad", "says": "Do you miss the wrong turns?", "then": [
-				{"who": "them", "mood": "plain", "says": "Every day. So I take one now and then. Yesterday's brought me back here."},
-			]},
-		]},
-	]},
-	{"id": "a_servo", "after": "t_story_servo", "lines": [
-		{"who": "them", "mood": "happy", "says": "Brought something this time. A photo of the old servo. Look, that's me in the terrible shorts."},
-		{"who": "me", "mood": "laugh", "says": "Those are terrible shorts."},
-		{"who": "them", "mood": "laugh", "says": "Gwen says the shorts should've been burned years ago."},
-		{"who": "them", "mood": "thinking", "says": "Look at that queue, though. Right out to the road. You could have that one day."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "We'll get there.", "then": [
-				{"who": "them", "mood": "happy", "says": "When you do, I'll wear the shorts for the occasion."},
-			]},
-			{"mood": "thinking", "says": "Was it hard, being that busy?", "then": [
-				{"who": "them", "mood": "plain", "says": "Hard? Best years I had. Busy's just another word for people."},
-			]},
-		]},
-	]},
-	{"id": "a_windscreen", "after": "t_windscreen", "lines": [
-		{"who": "them", "mood": "sad", "says": "Remember Gary, the crack in my windscreen? New windscreen. Gary's gone."},
-		{"who": "them", "mood": "unsure", "says": "I kept a photo. Is that strange?"},
-		{"who": "me", "choices": [
-			{"mood": "laugh", "says": "Very.", "then": [
-				{"who": "them", "mood": "laugh", "says": "Good. I like being a bit strange."},
-			]},
-			{"mood": "sad", "says": "Rest in peace, Gary.", "then": [
-				{"who": "them", "mood": "happy", "says": "Thank you, {me}. You're the only one who's said that."},
-			]},
-		]},
-	]},
-	{"id": "a_lap", "after": "t_lap", "lines": [
-		{"who": "them", "mood": "laugh", "says": "Remember us? The big lap? Good news. We made it all the way to Gympie."},
-		{"who": "me", "mood": "surprised", "says": "That's about an hour from here."},
-		{"who": "them", "mood": "cheeky", "says": "Seventy-two minutes. Lorraine timed it. Gympie's slice was an eight, by the way."},
-		{"who": "me", "choices": [
-			{"mood": "happy", "says": "Where to next?", "then": [
-				{"who": "them", "mood": "thinking", "says": "There's a town up the road with two bakeries. Two! Somebody has to settle it."},
-			]},
-			{"mood": "cheeky", "says": "Darwin by June, then?", "then": [
-				{"who": "them", "mood": "laugh", "says": "Darwin by some June. Lorraine's stopped saying which."},
-			]},
-		]},
-	]},
-	{"id": "a_bull", "after": "t_story_bull", "lines": [
-		{"who": "them", "mood": "cheeky", "says": "Remember Big Red, the bull? The fence held. For six days."},
-		{"who": "me", "mood": "laugh", "says": "Only six?"},
-		{"who": "them", "mood": "laugh", "says": "Day seven, Big Red got into the neighbour's mangoes. Ate like a king. Wouldn't come home for molasses."},
-		{"who": "me", "choices": [
-			{"mood": "thinking", "says": "So how did you get Big Red back?", "then": [
-				{"who": "them", "mood": "plain", "says": "Didn't. The neighbour likes the company. Big Red lives over there now."},
-			]},
-			{"mood": "cheeky", "says": "Sounds like Big Red's winning.", "then": [
-				{"who": "them", "mood": "unsure", "says": "Big Red's always winning. I'm just the one with the bucket."},
-			]},
-		]},
-	]},
-]
+# What a traveller might say to one of us sitting nearby, before any chat, as {what has to be true: [lines]}.
+const REMARKS := {
+	"15-23": [
+		"Long day?",
+	],
+	"": [
+		"Good seat, this. Doesn't wobble. You'd be amazed how many wobble.",
+		"Took a wrong turn off the motorway. Best mistake I've made all year.",
+		"Tea from home. Want some? I've only got the lid to drink it out of.",
+		"You live out here? Lucky. I live above a laundromat. Everything smells like socks.",
+		"So what do you do here? You look like you do something.",
+		"My grandkid got into uni this week. Sorry. I'm telling everyone.",
+		"I've sat on worse seats and paid for it.",
+		"I'm only going to sit for a minute. Said that a while ago.",
+		"Do you ever just sit? You should. It's great.",
+		"I've got crumbs in places I can't talk about.",
+		"Don't get up. I'm bad at goodbyes.",
+		"You've got a leaf in your hair. It suits you.",
+		"My mate said this road was boring. My mate's boring.",
+		"I've read this map three times. It's upside down, isn't it?",
+		"I'd swap my whole street for this.",
+		"I brought a book. I've read the same page four times.",
+		"I've been meaning to ring my brother. Maybe I'll ring my brother.",
+		"You ever notice nobody honks out here? Bliss.",
+		"I'm good at two things. This is one of them.",
+		"Funny how you talk to people at a place like this.",
+		"If I nod off, just turn me towards the road.",
+		"I had a plan for today. This is better.",
+		"Somebody thought about where to put this seat. You can tell.",
+		"I can feel my shoulders coming down from round my ears.",
+		"Do I look like I know what I'm doing? Good.",
+		"I took a photo of my feet up. That's the holiday sorted.",
+	],
+	"car": [
+		"Been in the car so long my legs forgot how to be legs.",
+		"Kids are asleep in the car. Please don't sneeze.",
+		"The kids have drawn on the windows. From the inside, at least.",
+		"I've found the bit of the seat that doesn't hurt. I had to get out of the car to do it.",
+		"I've eaten so many snacks I'm mostly snack.",
+	],
+	"day dry": [
+		"Hear that kookaburra? Sounds like it just heard a good one.",
+	],
+	"night dry quiet !pond !campfire": [
+		"Hear that? Nothing. I'd forgotten what nothing sounds like.",
+	],
+	"stars": [
+		"You get proper stars out here. At home I get about four.",
+		"At my place the sky's orange all night. This is what it's meant to look like.",
+		"If you lie back, it's like falling up.",
+		"Saw a satellite. Somebody's working late.",
+	],
+	"night dry open": [
+		"The mozzies have found me. Very friendly bunch.",
+	],
+	"night quiet": [
+		"Nice to see a face. The radio's been my only company since Gin Gin.",
+	],
+	"5-8.5": [
+		"Is it too early to be this tired?",
+	],
+	"4-7.5 ute": [
+		"You're up early. Or late. I can't tell anymore.",
+	],
+	"15-16 !semi": [
+		"Three o'clock. That time of day I'd swap the car for a nap.",
+	],
+	"17-18.6 clear": [
+		"Love this time of day. Everything goes orange for a bit.",
+	],
+	"21-24": [
+		"Getting late. The radio's down to slow songs and ads for tyres.",
+	],
+	"night dry campfire": [
+		"Funny. Ten minutes by a fire and I haven't looked at my phone once.",
+		"Mind if I poke the fire? I won't make it worse. Probably.",
+		"My hands are finally warm. First time since Brisbane.",
+		"Fires are just telly for people with sense.",
+		"I've been watching that one log. It's got a face.",
+	],
+	"night lantern": [
+		"That lantern's doing a lot of work for one little lantern.",
+	],
+	"night string_lights": [
+		"The lights make it feel like a party nobody told me about.",
+		"You can't be cranky under little lights. It's impossible.",
+	],
+	"day dry flowers": [
+		"There's a bee in every one of your flowers. Busy little place.",
+	],
+	"planter": [
+		"Something in that planter smells lovely. Can't place it.",
+	],
+	"day dry birdbath": [
+		"A magpie just told me off from your birdbath. Fair enough. It was there first.",
+		"Two of them are fighting over your birdbath, and there's room for ten.",
+	],
+	"day dry pond": [
+		"Blue dragonfly on your pond. Haven't seen one of those since school.",
+	],
+	"night pond": [
+		"Frogs mean clean water. My dad always said so, anyway.",
+	],
+	"bbq": [
+		"That barbecue's calling my name. I haven't got any sausages, but it's still calling.",
+	],
+	"sunny shade": [
+		"Good shade, this. I'd pay for this shade.",
+	],
+	"semi": [
+		"Ten more minutes and I'm legal to drive again. Ten lovely minutes.",
+		"My back's got opinions about the seat in my cab. Strong ones.",
+		"Don't look in the cab. I mean it. Nobody looks in the cab.",
+		"I can still feel the road going. Give it a minute.",
+		"My chair at home doesn't bounce. I don't trust it.",
+		"I know this road by its potholes. That one back there's called Steve.",
+		"They put a camera in my cab. I sing to it.",
+	],
+	"night semi": [
+		"Six hundred k to go and my coffee's gone cold. Tell me something cheerful.",
+	],
+	"ute": [
+		"Don't mind the dog on the back. Rusty only barks at seagulls.",
+		"Everything rattles in my ute except the bit that's meant to.",
+		"There's a spanner loose in the tray. I've been listening to it for a week.",
+	],
+	"farmer ute": [
+		"The pickers start Monday. This is my last sit-down for a month.",
+	],
+	"caravan": [
+		"Took forty minutes to back the van in at the last place. People clapped when I did it here.",
+		"Want a scone? I made a dozen and Alan's only allowed two.",
+		"We've got a rule. Whoever burns the toast picks the next town.",
+		"The van's full of things we might need. We've needed the tin opener.",
+		"I've got a photo of the van in front of every pub so far.",
+	],
+	"night caravan": [
+		"Ken's asleep in the van already. Snores like a tractor going up a hill.",
+	],
+	"hot car": [
+		"The air con died near Nambour. I'm just going to sit here and be a puddle.",
+	],
+	"day car": [
+		"Sorry about the noise from the car. That's the ninth time through the same song.",
+	],
+	"traveller": [
+		"We've played I Spy for six hours. It was always a tree.",
+		"I keep a list of good stops. You're on it.",
+		"We're not lost till we both say it.",
+	],
+	"local": [
+		"I can nearly see my place from here. That's far enough.",
+		"My lot think I'm at the shops. I am, sort of.",
+		"I drive past here most days. About time I sat down.",
+	],
+	"farmer": [
+		"If I sit still long enough, something at home breaks.",
+		"I've been up since before the chooks.",
+		"That dirt you've got here's not bad. Not bad at all.",
+	],
+	"tradie": [
+		"This seat's dead level. Sorry. I had to check.",
+		"My back's older than the rest of me.",
+		"I've got sawdust in my tea, and I don't even mind.",
+	],
+	"day": [
+		"I counted nine kinds of green on the way here.",
+		"I might shut my eyes. Just the one at a time.",
+	],
+	"sunny": [
+		"Sun on my face, nothing in my diary.",
+		"You couldn't paint a sky like that. You'd be told it's too much.",
+		"I've turned pink on one side. It's the driver's side.",
+	],
+	"sunny open": [
+		"I'm a lizard. Leave me here. I'm charging up.",
+	],
+	"hot": [
+		"Too hot to be clever. Just sit.",
+		"I'd move, but then I'd have to have moved.",
+	],
+	"rain covered": [
+		"We're all right under here. Let it come down.",
+		"I could listen to that all day.",
+		"Watch the drops race each other. I've got money on the left one.",
+	],
+	"rain open": [
+		"Yes, I'm sitting in the rain. I started, so I'll finish.",
+		"This seat was dry when I got here.",
+	],
+	"rain": [
+		"You can't hurry in the rain. That's the good thing about it.",
+		"My granny said rain's just the sky doing the dishes.",
+	],
+	"storm covered": [
+		"That was a big one. Stay here with me a minute, would you?",
+	],
+	"rain night": [
+		"Rain at night. Makes you glad of any light at all.",
+	],
+	"after_rain": [
+		"Hear the dripping? That's the trees having their turn.",
+		"The whole place looks like it's had a bath.",
+	],
+	"grey": [
+		"That sky's thinking about something.",
+	],
+	"rain_soon": [
+		"Give it an hour or two. We'll be wet.",
+		"I can smell it coming. Can you?",
+	],
+	"6-9": [
+		"I like the day better before anyone's used it.",
+	],
+	"11.5-14": [
+		"I've had half my lunch. The other half's for later. It won't make it.",
+		"Midday. The shadows have all gone home.",
+	],
+	"14.5-17": [
+		"The arvo goes slowly when you let it.",
+		"This is when I'd normally be in a meeting. Ha.",
+	],
+	"dusk clear": [
+		"There goes the sun. Good effort today, I thought.",
+	],
+	"dusk": [
+		"All those headlights. Everyone's going home to someone.",
+	],
+	"night": [
+		"I always sleep better after I've sat outside a bit.",
+		"Night driving makes you think. Sitting down makes you stop.",
+	],
+	"late": [
+		"We're the only ones awake in the whole world, I reckon.",
+		"I'll pay for this tomorrow.",
+	],
+	"pond": [
+		"I had goldfish as a kid. Four of them. All called Greg.",
+	],
+	"busy": [
+		"Best people-watching on the highway, this seat.",
+		"I've given everyone here a pretend name. You're Clive.",
+	],
+	"quiet": [
+		"Just us, is it? Suits me.",
+	],
+	"6-9 dry": [
+		"Listen to those birds. They've got a lot on this morning.",
+	],
+	"quiet dry": [
+		"It's so quiet I can hear my watch.",
+	],
+}

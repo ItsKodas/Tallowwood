@@ -124,45 +124,53 @@ func test_keeper_names_the_new_name(t):  # Review Focus 4
 	t.eq(TownWords.remembers(land.state, "rays", "Joanne"), "You got the radio off me. All good with it?")
 
 
+var _luck := RandomNumberGenerator.new()
+
+
+# One of their ordinary hellos.
+func is_hello(shop: String, words: String) -> bool:
+	return TownTalk.HELLOS[shop].values().any(func(lines): return words in lines)
+
+
 func test_keeper_forgets(t):  # Review Focus 4
 	open_up()
 	land.state.town.remembers = {"rays": {"by": "Zed", "item": "wireless", "day": 3}}
 	t.eq(TownWords.remembers(land.state, "rays", SAM), "", "Zed's not one of us")
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 4, []), Town.SHOPS.rays.hellos[1], "an ordinary hello")
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, [])), "an ordinary hello")
 	land.state.town.remembers = {"rays": {"by": JO, "item": "wireless", "day": 1}}
 	land.state.day = 8
 	t.eq(TownWords.remembers(land.state, "rays", SAM), JOS_RADIO, "7 days on")
 	land.state.day = 9
 	t.eq(TownWords.remembers(land.state, "rays", SAM), "", "8 days on")
-	for pick in 3:
-		t.eq(TownFolk.hello_for(land.state, "rays", SAM, pick, []), Town.SHOPS.rays.hellos[pick], "")
+	for i in 3:
+		t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, [])), "")
 	# Jo's gone home.
 	land.state.day = 2
 	t.eq(TownWords.remembers(land.state, "rays", SAM), JOS_RADIO, "")
 	land.state.people.erase(JO)
 	t.eq(TownWords.remembers(land.state, "rays", SAM), "", "")
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 2, []), Town.SHOPS.rays.hellos[2], "never an empty name")
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, [])), "never an empty name")
 
 
 func test_a_memory_is_said_once(t):
 	open_up([SAM, JO, KIM])
 	jos_radio_comes()
 	var heard := []
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 0, heard), JOS_RADIO)
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 0, heard), Town.SHOPS.rays.hellos[0], "said once")
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 1, heard), Town.SHOPS.rays.hellos[1], "")
+	t.eq(TownFolk.hello_for(land.state, "rays", SAM, _luck, heard), JOS_RADIO)
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, heard)), "said once")
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, heard)), "")
 	# Jo's PC keeps its own.
 	var jos := []
-	t.eq(TownFolk.hello_for(land.state, "rays", JO, 0, jos), "You got the radio off me. All good with it?")
-	t.eq(TownFolk.hello_for(land.state, "rays", JO, 0, jos), Town.SHOPS.rays.hellos[0], "")
+	t.eq(TownFolk.hello_for(land.state, "rays", JO, _luck, jos), "You got the radio off me. All good with it?")
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", JO, _luck, jos)), "")
 	# Each shop's said once too.
-	t.eq(TownFolk.hello_for(land.state, "cols", SAM, 2, heard), Town.SHOPS.cols.hellos[2], "Col's nothing to say")
+	t.ok(is_hello("cols", TownFolk.hello_for(land.state, "cols", SAM, _luck, heard)), "Col's nothing to say")
 	# KIM buys a valve radio: a newer memory, said once again.
 	var valve := shown_at("rays", "valve_radio")
 	at(KIM, valve)
 	t.eq(buy(KIM, valve), "")
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 0, heard), "Your mate Kim got the valve radio off me.")
-	t.eq(TownFolk.hello_for(land.state, "rays", SAM, 0, heard), Town.SHOPS.rays.hellos[0], "said once")
+	t.eq(TownFolk.hello_for(land.state, "rays", SAM, _luck, heard), "Your mate Kim got the valve radio off me.")
+	t.ok(is_hello("rays", TownFolk.hello_for(land.state, "rays", SAM, _luck, heard)), "said once")
 
 
 # Every memory a keeper could say, with names of 16 of the widest letters, in a bubble on the smallest window, as

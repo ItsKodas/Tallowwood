@@ -105,18 +105,16 @@ const SHOPS_AFTER := 0.3
 const DONATES_WITHIN := 12.0
 const DONATES := Vector2i(1, 5)
 const NOTE_CHANCE := 0.15
-const NOTES := ["Thanks for the fire.", "Lovely spot. Keep it up.", "Best stop between here and Brisbane.", "For the flowers.", "Ta. Needed that.", "From a tired truckie. Cheers.", "The kids loved the birdbath.", "Coming back this way Friday."]
 const CHECKS_EVERY := 1.0
 # Honesty box payers: below BOX_FULL of the roll pay in full, then below BOX_HALF pay half, and the rest pay nothing.
 const BOX_FULL := 0.80
 const BOX_HALF := 0.95
+# What whoever's serving is told when there's none left. What the customer says is one of CustomerLines.OUT.
 const OUT := "Oh, you're out"
 # Goods buyers who pay at a counter: how near someone has to be to count as able to serve, how likely they add one more of
 # something else, and what they say when every line's too long.
 const SERVES_WITHIN := 6.0
 const ANYTHING_ELSE := 0.25
-const QUEUE_FULL := "Busy, eh. Next time"
-const BOX_NOTES := ["Honest as. Ta.", "Fresh as. Cheers.", "Love a roadside box.", "Bit short today. Sorry!", "Back for more Friday.", "Good stuff. Keep it up.", "Ta for trusting us."]
 # Someone stopping for a rest with a free barbecue within easy walking distance may cook on it first, more likely at meal
 # times. They bring their own food, so nothing's paid for or taken from storage. GRILLS_FOR is how long they stand there,
 # and WAITS_FOR_GRILL how long they'll wait nearby for one that's in use before they go and sit. STANDS_OFF is how far
@@ -188,7 +186,6 @@ var _until_hungry := 20.0
 const HUNGRY_AT_MEALS := 3.0
 const HUNGRY_BETWEEN := 0.8
 const MEALS := [Vector2(7.0, 9.0), Vector2(12.0, 14.0), Vector2(17.0, 19.0)]
-const GIVES_UP := ["Can't wait all day, sorry.", "Too slow, mate. Next time.", "I'll grab something in town."]
 var vehicles: Array[Dictionary] = []
 # {id, at, facing, way, doing, item, many, from, wait, carries}, with the same id as their vehicle. doing is "in",
 # "shopping", "to_box", "at_box", "to_queue", "queued", "back" or "gone", among others. A goods buyer also has zone (where
@@ -747,7 +744,7 @@ func _queues(seconds: float) -> void:
 				one.patience -= minf(seconds, one.get("moved", 0.0) / WALK)
 			one.moved = 0.0
 			if one.patience <= 0.0:
-				_give_up(one, GIVES_UP[_luck.randi() % GIVES_UP.size()])
+				_give_up(one, _home().voices.one_of(CustomerLines.GIVES_UP))
 				continue
 			var goal := Vector2i(spots[mini(i, spots.size() - 1)].floor())
 			if one.goal != goal:
@@ -792,13 +789,13 @@ func _queues(seconds: float) -> void:
 			elif front.get("item", "") != "":
 				ticket = {"id": front.id, "item": front.item, "many": front.many}
 			else:
-				_give_up(front, "Nothing I'm after. Never mind.")
+				_give_up(front, home.voices.one_of(CustomerLines.NOTHING_FOR_ME))
 				continue
 			front.ticketed = true
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			var asks := home.comers.ordering_words(front.id, ticket.get("dish", ticket.get("item", "")))
 			if asks != "":
-				home.change({"do": "says", "id": front.id, "words": asks})
+				_home().voices.say(front.id, asks)
 			if ticket.get("order", false):
 				home.service.ticketed(counter)
 			elif ticket.has("dish"):
@@ -832,7 +829,7 @@ func _give_up(shopper: Dictionary, words: String) -> void:
 	_off_the_line(shopper)
 	shopper.put_off = true
 	if words != "":
-		home.change({"do": "says", "id": shopper.id, "words": words})
+		_home().voices.say(shopper.id, words)
 	home.today.gave_up = home.today.get("gave_up", 0) + 1
 	_head_back(shopper)
 
@@ -868,7 +865,7 @@ func choose_again(id: int, till: int, out: Array) -> String:
 		if dish in menu and not dish in out:
 			one.ordered = dish
 			return dish
-	_leave_politely(one, MealOrders.NO_WORRIES)
+	_leave_politely(one, _home().voices.one_of(CustomerLines.NO_WORRIES))
 	return ""
 
 
@@ -876,7 +873,7 @@ func choose_again(id: int, till: int, out: Array) -> String:
 # counted.
 func _leave_politely(shopper: Dictionary, words: String) -> void:
 	_off_the_line(shopper)
-	_home().change({"do": "says", "id": shopper.id, "words": words})
+	_home().voices.say(shopper.id, words)
 	_head_back(shopper)
 
 
@@ -907,7 +904,7 @@ func _say_thanks(shopper: Dictionary) -> void:
 		return
 	var words := _home().thanks.words(shopper.id)
 	if words != "":
-		_home().change({"do": "says", "id": shopper.id, "words": words})
+		_home().voices.say(shopper.id, words)
 
 
 # Where to stand to hand someone waiting for food their order: their seat's front, on their way to it or sat at it, or
@@ -1228,10 +1225,12 @@ func chat(name: String, id: int) -> String:
 	var kind: String = _car_of(shopper).kind
 	var regular: Dictionary = home.state.get("regulars", {}).get(id, {})
 	# Only to whoever heard the first part.
-	var said := {} if regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name]) else RestTalk.again(home.state, shopper.at, kind, id, name, regular.topic, _luck, kind_of(shopper))
+	var is_new: bool = regular.is_empty() or regular.day >= home.state.day or not name in regular.get("heard_by", [name])
+	var facts := home.voices.talk_facts(shopper)
+	var said := {} if is_new else RestTalk.again(home.state, facts, id, name, regular.topic, _luck)
 	var is_back := not said.is_empty()
 	if not is_back:
-		said = RestTalk.chat(home.state, shopper.at, kind, id, name, heard, tells_story, _luck, kind_of(shopper))
+		said = RestTalk.chat(home.state, facts, id, name, heard, tells_story, _luck)
 	if said.is_story:
 		home.today.stories = home.today.get("stories", 0) + 1
 	shopper.chatting = name
@@ -1239,7 +1238,7 @@ func chat(name: String, id: int) -> String:
 		Known.remember(home, id, kind)
 	# They don't leave while someone's talking to them, for a good while anyway.
 	shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back,
+	home.change({"do": "chat", "by": name, "id": id, "lines": home.phone.with_swap(name, id, said.lines), "topic": said.topic, "near": near, "is_back": is_back, "said": said.said, "at": Said.now(home.state),
 		"regular": {"topic": said.topic, "day": home.state.day, "kind": kind, "heard_by": near} if not is_back and RestTalk.goes_on(said.topic) else {}})
 	return ""
 
@@ -1274,10 +1273,10 @@ func _remark_to_neighbours(seconds: float) -> void:
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
 			if person.here and not person.get("seat", {}).is_empty() and home._spots.get(one, Vector2.INF).distance_to(shopper.at) <= RestTalk.REMARKS_WITHIN:
-				var words := RestTalk.remark(home.state, shopper.at, _car_of(shopper).kind, _luck, kind_of(shopper))
+				var words := home.voices.one_of(TalkLines.REMARKS, home.voices.facts_of(shopper))
 				if words != "":
 					_until_remark = RestTalk.REMARKS_EVERY
-					home.change({"do": "says", "id": shopper.id, "words": words})
+					_home().voices.say(shopper.id, words)
 					return
 
 
@@ -3148,7 +3147,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 	if shopper.has("awaits"):
 		shopper.patience -= seconds
 		if shopper.patience <= 0.0:
-			_give_up(shopper, GIVES_UP[_luck.randi() % GIVES_UP.size()])
+			_give_up(shopper, _home().voices.one_of(CustomerLines.GIVES_UP))
 			return
 	# Stepping out of a car's way, they go now, whatever they're waiting for.
 	var is_stepping_aside: bool = shopper.has("steps_aside") and not shopper.way.is_empty()
@@ -3362,7 +3361,7 @@ func basket_for(id: int) -> Dictionary:
 # Every line too long: they put it back, say so, and go. Counted with the cars that found no room.
 func _queue_full(shopper: Dictionary) -> void:
 	shopper.put_off = true
-	_home().change({"do": "says", "id": shopper.id, "words": QUEUE_FULL})
+	_home().voices.say(shopper.id, _home().voices.one_of(CustomerLines.QUEUE_FULL))
 	_home().today.no_space += 1
 	_head_back(shopper)
 
@@ -3443,7 +3442,7 @@ func _pay_at_box(shopper: Dictionary) -> void:
 	_say_thanks(shopper)
 	var notes: Array = _home().state.builds[shopper.till].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
-		notes.append(BOX_NOTES[_luck.randi() % BOX_NOTES.size()])
+		notes.append(_home().voices.one_of(CustomerLines.BOX_NOTES_SHORT if box_share(roll) < 1.0 else CustomerLines.BOX_NOTES))
 		_home().set_build(shopper.till, {"notes": notes})
 	_sit_or_go(shopper)
 
@@ -3590,6 +3589,11 @@ func _find_seat(shopper: Dictionary) -> bool:
 	return false
 
 
+# What they came in.
+func car_kind(shopper: Dictionary) -> String:
+	return _car_of(shopper).get("kind", "car")
+
+
 # What kind of person a shopper is: who they were when we met them, or else from what they came in.
 func kind_of(shopper: Dictionary) -> String:
 	return Known.kind_of(_home().state, shopper.id, _car_of(shopper).get("kind", "car"))
@@ -3643,7 +3647,7 @@ func _get_up(shopper: Dictionary) -> void:
 	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
 		if words == "":
-			words = Rest.remark(state, seat.at, state.hour, _luck, turn)
+			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of)
 		# A good spot's remark is praise.
 		if is_good and words != "":
 			# Whoever built the seat, if that's who they thanked.
@@ -3660,11 +3664,11 @@ func _get_up(shopper: Dictionary) -> void:
 	var noticed: Array = _home().today.get_or_add("finds_noticed", [])
 	if find != "" and not find in noticed and _luck.randf() < NOTICES_FIND:
 		noticed.append(find)
-		words = (words + " " + Rest.about_find(state, find, _luck)).strip_edges()
+		words = (words + " " + Rest.about_find(state, find, _home().voices.one_of)).strip_edges()
 	if words != "":
-		_home().change({"do": "says", "id": shopper.id, "words": words})
+		_home().voices.say(shopper.id, words)
 	if is_good:
-		_donate(seat.at)
+		_donate(shopper, seat.at)
 	# Someone a menu board stopped has had what they stayed for.
 	if shopper.rests and not shopper.get("tempted", false) and _luck.randf() < SHOPS_AFTER:
 		var wanted := []
@@ -3683,7 +3687,7 @@ func _get_up(shopper: Dictionary) -> void:
 	_head_back(shopper)
 
 
-func _donate(at: Vector2) -> void:
+func _donate(shopper: Dictionary, at: Vector2) -> void:
 	var state := _home().state
 	var nearest := DONATES_WITHIN
 	var box := -1
@@ -3696,7 +3700,7 @@ func _donate(at: Vector2) -> void:
 		return
 	var notes: Array = state.builds[box].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
-		notes.append(NOTES[_luck.randi() % NOTES.size()])
+		notes.append(_home().voices.one_of(CustomerLines.NOTES, _home().voices.facts_of(shopper)))
 	var coins := _luck.randi_range(DONATES.x, DONATES.y)
 	_home().today.tips = _home().today.get("tips", 0) + coins
 	_home().today.donated = _home().today.get("donated", 0) + coins
@@ -4084,7 +4088,7 @@ func _none_left(shopper: Dictionary) -> void:
 	if shopper.get("for_sign", "") == shopper.item:
 		_let_down(shopper, shopper.item)
 		return
-	_home().change({"do": "says", "id": shopper.id, "words": OUT})
+	_home().voices.say(shopper.id, _home().voices.one_of(CustomerLines.OUT))
 	_head_back(shopper)
 
 
@@ -4093,7 +4097,7 @@ func _let_down(shopper: Dictionary, item: String) -> void:
 	var home := _home()
 	_off_the_line(shopper)
 	shopper.erase("for_sign")
-	home.change({"do": "says", "id": shopper.id, "words": Promotion.SIGN_SAID % Promotion.said_words(item)})
+	_home().voices.say(shopper.id, _home().voices.one_of(CustomerLines.SIGN_SAID) % Promotion.said_words(item))
 	var counts: Dictionary = home.today.get_or_add("let_down", {})
 	counts[item] = counts.get(item, 0) + 1
 	_head_back(shopper)
@@ -4148,11 +4152,11 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var meal := Promotion.pick_meal(meals, meal_roll if meal_roll >= 0.0 else _luck.randf(), Promotion.ADD_ON)
 	if meal == "" or not _sells_now(till, meal):
 		return false
-	var says := {"do": "says", "id": id, "words": Promotion.ADDS_ON % Promotion.one_words(meal)}
+	var says := func() -> void: home.voices.say(id, home.voices.one_of(CustomerLines.ADDS_ON) % Promotion.one_words(meal))
 	if not Dishes.is_dish(meal):
 		# Not one somebody else is on their way to pay for.
 		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true, id) > 0:
-			home.change(says)
+			says.call()
 			one.has_added = true
 			_board_sold(meal)
 		return false
@@ -4163,7 +4167,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	if not Tills.takes_orders(state, till) and one.patience < Dishes.STAFF_MAKE_IN and Promotion.to_hand(state, till, meal).state == MealOrders.MAKE:
 		return false
 	_to_meal(one, till, meal)
-	home.change(says)
+	says.call()
 	var ticket := {"id": id, "dish": meal}
 	if one.orders_only:
 		ticket.order = true
@@ -4258,14 +4262,14 @@ func _stops_for(shopper: Dictionary, till: int, meal: String) -> bool:
 	var home := _home()
 	if not _sells_now(till, meal):
 		return false
-	var says := {"do": "says", "id": shopper.id, "words": Promotion.WALKS_IN % Promotion.one_words(meal)}
+	var says := func() -> void: home.voices.say(shopper.id, home.voices.one_of(CustomerLines.WALKS_IN) % Promotion.one_words(meal))
 	if Dishes.is_dish(meal):
 		if not can_feed(till, meal) or not has_hungry_room() or _in_queue(till).size() >= Dishes.QUEUE:
 			return false
 		_turn_back(shopper)
 		_to_meal(shopper, till, meal)
 		_queue_at(shopper, till)
-		home.change(says)
+		says.call()
 		return true
 	var zone := Zones.zone_of(home.state, till)
 	# Nobody leaves their seat for something they'd find nowhere to pay for.
@@ -4278,7 +4282,7 @@ func _stops_for(shopper: Dictionary, till: int, meal: String) -> bool:
 		# No way to it.
 		_head_back(shopper)
 	else:
-		home.change(says)
+		says.call()
 	return true
 
 

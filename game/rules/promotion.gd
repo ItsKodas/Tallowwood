@@ -31,7 +31,6 @@ const PASTRIES_FOR_SIGN := [1, 2]
 # Only ever kept as a duplicate(true).
 const NOTHING_LIT := {"things": [], "dim": {}, "boards": {}}
 
-const SIGN_SAID := "Sign said %s, mate"
 const NOT_SOLD := "No counter, bell or box sells that."
 const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
@@ -41,9 +40,6 @@ const DIM_WORDS := {"out": "out of that", "unmade": "none made yet", "off": "its
 const DIM := "Dim: %s"
 const NOT_ON_LIST := "That isn't on the list there."
 const NO_TILL := "Stand it by a counter or bell first."
-# What someone says who adds the board's meal, and who stops for it on their way past.
-const ADDS_ON := "Throw in the %s too"
-const WALKS_IN := "That %s looks the go"
 # The most fillings a pastry's name has on the sign.
 const FILLINGS_SAID := 2
 
